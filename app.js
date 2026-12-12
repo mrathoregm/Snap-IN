@@ -295,3 +295,83 @@ async function loadFeed() {
       ${bodyHtml}
       <div class="reaction-bar">
         <button class="react-btn" onclick="reactSnap(${item.id}, '❤️')">❤️</button>
+
+        😂
+🔥
+👀
+${item.reactions || ""}
+
+`;
+container.appendChild(box);
+});
+container.scrollTop = container.scrollHeight;
+}
+// Manual Gallery Download Only When Clicked
+window.downloadSnap = function(dataUrl) {
+const a = document.createElement("a");
+a.href = dataUrl;
+a.download = SnapPin_${Date.now()}.jpg;
+a.click();
+};
+// Quick Emoji Reaction
+window.reactSnap = async function(id, emoji) {
+const { data } = await supabase.from("snaps").select("reactions").eq("id", id).single();
+const updated = (data?.reactions || "") + " " + emoji;
+await supabase.from("snaps").update({ reactions: updated }).eq("id", id);
+loadFeed();
+};
+// Realtime Updates & Top Notification
+function subscribeRealtime() {
+supabase
+.channel("public:snaps")
+.on("postgres_changes", { event: "INSERT", schema: "public", table: "snaps" }, (payload) => {
+if (payload.new.sender !== currentUser) {
+playTone("notif");
+if (Notification.permission === "granted") {
+new Notification("SnapPin नया अपडेट", {
+body: @${payload.new.sender} ने नया स्नैप/लोकेशन भेजा है!
+});
+}
+}
+loadFeed();
+})
+.subscribe();
+}
+document.getElementById("enable-notif-btn").addEventListener("click", () => {
+Notification.requestPermission().then(perm => {
+if (perm === "granted") alert("नोटिफिकेशन चालू हो गए हैं!");
+});
+});
+// ==========================================
+// 9. 1-ON-1 AUDIO / VIDEO CALL (WebRTC)
+// ==========================================
+document.getElementById("start-audio-call").addEventListener("click", () => startCall(false));
+document.getElementById("start-video-call").addEventListener("click", () => startCall(true));
+document.getElementById("end-call-btn").addEventListener("click", endCall);
+async function startCall(withVideo) {
+document.getElementById("call-modal").classList.remove("hidden");
+document.getElementById("call-status").textContent = withVideo ? "वीडियो कॉल चल रही है..." : "ऑडियो कॉल चल रही है...";
+playTone("ring");
+try {
+currentStream = await navigator.mediaDevices.getUserMedia({
+video: withVideo,
+audio: true
+});
+document.getElementById("local-video").srcObject = currentStream;
+peerConnection = new RTCPeerConnection(rtcConfig);
+currentStream.getTracks().forEach(track => peerConnection.addTrack(track, currentStream));
+peerConnection.ontrack = (event) => {
+document.getElementById("remote-video").srcObject = event.streams[0];
+};
+} catch (err) {
+alert("माइक/कैमरा परमिशन दें: " + err.message);
+endCall();
+}
+}
+function endCall() {
+if (currentStream) currentStream.getTracks().forEach(t => t.stop());
+if (peerConnection) peerConnection.close();
+document.getElementById("call-modal").classList.add("hidden");
+}
+
+
