@@ -1,0 +1,458 @@
+:root {
+  --bg-dark: #09090e;
+  --glass-bg: rgba(255, 255, 255, 0.06);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --neon-accent: #7c3aed;
+  --neon-glow: #06b6d4;
+  --text-main: #f8fafc;
+  --text-muted: #94a3b8;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+}
+
+body {
+  background: var(--bg-dark);
+  color: var(--text-main);
+  height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+/* Device Mode Adaptation */
+body.mobile-mode .screen {
+  width: 100%;
+  max-width: 480px;
+}
+
+body.chromebook-mode .screen {
+  width: 100%;
+  max-width: 960px;
+  border-left: 1px solid var(--glass-border);
+  border-right: 1px solid var(--glass-border);
+}
+
+.screen {
+  display: none;
+  flex-direction: column;
+  height: 100%;
+  position: relative;
+  background: radial-gradient(circle at top right, #1e1b4b, var(--bg-dark) 60%);
+}
+
+.screen.active {
+  display: flex;
+}
+
+/* Splash Screen */
+#splash-screen {
+  justify-content: center;
+  align-items: center;
+  gap: 16px;
+}
+
+.neon-logo {
+  position: relative;
+  width: 80px;
+  height: 80px;
+  background: linear-gradient(135deg, var(--neon-accent), var(--neon-glow));
+  border-radius: 24px;
+  display: grid;
+  place-items: center;
+  font-size: 36px;
+  box-shadow: 0 0 30px rgba(124, 58, 237, 0.5);
+}
+
+.pulse-ring {
+  position: absolute;
+  inset: -10px;
+  border: 2px solid var(--neon-glow);
+  border-radius: 30px;
+  animation: pulse 1.8s infinite;
+}
+
+@keyframes pulse {
+  0% { transform: scale(0.95); opacity: 0.8; }
+  100% { transform: scale(1.25); opacity: 0; }
+}
+
+/* Auth Screen */
+#auth-screen {
+  justify-content: center;
+  padding: 20px;
+}
+
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  border-radius: 24px;
+  padding: 28px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sub-text {
+  color: var(--text-muted);
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+
+input {
+  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid var(--glass-border);
+  padding: 14px;
+  border-radius: 14px;
+  color: white;
+  font-size: 15px;
+  outline: none;
+}
+
+input:focus {
+  border-color: var(--neon-glow);
+}
+
+.primary-btn {
+  background: linear-gradient(135deg, var(--neon-accent), var(--neon-glow));
+  border: none;
+  padding: 14px;
+  border-radius: 14px;
+  color: white;
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+
+.whatsapp-btn {
+  background: #16a34a;
+  border: none;
+  padding: 13px;
+  border-radius: 14px;
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.divider {
+  text-align: center;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Header */
+.app-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 18px;
+  background: rgba(9, 9, 14, 0.85);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--glass-border);
+  z-index: 10;
+}
+
+.user-badge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.status-dot {
+  width: 10px;
+  height: 10px;
+  background: #22c55e;
+  border-radius: 50%;
+  box-shadow: 0 0 8px #22c55e;
+}
+
+.header-actions button {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  color: white;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  font-size: 16px;
+  cursor: pointer;
+  margin-left: 6px;
+}
+
+/* Settings Dropdown */
+.glass-dropdown {
+  position: absolute;
+  top: 64px;
+  right: 16px;
+  background: #13131f;
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  padding: 12px;
+  width: 240px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.6);
+}
+
+.menu-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+}
+
+.badge-btn {
+  background: var(--neon-accent);
+  border: none;
+  color: white;
+  padding: 5px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.danger-text {
+  background: none;
+  border: none;
+  color: #f87171;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+/* Alternating Left-Right Feed Boxes */
+.feed-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.snap-box {
+  max-width: 78%;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  padding: 10px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.snap-box.left {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+}
+
+.snap-box.right {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: rgba(124, 58, 237, 0.16);
+  border-color: rgba(124, 58, 237, 0.35);
+}
+
+.snap-meta {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.snap-img-wrapper {
+  position: relative;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.snap-img-wrapper img {
+  width: 100%;
+  display: block;
+  max-height: 320px;
+  object-fit: cover;
+}
+
+.download-btn {
+  position: absolute;
+  bottom: 8px;
+  right: 8px;
+  background: rgba(0, 0, 0, 0.7);
+  border: 1px solid rgba(255,255,255,0.2);
+  color: white;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Quick Emoji Reactions */
+.reaction-bar {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.react-btn {
+  background: rgba(255,255,255,0.08);
+  border: none;
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-size: 14px;
+  cursor: pointer;
+  color: white;
+}
+
+.react-btn:hover {
+  transform: scale(1.15);
+}
+
+/* Bottom Bar */
+.bottom-bar {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(9, 9, 14, 0.9);
+  border-top: 1px solid var(--glass-border);
+}
+
+.action-icon {
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  width: 48px;
+  height: 48px;
+  border-radius: 16px;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.camera-trigger {
+  width: 64px;
+  height: 64px;
+  border-radius: 22px;
+  border: none;
+  background: linear-gradient(135deg, var(--neon-accent), var(--neon-glow));
+  font-size: 26px;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(6, 182, 212, 0.45);
+}
+
+/* Modals (Camera & Call) */
+.modal {
+  position: fixed;
+  inset: 0;
+  background: #000;
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.camera-top {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  justify-content: space-between;
+  z-index: 10;
+}
+
+.camera-top button, .camera-top select {
+  background: rgba(0,0,0,0.6);
+  color: white;
+  border: 1px solid rgba(255,255,255,0.2);
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+
+#camera-preview {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.camera-bottom {
+  position: absolute;
+  bottom: 30px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.shutter-btn {
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  border: 4px solid white;
+  background: rgba(255,255,255,0.3);
+  cursor: pointer;
+}
+
+/* Call UI */
+.call-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: #0f172a;
+}
+
+#remote-video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+#local-video {
+  position: absolute;
+  top: 20px;
+  right: 20px;
+  width: 110px;
+  height: 150px;
+  border-radius: 16px;
+  border: 2px solid var(--neon-glow);
+  object-fit: cover;
+}
+
+.call-info {
+  position: absolute;
+  top: 30px;
+  left: 20px;
+  background: rgba(0,0,0,0.5);
+  padding: 8px 14px;
+  border-radius: 12px;
+}
+
+.call-controls {
+  position: absolute;
+  bottom: 36px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.call-btn {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  border: none;
+  font-size: 24px;
+  background: rgba(255,255,255,0.2);
+  color: white;
+  cursor: pointer;
+}
+
+.call-btn.end {
+  background: #ef4444;
+}
