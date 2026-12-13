@@ -3,7 +3,8 @@
    SNAP IN - APP.JS
    Authentication, Profiles, Friends,
    Posts, Feed, Privacy, Notifications,
-   Camera, Location, Themes and Navigation
+   Camera, Location, Themes, Navigation
+   + 20 Premium Ringtones
 ========================================= */
 
 /* 1. SUPABASE CONFIGURATION */
@@ -134,7 +135,706 @@ function showEmpty(container, message) {
   }
 }
 
-/* 5. AUTHENTICATION */
+/* =========================================
+   5. PREMIUM RINGTONE SYSTEM
+   10 NOTIFICATION + 10 CALL TUNES
+========================================= */
+
+const SnapINRingtones = (() => {
+  let audioContext = null;
+  let activeNodes = [];
+  let activeTimer = null;
+  let activePreview = null;
+  let ringtoneEnabled = true;
+
+  const STORAGE_KEYS = {
+    notification: "snapin-notification-ringtone",
+    call: "snapin-call-ringtone"
+  };
+
+  /*
+    Each tune has its own melody, rhythm,
+    note range and sound character.
+  */
+
+  const notificationTunes = [
+    {
+      id: "notification-1",
+      name: "Crystal Bell",
+      notes: [880, 1174, 1396, 1174],
+      rhythm: [0, 0.17, 0.34, 0.58],
+      duration: 0.75,
+      wave: "sine"
+    },
+    {
+      id: "notification-2",
+      name: "Golden Chime",
+      notes: [784, 988, 1174, 1568],
+      rhythm: [0, 0.2, 0.4, 0.65],
+      duration: 0.9,
+      wave: "triangle"
+    },
+    {
+      id: "notification-3",
+      name: "Soft Aurora",
+      notes: [659, 784, 988, 880],
+      rhythm: [0, 0.22, 0.44, 0.7],
+      duration: 0.95,
+      wave: "sine"
+    },
+    {
+      id: "notification-4",
+      name: "Silver Drop",
+      notes: [1046, 1318, 1568],
+      rhythm: [0, 0.24, 0.5],
+      duration: 0.85,
+      wave: "sine"
+    },
+    {
+      id: "notification-5",
+      name: "Velvet Spark",
+      notes: [740, 932, 1108, 1396],
+      rhythm: [0, 0.18, 0.38, 0.62],
+      duration: 0.9,
+      wave: "triangle"
+    },
+    {
+      id: "notification-6",
+      name: "Moonlight",
+      notes: [587, 740, 880, 1174],
+      rhythm: [0, 0.23, 0.48, 0.75],
+      duration: 1.05,
+      wave: "sine"
+    },
+    {
+      id: "notification-7",
+      name: "Diamond Touch",
+      notes: [1174, 988, 1318, 1568],
+      rhythm: [0, 0.16, 0.36, 0.6],
+      duration: 0.9,
+      wave: "triangle"
+    },
+    {
+      id: "notification-8",
+      name: "Blue Horizon",
+      notes: [698, 880, 1046, 1318],
+      rhythm: [0, 0.25, 0.5, 0.76],
+      duration: 1.1,
+      wave: "sine"
+    },
+    {
+      id: "notification-9",
+      name: "Royal Ping",
+      notes: [988, 1244, 1480, 1244, 988],
+      rhythm: [0, 0.15, 0.3, 0.5, 0.7],
+      duration: 1,
+      wave: "triangle"
+    },
+    {
+      id: "notification-10",
+      name: "Starfall",
+      notes: [523, 659, 784, 1046, 1318],
+      rhythm: [0, 0.2, 0.4, 0.62, 0.85],
+      duration: 1.2,
+      wave: "sine"
+    }
+  ];
+
+  const callTunes = [
+    {
+      id: "call-1",
+      name: "Royal Calling",
+      notes: [523, 659, 784, 659, 523, 784],
+      rhythm: [0, 0.25, 0.5, 0.85, 1.1, 1.4],
+      duration: 2,
+      wave: "sine"
+    },
+    {
+      id: "call-2",
+      name: "Grand Arrival",
+      notes: [392, 523, 659, 784, 659, 523],
+      rhythm: [0, 0.3, 0.6, 0.9, 1.3, 1.6],
+      duration: 2.3,
+      wave: "triangle"
+    },
+    {
+      id: "call-3",
+      name: "Ocean Melody",
+      notes: [440, 554, 659, 880, 659, 554],
+      rhythm: [0, 0.28, 0.56, 0.84, 1.2, 1.5],
+      duration: 2.2,
+      wave: "sine"
+    },
+    {
+      id: "call-4",
+      name: "Elegant Motion",
+      notes: [587, 698, 880, 1046, 880, 698],
+      rhythm: [0, 0.25, 0.5, 0.8, 1.15, 1.45],
+      duration: 2.1,
+      wave: "triangle"
+    },
+    {
+      id: "call-5",
+      name: "Night Drive",
+      notes: [330, 392, 494, 587, 494, 392],
+      rhythm: [0, 0.3, 0.6, 0.9, 1.25, 1.6],
+      duration: 2.3,
+      wave: "sine"
+    },
+    {
+      id: "call-6",
+      name: "Dream Bells",
+      notes: [659, 784, 988, 1174, 988, 784],
+      rhythm: [0, 0.28, 0.55, 0.82, 1.18, 1.5],
+      duration: 2.2,
+      wave: "sine"
+    },
+    {
+      id: "call-7",
+      name: "Modern Pulse",
+      notes: [392, 494, 587, 740, 587, 494],
+      rhythm: [0, 0.22, 0.48, 0.76, 1.1, 1.4],
+      duration: 2,
+      wave: "triangle"
+    },
+    {
+      id: "call-8",
+      name: "Royal Night",
+      notes: [349, 440, 523, 698, 880, 698],
+      rhythm: [0, 0.28, 0.56, 0.84, 1.12, 1.5],
+      duration: 2.2,
+      wave: "sine"
+    },
+    {
+      id: "call-9",
+      name: "Celestial",
+      notes: [494, 587, 740, 988, 740, 587],
+      rhythm: [0, 0.3, 0.6, 0.9, 1.25, 1.6],
+      duration: 2.3,
+      wave: "triangle"
+    },
+    {
+      id: "call-10",
+      name: "Signature Melody",
+      notes: [523, 659, 784, 988, 1174, 988, 784],
+      rhythm: [0, 0.24, 0.48, 0.72, 0.96, 1.3, 1.6],
+      duration: 2.4,
+      wave: "sine"
+    }
+  ];
+
+  function getAudioContext() {
+    const AudioContextClass =
+      window.AudioContext || window.webkitAudioContext;
+
+    if (!AudioContextClass) {
+      throw new Error("Audio is not supported by this browser.");
+    }
+
+    if (!audioContext) {
+      audioContext = new AudioContextClass();
+    }
+
+    if (audioContext.state === "suspended") {
+      audioContext.resume();
+    }
+
+    return audioContext;
+  }
+
+  function stop() {
+    if (activeTimer) {
+      clearTimeout(activeTimer);
+      activeTimer = null;
+    }
+
+    activeNodes.forEach(node => {
+      try {
+        node.stop();
+      } catch (_) {}
+
+      try {
+        node.disconnect();
+      } catch (_) {}
+    });
+
+    activeNodes = [];
+    activePreview = null;
+
+    document.querySelectorAll("[data-ringtone-stop]")
+      .forEach(button => {
+        button.disabled = true;
+        button.textContent = "Preview stopped";
+      });
+  }
+
+  function playNote(frequency, startTime, duration, wave) {
+    const context = getAudioContext();
+
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+
+    oscillator.type = wave;
+    oscillator.frequency.setValueAtTime(
+      frequency,
+      startTime
+    );
+
+    gain.gain.setValueAtTime(0.0001, startTime);
+    gain.gain.exponentialRampToValueAtTime(
+      0.13,
+      startTime + 0.025
+    );
+
+    gain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      startTime + duration
+    );
+
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+
+    oscillator.start(startTime);
+    oscillator.stop(startTime + duration + 0.04);
+
+    activeNodes.push(oscillator, gain);
+  }
+
+  function playTune(tune, repeat = false) {
+    stop();
+
+    try {
+      const context = getAudioContext();
+      const start = context.currentTime + 0.05;
+
+      tune.notes.forEach((frequency, index) => {
+        playNote(
+          frequency,
+          start + tune.rhythm[index],
+          0.22,
+          tune.wave
+        );
+      });
+
+      activePreview = tune.id;
+
+      const totalDuration =
+        tune.rhythm[tune.rhythm.length - 1] + 0.4;
+
+      if (repeat) {
+        activeTimer = setTimeout(() => {
+          if (activePreview === tune.id) {
+            playTune(tune, true);
+          }
+        }, totalDuration * 1000);
+      } else {
+        activeTimer = setTimeout(() => {
+          stop();
+        }, totalDuration * 1000 + 100);
+      }
+
+      return true;
+
+    } catch (error) {
+      console.error("Ringtone playback error:", error);
+      showMessage(error.message || "Could not play ringtone.");
+      return false;
+    }
+  }
+
+  function getSaved(type) {
+    try {
+      return localStorage.getItem(STORAGE_KEYS[type]);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function save(type, id) {
+    try {
+      localStorage.setItem(STORAGE_KEYS[type], id);
+      return true;
+    } catch (error) {
+      console.warn("Could not save ringtone.", error);
+      showMessage("Could not save ringtone on this device.");
+      return false;
+    }
+  }
+
+  function getTunes(type) {
+    return type === "notification"
+      ? notificationTunes
+      : callTunes;
+  }
+
+  function getSelected(type) {
+    const tunes = getTunes(type);
+    const savedId = getSaved(type);
+
+    return tunes.find(tune => tune.id === savedId) || tunes[0];
+  }
+
+  function renderCategory(type) {
+    const tunes = getTunes(type);
+    const selected = getSelected(type);
+
+    return tunes.map(tune => {
+      const isSelected = selected.id === tune.id;
+
+      return `
+        <div class="snapin-tone-item">
+          <div class="snapin-tone-info">
+            <strong>${escapeHTML(tune.name)}</strong>
+            <small>${isSelected ? "Selected ringtone" : "Premium tone"}</small>
+          </div>
+
+          <div class="snapin-tone-actions">
+            <button
+              type="button"
+              class="snapin-tone-preview"
+              data-tone-preview="${tune.id}"
+              data-tone-type="${type}">
+              ▶ Preview
+            </button>
+
+            <button
+              type="button"
+              class="snapin-tone-select ${isSelected ? "is-selected" : ""}"
+              data-tone-select="${tune.id}"
+              data-tone-type="${type}">
+              ${isSelected ? "Selected ✓" : "Select"}
+            </button>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function renderSettings() {
+    const host = $("snapin-ringtone-settings");
+
+    if (!host) return;
+
+    host.innerHTML = `
+      <div class="snapin-ringtone-heading">
+        <span class="snapin-ringtone-icon">♫</span>
+        <div>
+          <strong>Premium Ringtones</strong>
+          <small>20 unique melodies for Snap IN</small>
+        </div>
+      </div>
+
+      <section class="snapin-tone-section">
+        <h4>🔔 Notification Ringtone</h4>
+        <p>Choose the sound for new notifications.</p>
+        <div class="snapin-tone-list">
+          ${renderCategory("notification")}
+        </div>
+      </section>
+
+      <section class="snapin-tone-section">
+        <h4>📞 Call Ringtone</h4>
+        <p>Choose the sound for incoming calls.</p>
+        <div class="snapin-tone-list">
+          ${renderCategory("call")}
+        </div>
+      </section>
+
+      <button
+        type="button"
+        class="snapin-tone-stop"
+        data-ringtone-stop
+        disabled>
+        Stop Preview
+      </button>
+
+      <p class="snapin-tone-note">
+        Your selected ringtones are saved on this device.
+      </p>
+    `;
+  }
+
+  function handleClick(event) {
+    const preview = event.target.closest("[data-tone-preview]");
+    const select = event.target.closest("[data-tone-select]");
+    const stopButton = event.target.closest("[data-ringtone-stop]");
+
+    if (stopButton) {
+      stop();
+      return;
+    }
+
+    if (preview) {
+      const type = preview.dataset.toneType;
+      const id = preview.dataset.tonePreview;
+      const tune = getTunes(type).find(item => item.id === id);
+
+      if (!tune) return;
+
+      const played = playTune(tune, false);
+
+      if (played) {
+        document.querySelectorAll("[data-ringtone-stop]")
+          .forEach(button => {
+            button.disabled = false;
+            button.textContent = "■ Stop Preview";
+          });
+      }
+
+      return;
+    }
+
+    if (select) {
+      const type = select.dataset.toneType;
+      const id = select.dataset.toneSelect;
+
+      if (!getTunes(type).some(item => item.id === id)) return;
+
+      stop();
+
+      if (save(type, id)) {
+        renderSettings();
+        showMessage(
+          type === "notification"
+            ? "Notification ringtone saved."
+            : "Call ringtone saved."
+        );
+      }
+    }
+  }
+
+  function playNotification() {
+    if (!ringtoneEnabled) return;
+
+    const tune = getSelected("notification");
+    playTune(tune, false);
+  }
+
+  function startCall() {
+    if (!ringtoneEnabled) return;
+
+    const tune = getSelected("call");
+    playTune(tune, true);
+  }
+
+  function stopCall() {
+    stop();
+  }
+
+  function addStyles() {
+    if ($("snapin-ringtone-style")) return;
+
+    const style = document.createElement("style");
+    style.id = "snapin-ringtone-style";
+
+    style.textContent = `
+      #snapin-ringtone-settings {
+        margin-top: 14px;
+        padding: 14px 0;
+        border-top: 1px solid var(--wa-border);
+      }
+
+      .snapin-ringtone-heading {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        margin-bottom: 15px;
+      }
+
+      .snapin-ringtone-icon {
+        width: 39px;
+        height: 39px;
+        display: grid;
+        place-items: center;
+        border-radius: 12px;
+        color: #fff;
+        background: linear-gradient(135deg, #0b9d85, #5369d8);
+        font-size: 23px;
+      }
+
+      .snapin-ringtone-heading strong,
+      .snapin-ringtone-heading small {
+        display: block;
+      }
+
+      .snapin-ringtone-heading strong {
+        color: var(--wa-text);
+        font-size: 14px;
+      }
+
+      .snapin-ringtone-heading small {
+        margin-top: 3px;
+        color: var(--wa-muted);
+        font-size: 10px;
+      }
+
+      .snapin-tone-section {
+        margin: 13px 0;
+      }
+
+      .snapin-tone-section h4 {
+        margin: 0 0 5px;
+        color: var(--wa-text);
+        font-size: 12px;
+      }
+
+      .snapin-tone-section > p {
+        margin: 0 0 9px;
+        color: var(--wa-muted);
+        font-size: 10px;
+      }
+
+      .snapin-tone-list {
+        display: grid;
+        gap: 7px;
+      }
+
+      .snapin-tone-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 9px;
+        border: 1px solid var(--wa-border);
+        border-radius: 11px;
+        background: var(--wa-input);
+      }
+
+      .snapin-tone-info {
+        min-width: 0;
+      }
+
+      .snapin-tone-info strong,
+      .snapin-tone-info small {
+        display: block;
+      }
+
+      .snapin-tone-info strong {
+        color: var(--wa-text);
+        font-size: 11px;
+      }
+
+      .snapin-tone-info small {
+        margin-top: 3px;
+        color: var(--wa-muted);
+        font-size: 9px;
+      }
+
+      .snapin-tone-actions {
+        display: flex;
+        flex-shrink: 0;
+        gap: 5px;
+      }
+
+      .snapin-tone-actions button,
+      .snapin-tone-stop {
+        border: 1px solid var(--wa-border);
+        border-radius: 8px;
+        padding: 7px 9px;
+        font-size: 9px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .snapin-tone-preview {
+        color: var(--wa-text);
+        background: transparent;
+      }
+
+      .snapin-tone-select {
+        color: var(--wa-text);
+        background: transparent;
+      }
+
+      .snapin-tone-select.is-selected {
+        color: #fff;
+        background: #078b78;
+        border-color: #078b78;
+      }
+
+      .snapin-tone-stop {
+        width: 100%;
+        margin-top: 8px;
+        color: #fff;
+        background: #a33d48;
+        border-color: #a33d48;
+      }
+
+      .snapin-tone-stop:disabled {
+        opacity: .45;
+        cursor: not-allowed;
+      }
+
+      .snapin-tone-note {
+        margin: 9px 0 0;
+        color: var(--wa-muted);
+        font-size: 9px;
+        line-height: 1.5;
+      }
+
+      @media (max-width: 420px) {
+        .snapin-tone-item {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+
+        .snapin-tone-actions {
+          width: 100%;
+        }
+
+        .snapin-tone-actions button {
+          flex: 1;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
+
+  function initialize() {
+    const menu = $("settings-menu");
+
+    if (!menu) return;
+
+    if (!$("snapin-ringtone-settings")) {
+      const host = document.createElement("div");
+      host.id = "snapin-ringtone-settings";
+      menu.appendChild(host);
+    }
+
+    addStyles();
+    renderSettings();
+
+    menu.addEventListener("click", handleClick);
+  }
+
+  return {
+    initialize,
+    stop,
+    playNotification,
+    startCall,
+    stopCall,
+    getSelected,
+    notificationTunes,
+    callTunes
+  };
+})();
+
+/*
+  Future incoming-call integration:
+  window.dispatchEvent(new Event("snapin:incoming-call"));
+  window.dispatchEvent(new Event("snapin:call-ended"));
+*/
+
+window.addEventListener("snapin:incoming-call", () => {
+  SnapINRingtones.startCall();
+});
+
+window.addEventListener("snapin:call-ended", () => {
+  SnapINRingtones.stopCall();
+});
+
+/* 6. AUTHENTICATION */
 
 async function loginOrSignup() {
   const username = usernameInput?.value.trim() || "";
@@ -186,9 +886,7 @@ async function loginOrSignup() {
       await supabaseClient.auth.signUp({
         email,
         password,
-        options: {
-          data: { username }
-        }
+        options: { data: { username } }
       });
 
     if (signupError) throw signupError;
@@ -216,7 +914,7 @@ async function loginOrSignup() {
 
 loginBtn?.addEventListener("click", loginOrSignup);
 
-/* 6. USER PROFILE */
+/* 7. USER PROFILE */
 
 async function loadProfile() {
   if (!currentUser) return;
@@ -256,16 +954,14 @@ async function updatePrivacy() {
     return;
   }
 
-  if (currentProfile) {
-    currentProfile.is_private = isPrivate;
-  }
+  if (currentProfile) currentProfile.is_private = isPrivate;
 
   showMessage("Privacy settings updated.");
 }
 
 privacySelect?.addEventListener("change", updatePrivacy);
 
-/* 7. MAIN INTERFACE */
+/* 8. MAIN INTERFACE */
 
 async function updateUserInterface(user) {
   if (!user) {
@@ -303,7 +999,7 @@ async function updateUserInterface(user) {
   }
 }
 
-/* 8. SESSION CHECK */
+/* 9. SESSION CHECK */
 
 async function checkLoginSession() {
   try {
@@ -346,11 +1042,12 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     });
 
     realtimeChannels = [];
+    SnapINRingtones.stop();
     showScreen(authScreen);
   }
 });
 
-/* 9. LOGOUT */
+/* 10. LOGOUT */
 
 logoutBtn?.addEventListener("click", async () => {
   if (!confirm("Are you sure you want to logout?")) return;
@@ -358,6 +1055,7 @@ logoutBtn?.addEventListener("click", async () => {
   try {
     await stopCamera();
     await endCurrentCall();
+    SnapINRingtones.stop();
 
     realtimeChannels.forEach(channel => {
       supabaseClient.removeChannel(channel);
@@ -378,7 +1076,7 @@ logoutBtn?.addEventListener("click", async () => {
   }
 });
 
-/* 10. SETTINGS MENU */
+/* 11. SETTINGS MENU */
 
 settingsBtn?.addEventListener("click", event => {
   event.stopPropagation();
@@ -400,7 +1098,7 @@ document.addEventListener("click", event => {
   }
 });
 
-/* 11. DEVICE MODE */
+/* 12. DEVICE MODE */
 
 toggleDeviceMode?.addEventListener("click", () => {
   document.body.classList.toggle("desktop-mode");
@@ -412,7 +1110,7 @@ toggleDeviceMode?.addEventListener("click", () => {
   );
 });
 
-/* 12. BROWSER NOTIFICATION PERMISSION */
+/* 13. BROWSER NOTIFICATION PERMISSION */
 
 enableNotifBtn?.addEventListener("click", async () => {
   if (!("Notification" in window)) {
@@ -434,7 +1132,7 @@ enableNotifBtn?.addEventListener("click", async () => {
   }
 });
 
-/* 13. WHATSAPP SHARE */
+/* 14. WHATSAPP SHARE */
 
 shareWhatsAppBtn?.addEventListener("click", () => {
   const url = "https://wa.me/?text=" +
@@ -443,7 +1141,7 @@ shareWhatsAppBtn?.addEventListener("click", () => {
   window.open(url, "_blank", "noopener,noreferrer");
 });
 
-/* 14. FRIEND SEARCH */
+/* 15. FRIEND SEARCH */
 
 friendSearchBtn?.addEventListener("click", searchFriends);
 
@@ -496,14 +1194,12 @@ friendSearchResults?.addEventListener("click", async event => {
   const button = event.target.closest("[data-send-request]");
   if (!button || !currentUser) return;
 
-  const receiverId = button.dataset.sendRequest;
-
   try {
     const { error } = await supabaseClient
       .from("friend_requests")
       .insert({
         sender_id: currentUser.id,
-        receiver_id: receiverId,
+        receiver_id: button.dataset.sendRequest,
         status: "pending"
       });
 
@@ -519,7 +1215,7 @@ friendSearchResults?.addEventListener("click", async event => {
   }
 });
 
-/* 15. FRIEND REQUESTS */
+/* 16. FRIEND REQUESTS */
 
 async function loadFriendRequests() {
   if (!currentUser || !friendRequestsContainer) return;
@@ -553,15 +1249,11 @@ async function loadFriendRequests() {
 
   friendRequestsContainer.innerHTML = data.map(request => `
     <div class="friend-card">
-      <span>
-        ${escapeHTML(profileMap[request.sender_id] || "User")}
-      </span>
-
+      <span>${escapeHTML(profileMap[request.sender_id] || "User")}</span>
       <button class="action-btn"
         data-accept-request="${escapeHTML(request.id)}">
         Accept
       </button>
-
       <button class="danger-btn"
         data-reject-request="${escapeHTML(request.id)}">
         Reject
@@ -609,7 +1301,7 @@ friendRequestsContainer?.addEventListener("click", async event => {
   }
 });
 
-/* 16. FRIEND LIST */
+/* 17. FRIEND LIST */
 
 async function loadFriends() {
   if (!currentUser) return;
@@ -678,7 +1370,7 @@ function updateFriendDropdowns() {
   });
 }
 
-/* 17. CREATE POST AND PHOTO UPLOAD */
+/* 18. CREATE POST AND PHOTO UPLOAD */
 
 createPostBtn?.addEventListener("click", createPost);
 
@@ -699,18 +1391,14 @@ async function createPost() {
   }
 
   createPostBtn.disabled = true;
-
   let uploadedImagePath = null;
 
   try {
     let imagePath = null;
 
     if (file) {
-      const safeName = file.name
-        .replace(/[^a-zA-Z0-9._-]/g, "_");
-
-      imagePath =
-        `${currentUser.id}/${Date.now()}_${safeName}`;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      imagePath = `${currentUser.id}/${Date.now()}_${safeName}`;
 
       const { error: uploadError } =
         await supabaseClient.storage
@@ -721,7 +1409,6 @@ async function createPost() {
           });
 
       if (uploadError) throw uploadError;
-
       uploadedImagePath = imagePath;
     }
 
@@ -741,7 +1428,6 @@ async function createPost() {
     selectedPostImage = null;
 
     showMessage("Post published successfully.");
-
     await loadFeed();
 
   } catch (error) {
@@ -760,7 +1446,7 @@ async function createPost() {
   }
 }
 
-/* 18. LOAD FEED */
+/* 19. LOAD FEED */
 
 async function loadFeed() {
   if (!currentUser || !feedContainer) return;
@@ -818,17 +1504,11 @@ async function loadFeed() {
       html += `
         <article class="post-card">
           <div class="post-header">
-            <strong>
-              ${escapeHTML(profileMap[post.user_id] || "User")}
-            </strong>
-
-            <small>
-              ${escapeHTML(formatDate(post.created_at))}
-            </small>
+            <strong>${escapeHTML(profileMap[post.user_id] || "User")}</strong>
+            <small>${escapeHTML(formatDate(post.created_at))}</small>
           </div>
 
           <p>${escapeHTML(post.content || "")}</p>
-
           ${imageHTML}
 
           ${
@@ -847,23 +1527,18 @@ async function loadFeed() {
 
   } catch (error) {
     console.error("Feed error:", error);
-
-    showEmpty(
-      feedContainer,
-      "Could not load feed: " + error.message
-    );
+    showEmpty(feedContainer, "Could not load feed: " + error.message);
   }
 }
 
 filterSelect?.addEventListener("change", loadFeed);
 
-/* 19. DELETE OWN POST */
+/* 20. DELETE OWN POST */
 
 feedContainer?.addEventListener("click", async event => {
   const button = event.target.closest("[data-delete-post]");
 
   if (!button || !currentUser) return;
-
   if (!confirm("Delete this post?")) return;
 
   try {
@@ -899,7 +1574,7 @@ feedContainer?.addEventListener("click", async event => {
   }
 });
 
-/* 20. NOTIFICATIONS */
+/* 21. NOTIFICATIONS */
 
 async function loadNotifications() {
   if (!currentUser || !notificationsContainer) return;
@@ -920,12 +1595,8 @@ async function loadNotifications() {
 
   notificationsContainer.innerHTML = data.map(item => `
     <div class="notification-card">
-      <strong>
-        ${escapeHTML(item.title || "Notification")}
-      </strong>
-
+      <strong>${escapeHTML(item.title || "Notification")}</strong>
       <p>${escapeHTML(item.message || "")}</p>
-
       <small>${escapeHTML(formatDate(item.created_at))}</small>
 
       ${
@@ -958,7 +1629,7 @@ notificationsContainer?.addEventListener("click", async event => {
   await loadNotifications();
 });
 
-/* 21. ONE-TIME LOCATION SHARING */
+/* 22. ONE-TIME LOCATION SHARING */
 
 sendLocationBtn?.addEventListener("click", async () => {
   if (!currentUser) return;
@@ -1061,7 +1732,7 @@ stopLocationBtn?.addEventListener("click", async () => {
   }
 });
 
-/* 22. CAMERA */
+/* 23. CAMERA */
 
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
@@ -1082,14 +1753,11 @@ async function startCamera() {
     }
 
     cameraModal?.classList.remove("hidden");
-
     await cameraPreview?.play();
 
   } catch (error) {
     console.error(error);
-
     showMessage("Could not open camera. Check camera permission.");
-
     await stopCamera();
   }
 }
@@ -1121,7 +1789,7 @@ switchCamBtn?.addEventListener("click", async () => {
   await startCamera();
 });
 
-/* 23. CAPTURE PHOTO */
+/* 24. CAPTURE PHOTO */
 
 captureBtn?.addEventListener("click", () => {
   if (
@@ -1174,7 +1842,7 @@ captureBtn?.addEventListener("click", () => {
   }, "image/jpeg", 0.92);
 });
 
-/* 24. REALTIME UPDATES */
+/* 25. REALTIME UPDATES */
 
 function subscribeToUpdates() {
   realtimeChannels.forEach(channel => {
@@ -1206,7 +1874,17 @@ function subscribeToUpdates() {
           schema: "public",
           table
         },
-        () => refresh()
+        payload => {
+          if (
+            table === "notifications" &&
+            payload.eventType === "INSERT" &&
+            payload.new?.recipient_id === currentUser?.id
+          ) {
+            SnapINRingtones.playNotification();
+          }
+
+          refresh();
+        }
       )
       .subscribe();
 
@@ -1214,7 +1892,7 @@ function subscribeToUpdates() {
   });
 }
 
-/* 25. CALLING STATUS */
+/* 26. CALLING STATUS */
 
 function showCallSetupMessage(type) {
   callModal?.classList.remove("hidden");
@@ -1243,6 +1921,8 @@ muteBtn?.addEventListener("click", () => {
 });
 
 async function endCurrentCall() {
+  SnapINRingtones.stopCall();
+
   if (localVideo) localVideo.srcObject = null;
   if (remoteVideo) remoteVideo.srcObject = null;
 }
@@ -1257,7 +1937,7 @@ endCallBtn?.addEventListener("click", async () => {
   }
 });
 
-/* 26. THEMES AND BACKGROUND DECORATIONS */
+/* 27. THEMES AND BACKGROUND DECORATIONS */
 
 (() => {
   const body = document.body;
@@ -1297,7 +1977,6 @@ endCallBtn?.addEventListener("click", async () => {
     if (!layer) return;
 
     const symbols = themeDecorations[theme];
-
     if (!symbols) return;
 
     layer.querySelectorAll(".theme-deco").forEach((element, index) => {
@@ -1318,9 +1997,7 @@ endCallBtn?.addEventListener("click", async () => {
 
     const selector = $("snapin-theme-select");
 
-    if (selector) {
-      selector.value = theme;
-    }
+    if (selector) selector.value = theme;
 
     document.querySelectorAll("[data-snapin-theme]").forEach(button => {
       button.classList.toggle(
@@ -1343,8 +2020,6 @@ endCallBtn?.addEventListener("click", async () => {
   } catch (error) {
     console.warn("Could not read saved theme.", error);
   }
-
-  /* Theme settings */
 
   if (menu && !$("snapin-theme-settings")) {
     const themeBox = document.createElement("div");
@@ -1379,8 +2054,6 @@ endCallBtn?.addEventListener("click", async () => {
     );
   }
 
-  /* Decorative background layer */
-
   function createDecorationLayer() {
     if ($("snapin-theme-decoration")) return;
 
@@ -1406,8 +2079,6 @@ endCallBtn?.addEventListener("click", async () => {
 
     messenger.appendChild(layer);
   }
-
-  /* Theme and navigation styles */
 
   if (!$("snapin-theme-style")) {
     const style = document.createElement("style");
@@ -1537,18 +2208,12 @@ endCallBtn?.addEventListener("click", async () => {
   createDecorationLayer();
   applyTheme(savedTheme);
 
-  /* Remove demo conversations */
-
   document.querySelectorAll(
     '[data-chat^="demo"], .demo-chat, .demo-message'
   ).forEach(element => element.remove());
 
-  /* Mobile back button */
-
   if (conversation) {
-    const header = conversation.querySelector(
-      ".conversation-header"
-    );
+    const header = conversation.querySelector(".conversation-header");
 
     if (header && !$("snapin-back-button")) {
       const backButton = document.createElement("button");
@@ -1565,9 +2230,7 @@ endCallBtn?.addEventListener("click", async () => {
         messenger.classList.remove("chat-open");
         conversation.classList.remove("active");
 
-        if (welcome) {
-          welcome.style.display = "";
-        }
+        if (welcome) welcome.style.display = "";
 
         document.querySelectorAll(".chat-item").forEach(item => {
           item.classList.remove("selected");
@@ -1575,8 +2238,6 @@ endCallBtn?.addEventListener("click", async () => {
       });
     }
   }
-
-  /* Open a real conversation */
 
   const sidebar = document.querySelector(".chat-sidebar");
 
@@ -1594,12 +2255,8 @@ endCallBtn?.addEventListener("click", async () => {
     messenger.classList.add("chat-open");
     conversation?.classList.add("active");
 
-    if (welcome) {
-      welcome.style.display = "none";
-    }
+    if (welcome) welcome.style.display = "none";
   });
-
-  /* Initial desktop state */
 
   if (window.matchMedia("(min-width: 761px)").matches) {
     conversation?.classList.remove("active");
@@ -1607,14 +2264,20 @@ endCallBtn?.addEventListener("click", async () => {
 
 })();
 
-/* 27. CLEANUP */
+/* 28. INITIALIZE RINGTONES */
+
+SnapINRingtones.initialize();
+
+/* 29. CLEANUP */
 
 window.addEventListener("beforeunload", () => {
   if (currentStream) {
     currentStream.getTracks().forEach(track => track.stop());
   }
+
+  SnapINRingtones.stop();
 });
 
-/* 28. START APPLICATION */
+/* 30. START APPLICATION */
 
 checkLoginSession();
