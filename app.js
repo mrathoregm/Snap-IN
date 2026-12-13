@@ -1,66 +1,98 @@
 
-/* =====================================
+/* =========================================
    SNAPPIN PRO - APP.JS
-   Authentication + Camera + Settings
-===================================== */
+   Authentication, Profiles, Friends,
+   Posts, Feed, Privacy, Notifications,
+   Camera and One-time Location Sharing
+========================================= */
 
 /* 1. SUPABASE CONFIGURATION */
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 
 const SUPABASE_ANON_KEY =
-  "sb_publishable_c6So9hrRFHCO-sKU_0_4dqQ_aDYP3bq1";
+"sb_publishable_c6So9hrRFHCO-sKU_0_4dqQ_aDYP3bq1";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
 
-
 /* 2. HTML ELEMENTS */
 
-const splashScreen = document.getElementById("splash-screen");
-const authScreen = document.getElementById("auth-screen");
-const mainScreen = document.getElementById("main-screen");
+const $ = id => document.getElementById(id);
 
-const usernameInput = document.getElementById("username-input");
-const emailInput = document.getElementById("email-input");
-const passwordInput = document.getElementById("password-input");
+const splashScreen = $("splash-screen");
+const authScreen = $("auth-screen");
+const mainScreen = $("main-screen");
 
-const loginBtn = document.getElementById("login-btn");
+const usernameInput = $("username-input");
+const emailInput = $("email-input");
+const passwordInput = $("password-input");
+const loginBtn = $("login-btn");
+const displayUsername = $("display-username");
 
-const displayUsername = document.getElementById("display-username");
+const settingsBtn = $("settings-btn");
+const settingsMenu = $("settings-menu");
+const privacySelect = $("privacy-select");
+const toggleDeviceMode = $("toggle-device-mode");
+const enableNotifBtn = $("enable-notif-btn");
+const logoutBtn = $("logout-btn");
 
-const settingsBtn = document.getElementById("settings-btn");
-const settingsMenu = document.getElementById("settings-menu");
-const logoutBtn = document.getElementById("logout-btn");
+const postContentInput = $("post-content-input");
+const postImageInput = $("post-image-input");
+const createPostBtn = $("create-post-btn");
+const feedContainer = $("feed-container");
+const filterSelect = $("filter-select");
 
-const toggleDeviceMode = document.getElementById("toggle-device-mode");
-const enableNotifBtn = document.getElementById("enable-notif-btn");
+const friendSearchInput = $("friend-search-input");
+const friendSearchBtn = $("friend-search-btn");
+const friendSearchResults = $("friend-search-results");
+const friendRequestsContainer = $("friend-requests-container");
+const friendsContainer = $("friends-container");
 
-const shareWhatsAppBtn = document.getElementById("share-wa-btn");
-const sendLocationBtn = document.getElementById("send-location-btn");
+const notificationsContainer = $("notifications-container");
 
-const openCameraBtn = document.getElementById("open-camera-btn");
-const cameraModal = document.getElementById("camera-modal");
-const closeCameraBtn = document.getElementById("close-camera-btn");
-const cameraPreview = document.getElementById("camera-preview");
-const photoCanvas = document.getElementById("photo-canvas");
-const captureBtn = document.getElementById("capture-btn");
-const switchCamBtn = document.getElementById("switch-cam-btn");
+const locationFriendSelect = $("location-friend-select");
+const locationDurationSelect = $("location-duration-select");
+const sendLocationBtn = $("send-location-btn");
+const stopLocationBtn = $("stop-location-btn");
 
-const feedContainer = document.getElementById("feed-container");
-const filterSelect = document.getElementById("filter-select");
+const shareWhatsAppBtn = $("share-wa-btn");
 
-const startAudioCallBtn = document.getElementById("start-audio-call");
-const startVideoCallBtn = document.getElementById("start-video-call");
-const callModal = document.getElementById("call-modal");
-const callStatus = document.getElementById("call-status");
-const muteBtn = document.getElementById("mute-btn");
-const endCallBtn = document.getElementById("end-call-btn");
+const openCameraBtn = $("open-camera-btn");
+const cameraModal = $("camera-modal");
+const closeCameraBtn = $("close-camera-btn");
+const cameraPreview = $("camera-preview");
+const photoCanvas = $("photo-canvas");
+const captureBtn = $("capture-btn");
+const switchCamBtn = $("switch-cam-btn");
 
+const callFriendSelect = $("call-friend-select");
+const startAudioCallBtn = $("start-audio-call");
+const startVideoCallBtn = $("start-video-call");
+const callModal = $("call-modal");
+const callStatus = $("call-status");
+const remoteVideo = $("remote-video");
+const localVideo = $("local-video");
+const muteBtn = $("mute-btn");
+const endCallBtn = $("end-call-btn");
 
-/* 3. SCREEN MANAGEMENT */
+/* 3. APP STATE */
+
+let currentUser = null;
+let currentProfile = null;
+let currentStream = null;
+let currentCamera = "environment";
+let currentFriends = [];
+let realtimeChannels = [];
+let selectedPostImage = null;
+
+/* 4. GENERAL HELPERS */
+
+function showMessage(message) {
+  alert(message);
+}
 
 function showScreen(screen) {
   [splashScreen, authScreen, mainScreen].forEach(item => {
@@ -70,40 +102,44 @@ function showScreen(screen) {
   if (screen) screen.classList.add("active");
 }
 
-function showMessage(message) {
-  alert(message);
+function escapeHTML(value = "") {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;"
+  })[char]);
 }
-
-
-/* 4. USER AUTHENTICATION */
 
 function getUsername(user) {
   return (
-    user.user_metadata?.username ||
-    user.email?.split("@")[0] ||
+    user?.user_metadata?.username ||
+    user?.email?.split("@")[0] ||
     "User"
   );
 }
 
-async function updateUserInterface(user) {
-  if (user) {
-    if (displayUsername) {
-      displayUsername.textContent = getUsername(user);
-    }
+function formatDate(date) {
+  return new Date(date).toLocaleString();
+}
 
-    showScreen(mainScreen);
-  } else {
-    showScreen(authScreen);
+function showEmpty(container, message) {
+  if (container) {
+    container.innerHTML =
+      `<p class="empty-message">${escapeHTML(message)}</p>`;
   }
 }
 
+/* 5. AUTHENTICATION */
+
 async function loginOrSignup() {
-  const username = usernameInput.value.trim();
-  const email = emailInput.value.trim();
-  const password = passwordInput.value;
+  const username = usernameInput?.value.trim() || "";
+  const email = emailInput?.value.trim() || "";
+  const password = passwordInput?.value || "";
 
   if (!email || !password) {
-    showMessage("Please enter your email and password.");
+    showMessage("Please enter email and password.");
     return;
   }
 
@@ -116,7 +152,6 @@ async function loginOrSignup() {
   loginBtn.textContent = "Please wait...";
 
   try {
-    // First try normal login.
     const { data, error } =
       await supabaseClient.auth.signInWithPassword({
         email,
@@ -124,54 +159,47 @@ async function loginOrSignup() {
       });
 
     if (!error && data.user) {
-      await updateUserInterface(data.user);
       passwordInput.value = "";
+      await updateUserInterface(data.user);
       return;
     }
 
-    // Ask before creating a new account.
     const createAccount = confirm(
       "Login failed.\n\n" +
-      "If you are a new user, press OK to create an account.\n" +
-      "Otherwise press Cancel and check your login details."
+      "Press OK only if you want to create a new account.\n" +
+      "Press Cancel to check your login details."
     );
 
     if (!createAccount) return;
 
     if (!username) {
-      showMessage("Please enter a username for your new account.");
+      showMessage("Enter a username for your new account.");
       return;
     }
 
-    // Create account using Supabase Auth.
     const { data: signupData, error: signupError } =
       await supabaseClient.auth.signUp({
         email,
         password,
         options: {
-          data: {
-            username: username
-          }
+          data: { username }
         }
       });
 
-    if (signupError) {
-      throw signupError;
-    }
+    if (signupError) throw signupError;
 
     if (signupData.session) {
       await updateUserInterface(signupData.user);
       showMessage("Account created successfully.");
     } else {
       showMessage(
-        "Account registration submitted.\n\n" +
-        "Please check your email and click the verification link. " +
-        "After verification, return and log in."
+        "Registration submitted. Please verify your email, " +
+        "then log in."
       );
     }
 
   } catch (error) {
-    console.error("Authentication error:", error);
+    console.error(error);
     showMessage(error.message || "Authentication failed.");
   } finally {
     loginBtn.disabled = false;
@@ -179,10 +207,84 @@ async function loginOrSignup() {
   }
 }
 
-loginBtn.addEventListener("click", loginOrSignup);
+loginBtn?.addEventListener("click", loginOrSignup);
 
+/* 6. USER PROFILE */
 
-/* 5. CHECK EXISTING LOGIN SESSION */
+async function loadProfile() {
+  const { data, error } = await supabaseClient
+    .from("profiles")
+    .select("id, username, created_at, is_private")
+    .eq("id", currentUser.id)
+    .single();
+
+  if (error) throw error;
+
+  currentProfile = data;
+
+  if (displayUsername) {
+    displayUsername.textContent = data.username || getUsername(currentUser);
+  }
+
+  if (privacySelect) {
+    privacySelect.value = data.is_private ? "private" : "public";
+  }
+}
+
+async function updatePrivacy() {
+  if (!currentUser || !privacySelect) return;
+
+  const isPrivate = privacySelect.value === "private";
+
+  const { error } = await supabaseClient
+    .from("profiles")
+    .update({ is_private: isPrivate })
+    .eq("id", currentUser.id);
+
+  if (error) {
+    showMessage(error.message);
+    return;
+  }
+
+  if (currentProfile) currentProfile.is_private = isPrivate;
+
+  showMessage("Privacy settings updated.");
+}
+
+privacySelect?.addEventListener("change", updatePrivacy);
+
+/* 7. MAIN INTERFACE */
+
+async function updateUserInterface(user) {
+  if (!user) {
+    currentUser = null;
+    currentProfile = null;
+    showScreen(authScreen);
+    return;
+  }
+
+  currentUser = user;
+
+  try {
+    await loadProfile();
+    showScreen(mainScreen);
+
+    await Promise.allSettled([
+      loadFeed(),
+      loadFriendRequests(),
+      loadFriends(),
+      loadNotifications()
+    ]);
+
+    subscribeToUpdates();
+
+  } catch (error) {
+    console.error("Profile loading error:", error);
+    showMessage(error.message || "Could not load profile.");
+  }
+}
+
+/* 8. SESSION CHECK */
 
 async function checkLoginSession() {
   try {
@@ -196,55 +298,60 @@ async function checkLoginSession() {
     } else {
       showScreen(authScreen);
     }
-
   } catch (error) {
-    console.error("Session error:", error);
+    console.error(error);
     showScreen(authScreen);
   }
 }
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_IN" && session?.user) {
-    updateUserInterface(session.user);
+    setTimeout(() => updateUserInterface(session.user), 0);
   }
 
   if (event === "SIGNED_OUT") {
+    currentUser = null;
+    currentProfile = null;
     showScreen(authScreen);
   }
 });
 
+/* 9. LOGOUT */
 
-/* 6. LOGOUT */
-
-logoutBtn.addEventListener("click", async () => {
-  const confirmLogout = confirm("Are you sure you want to logout?");
-
-  if (!confirmLogout) return;
+logoutBtn?.addEventListener("click", async () => {
+  if (!confirm("Are you sure you want to logout?")) return;
 
   try {
     await stopCamera();
+    await endCurrentCall();
+
+    realtimeChannels.forEach(channel => {
+      supabaseClient.removeChannel(channel);
+    });
+    realtimeChannels = [];
 
     const { error } = await supabaseClient.auth.signOut();
 
     if (error) throw error;
 
-    passwordInput.value = "";
-    settingsMenu.classList.add("hidden");
+    if (passwordInput) passwordInput.value = "";
+    settingsMenu?.classList.add("hidden");
 
   } catch (error) {
     showMessage(error.message || "Logout failed.");
   }
 });
 
+/* 10. SETTINGS MENU */
 
-/* 7. SETTINGS MENU */
-
-settingsBtn.addEventListener("click", () => {
-  settingsMenu.classList.toggle("hidden");
+settingsBtn?.addEventListener("click", () => {
+  settingsMenu?.classList.toggle("hidden");
 });
 
 document.addEventListener("click", event => {
   if (
+    settingsBtn &&
+    settingsMenu &&
     !settingsBtn.contains(event.target) &&
     !settingsMenu.contains(event.target)
   ) {
@@ -252,10 +359,9 @@ document.addEventListener("click", event => {
   }
 });
 
+/* 11. DEVICE MODE */
 
-/* 8. DEVICE MODE */
-
-toggleDeviceMode.addEventListener("click", () => {
+toggleDeviceMode?.addEventListener("click", () => {
   document.body.classList.toggle("desktop-mode");
 
   showMessage(
@@ -265,62 +371,605 @@ toggleDeviceMode.addEventListener("click", () => {
   );
 });
 
+/* 12. BROWSER NOTIFICATION PERMISSION */
 
-/* 9. NOTIFICATIONS */
-
-enableNotifBtn.addEventListener("click", async () => {
+enableNotifBtn?.addEventListener("click", async () => {
   if (!("Notification" in window)) {
-    showMessage("Notifications are not supported by this browser.");
+    showMessage("Notifications are not supported.");
     return;
   }
 
-  try {
-    const permission = await Notification.requestPermission();
+  const permission = await Notification.requestPermission();
 
-    if (permission === "granted") {
-      showMessage("Notifications enabled.");
-    } else {
-      showMessage("Notification permission was not granted.");
-    }
-  } catch (error) {
-    showMessage("Could not enable notifications.");
-  }
-});
-
-
-/* 10. WHATSAPP SHARE */
-
-shareWhatsAppBtn.addEventListener("click", () => {
-  const message = "Check out SnapPin Pro!";
-
-  const whatsappURL =
-    "https://wa.me/?text=" + encodeURIComponent(message);
-
-  window.open(whatsappURL, "_blank", "noopener,noreferrer");
-});
-
-
-/* 11. LOCATION SHARING */
-
-sendLocationBtn.addEventListener("click", () => {
   showMessage(
-    "Location sharing is not enabled yet.\n\n" +
-    "First, a private sharing system and database security rules " +
-    "must be configured."
+    permission === "granted"
+      ? "Browser notification permission enabled."
+      : "Notification permission was not granted."
   );
 });
 
+/* 13. WHATSAPP SHARE */
 
-/* 12. CAMERA */
+shareWhatsAppBtn?.addEventListener("click", () => {
+  const url = "https://wa.me/?text=" +
+    encodeURIComponent("Check out SnapPin Pro!");
 
-let currentStream = null;
-let currentCamera = "environment";
+  window.open(url, "_blank", "noopener,noreferrer");
+});
+
+/* 14. FRIEND SEARCH */
+
+friendSearchBtn?.addEventListener("click", searchFriends);
+
+async function searchFriends() {
+  const term = friendSearchInput?.value.trim();
+
+  if (!term) {
+    showMessage("Enter a username to search.");
+    return;
+  }
+
+  if (!currentUser) return;
+
+  friendSearchBtn.disabled = true;
+
+  try {
+    const { data, error } = await supabaseClient
+      .from("profiles")
+      .select("id, username, is_private")
+      .ilike("username", `%${term}%`)
+      .neq("id", currentUser.id)
+      .limit(20);
+
+    if (error) throw error;
+
+    if (!data.length) {
+      showEmpty(friendSearchResults, "No users found.");
+      return;
+    }
+
+    friendSearchResults.innerHTML = data.map(profile => `
+      <div class="friend-card">
+        <span>${escapeHTML(profile.username)}</span>
+        <button class="action-btn"
+          data-send-request="${profile.id}">
+          Add Friend
+        </button>
+      </div>
+    `).join("");
+
+  } catch (error) {
+    showMessage(error.message);
+  } finally {
+    friendSearchBtn.disabled = false;
+  }
+}
+
+friendSearchResults?.addEventListener("click", async event => {
+  const button = event.target.closest("[data-send-request]");
+  if (!button) return;
+
+  const receiverId = button.dataset.sendRequest;
+
+  try {
+    const { error } = await supabaseClient
+      .from("friend_requests")
+      .insert({
+        sender_id: currentUser.id,
+        receiver_id: receiverId,
+        status: "pending"
+      });
+
+    if (error) throw error;
+
+    button.disabled = true;
+    button.textContent = "Request Sent";
+    showMessage("Friend request sent.");
+
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
+
+/* 15. FRIEND REQUESTS */
+
+async function loadFriendRequests() {
+  if (!currentUser) return;
+
+  const { data, error } = await supabaseClient
+    .from("friend_requests")
+    .select("id, sender_id, created_at")
+    .eq("receiver_id", currentUser.id)
+    .eq("status", "pending");
+
+  if (error) throw error;
+
+  if (!data.length) {
+    showEmpty(friendRequestsContainer, "No pending requests.");
+    return;
+  }
+
+  const senderIds = data.map(item => item.sender_id);
+
+  const { data: profiles, error: profileError } =
+    await supabaseClient
+      .from("profiles")
+      .select("id, username")
+      .in("id", senderIds);
+
+  if (profileError) throw profileError;
+
+  const profileMap = Object.fromEntries(
+    profiles.map(profile => [profile.id, profile.username])
+  );
+
+  friendRequestsContainer.innerHTML = data.map(request => `
+    <div class="friend-card">
+      <span>${escapeHTML(profileMap[request.sender_id] || "User")}</span>
+      <button class="action-btn"
+        data-accept-request="${request.id}">Accept</button>
+      <button class="danger-btn"
+        data-reject-request="${request.id}">Reject</button>
+    </div>
+  `).join("");
+}
+
+friendRequestsContainer?.addEventListener("click", async event => {
+  const accept = event.target.closest("[data-accept-request]");
+  const reject = event.target.closest("[data-reject-request]");
+
+  try {
+    if (accept) {
+      const { error } = await supabaseClient
+        .from("friend_requests")
+        .update({ status: "accepted" })
+        .eq("id", accept.dataset.acceptRequest)
+        .eq("receiver_id", currentUser.id);
+
+      if (error) throw error;
+
+      showMessage("Friend request accepted.");
+    }
+
+    if (reject) {
+      const { error } = await supabaseClient
+        .from("friend_requests")
+        .update({ status: "rejected" })
+        .eq("id", reject.dataset.rejectRequest)
+        .eq("receiver_id", currentUser.id);
+
+      if (error) throw error;
+
+      showMessage("Friend request rejected.");
+    }
+
+    await loadFriendRequests();
+    await loadFriends();
+
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
+
+/* 16. FRIEND LIST */
+
+async function loadFriends() {
+  if (!currentUser) return;
+
+  const { data, error } = await supabaseClient
+    .from("friend_requests")
+    .select("sender_id, receiver_id")
+    .eq("status", "accepted")
+    .or(
+      `sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
+    );
+
+  if (error) throw error;
+
+  const friendIds = [...new Set(data.map(item =>
+    item.sender_id === currentUser.id
+      ? item.receiver_id
+      : item.sender_id
+  ))];
+
+  if (!friendIds.length) {
+    currentFriends = [];
+    showEmpty(friendsContainer, "No friends added yet.");
+    updateFriendDropdowns();
+    return;
+  }
+
+  const { data: profiles, error: profileError } =
+    await supabaseClient
+      .from("profiles")
+      .select("id, username")
+      .in("id", friendIds);
+
+  if (profileError) throw profileError;
+
+  currentFriends = profiles || [];
+
+  friendsContainer.innerHTML = currentFriends.map(friend => `
+    <div class="friend-card">
+      ${escapeHTML(friend.username || "User")}
+    </div>
+  `).join("");
+
+  updateFriendDropdowns();
+}
+
+function updateFriendDropdowns() {
+  [locationFriendSelect, callFriendSelect].forEach(select => {
+    if (!select) return;
+
+    const oldValue = select.value;
+
+    select.innerHTML =
+      '<option value="">Select a friend</option>' +
+      currentFriends.map(friend => `
+        <option value="${friend.id}">
+          ${escapeHTML(friend.username || "User")}
+        </option>
+      `).join("");
+
+    if (currentFriends.some(friend => friend.id === oldValue)) {
+      select.value = oldValue;
+    }
+  });
+}
+
+/* 17. CREATE POST AND PHOTO UPLOAD */
+
+createPostBtn?.addEventListener("click", createPost);
+
+async function createPost() {
+  if (!currentUser) return;
+
+  const content = postContentInput?.value.trim() || "";
+  const file = postImageInput?.files?.[0] || selectedPostImage;
+
+  if (!content && !file) {
+    showMessage("Write something or select a photo.");
+    return;
+  }
+
+  if (file && !file.type.startsWith("image/")) {
+    showMessage("Please select an image file.");
+    return;
+  }
+
+  createPostBtn.disabled = true;
+
+  try {
+    let imagePath = null;
+
+    if (file) {
+      const safeName = file.name
+        .replace(/[^a-zA-Z0-9._-]/g, "_");
+
+      imagePath =
+        `${currentUser.id}/${Date.now()}_${safeName}`;
+
+      const { error: uploadError } =
+        await supabaseClient.storage
+          .from("snappin-media")
+          .upload(imagePath, file, {
+            contentType: file.type,
+            upsert: false
+          });
+
+      if (uploadError) throw uploadError;
+    }
+
+    const { error } = await supabaseClient
+      .from("posts")
+      .insert({
+        user_id: currentUser.id,
+        content,
+        image_url: imagePath
+      });
+
+    if (error) throw error;
+
+    if (postContentInput) postContentInput.value = "";
+    if (postImageInput) postImageInput.value = "";
+    selectedPostImage = null;
+
+    showMessage("Post published successfully.");
+    await loadFeed();
+
+  } catch (error) {
+    console.error(error);
+    showMessage(error.message || "Could not publish post.");
+  } finally {
+    createPostBtn.disabled = false;
+  }
+}
+
+/* 18. LOAD FEED */
+
+async function loadFeed() {
+  if (!currentUser || !feedContainer) return;
+
+  feedContainer.innerHTML = "Loading posts...";
+
+  try {
+    const { data: posts, error } = await supabaseClient
+      .from("posts")
+      .select("id, user_id, content, image_url, created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+
+    if (error) throw error;
+
+    if (!posts.length) {
+      showEmpty(feedContainer, "No posts available yet.");
+      return;
+    }
+
+    const userIds = [...new Set(posts.map(post => post.user_id))];
+
+    const { data: profiles, error: profileError } =
+      await supabaseClient
+        .from("profiles")
+        .select("id, username")
+        .in("id", userIds);
+
+    if (profileError) throw profileError;
+
+    const profileMap = Object.fromEntries(
+      profiles.map(profile => [profile.id, profile.username])
+    );
+
+    let html = "";
+
+    for (const post of posts) {
+      let imageHTML = "";
+
+      if (post.image_url) {
+        const { data: signedData, error: signedError } =
+          await supabaseClient.storage
+            .from("snappin-media")
+            .createSignedUrl(post.image_url, 3600);
+
+        if (!signedError && signedData?.signedUrl) {
+          imageHTML = `
+            <img class="post-image"
+              src="${escapeHTML(signedData.signedUrl)}"
+              alt="Post image">
+          `;
+        }
+      }
+
+      html += `
+        <article class="post-card">
+          <div class="post-header">
+            <strong>
+              ${escapeHTML(profileMap[post.user_id] || "User")}
+            </strong>
+            <small>${escapeHTML(formatDate(post.created_at))}</small>
+          </div>
+          <p>${escapeHTML(post.content || "")}</p>
+          ${imageHTML}
+          ${
+            post.user_id === currentUser.id
+              ? `<button class="danger-btn"
+                   data-delete-post="${post.id}">Delete</button>`
+              : ""
+          }
+        </article>
+      `;
+    }
+
+    feedContainer.innerHTML = html;
+
+  } catch (error) {
+    console.error("Feed error:", error);
+    showEmpty(feedContainer, "Could not load feed: " + error.message);
+  }
+}
+
+filterSelect?.addEventListener("change", () => {
+  loadFeed();
+});
+
+/* 19. DELETE OWN POST */
+
+feedContainer?.addEventListener("click", async event => {
+  const button = event.target.closest("[data-delete-post]");
+  if (!button) return;
+
+  if (!confirm("Delete this post?")) return;
+
+  try {
+    const postId = button.dataset.deletePost;
+
+    const { data: post, error: readError } = await supabaseClient
+      .from("posts")
+      .select("id, image_url")
+      .eq("id", postId)
+      .eq("user_id", currentUser.id)
+      .single();
+
+    if (readError) throw readError;
+
+    const { error } = await supabaseClient
+      .from("posts")
+      .delete()
+      .eq("id", postId)
+      .eq("user_id", currentUser.id);
+
+    if (error) throw error;
+
+    if (post.image_url) {
+      await supabaseClient.storage
+        .from("snappin-media")
+        .remove([post.image_url]);
+    }
+
+    await loadFeed();
+
+  } catch (error) {
+    showMessage(error.message);
+  }
+});
+
+/* 20. NOTIFICATIONS */
+
+async function loadNotifications() {
+  if (!currentUser || !notificationsContainer) return;
+
+  const { data, error } = await supabaseClient
+    .from("notifications")
+    .select("id, title, message, is_read, created_at")
+    .eq("recipient_id", currentUser.id)
+    .order("created_at", { ascending: false })
+    .limit(30);
+
+  if (error) throw error;
+
+  if (!data.length) {
+    showEmpty(notificationsContainer, "No notifications.");
+    return;
+  }
+
+  notificationsContainer.innerHTML = data.map(item => `
+    <div class="notification-card">
+      <strong>${escapeHTML(item.title || "Notification")}</strong>
+      <p>${escapeHTML(item.message || "")}</p>
+      <small>${escapeHTML(formatDate(item.created_at))}</small>
+      ${
+        !item.is_read
+          ? `<button data-read-notification="${item.id}">
+               Mark as read
+             </button>`
+          : "<small>Read</small>"
+      }
+    </div>
+  `).join("");
+}
+
+notificationsContainer?.addEventListener("click", async event => {
+  const button = event.target.closest("[data-read-notification]");
+  if (!button) return;
+
+  const { error } = await supabaseClient
+    .from("notifications")
+    .update({ is_read: true })
+    .eq("id", button.dataset.readNotification)
+    .eq("recipient_id", currentUser.id);
+
+  if (error) {
+    showMessage(error.message);
+    return;
+  }
+
+  await loadNotifications();
+});
+
+/* 21. ONE-TIME LOCATION SHARING */
+
+sendLocationBtn?.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const receiverId = locationFriendSelect?.value;
+
+  if (!receiverId) {
+    showMessage("Select a friend first.");
+    return;
+  }
+
+  if (!confirm(
+    "This shares your current location once with the selected friend. Continue?"
+  )) return;
+
+  if (!navigator.geolocation) {
+    showMessage("Location is not supported by this browser.");
+    return;
+  }
+
+  sendLocationBtn.disabled = true;
+
+  navigator.geolocation.getCurrentPosition(
+    async position => {
+      try {
+        const duration = Number(locationDurationSelect?.value || 15);
+
+        if (![15, 30, 60].includes(duration)) {
+          throw new Error("Invalid sharing duration.");
+        }
+
+        const expiresAt = new Date(
+          Date.now() + duration * 60 * 1000
+        ).toISOString();
+
+        const { error } = await supabaseClient
+          .from("private_location_shares")
+          .upsert({
+            sender_id: currentUser.id,
+            receiver_id: receiverId,
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            updated_at: new Date().toISOString(),
+            expires_at: expiresAt
+          }, {
+            onConflict: "sender_id,receiver_id"
+          });
+
+        if (error) throw error;
+
+        showMessage(
+          "Your location has been shared once. " +
+          "It will expire according to the selected duration."
+        );
+
+      } catch (error) {
+        showMessage(error.message);
+      } finally {
+        sendLocationBtn.disabled = false;
+      }
+    },
+    error => {
+      sendLocationBtn.disabled = false;
+      showMessage("Location permission denied or unavailable.");
+    },
+    {
+      enableHighAccuracy: false,
+      timeout: 15000,
+      maximumAge: 0
+    }
+  );
+});
+
+stopLocationBtn?.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const receiverId = locationFriendSelect?.value;
+
+  if (!receiverId) {
+    showMessage("Select a friend first.");
+    return;
+  }
+
+  const { error } = await supabaseClient
+    .from("private_location_shares")
+    .delete()
+    .eq("sender_id", currentUser.id)
+    .eq("receiver_id", receiverId);
+
+  if (error) {
+    showMessage(error.message);
+    return;
+  }
+
+  showMessage("Location sharing stopped.");
+});
+
+/* 22. CAMERA */
 
 async function startCamera() {
   if (!navigator.mediaDevices?.getUserMedia) {
-    showMessage(
-      "Camera is unavailable. Open this app using HTTPS or localhost."
-    );
+    showMessage("Camera requires HTTPS or localhost.");
     return;
   }
 
@@ -328,24 +977,18 @@ async function startCamera() {
     await stopCamera();
 
     currentStream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: currentCamera
-      },
+      video: { facingMode: currentCamera },
       audio: false
     });
 
     cameraPreview.srcObject = currentStream;
-    cameraModal.classList.remove("hidden");
+    cameraModal?.classList.remove("hidden");
 
     await cameraPreview.play();
 
   } catch (error) {
-    console.error("Camera error:", error);
-
-    showMessage(
-      "Could not open camera. Please check camera permission."
-    );
-
+    console.error(error);
+    showMessage("Could not open camera. Check camera permission.");
     await stopCamera();
   }
 }
@@ -356,38 +999,30 @@ async function stopCamera() {
     currentStream = null;
   }
 
-  if (cameraPreview) {
-    cameraPreview.srcObject = null;
-  }
+  if (cameraPreview) cameraPreview.srcObject = null;
 }
 
-openCameraBtn.addEventListener("click", startCamera);
+openCameraBtn?.addEventListener("click", startCamera);
 
-closeCameraBtn.addEventListener("click", async () => {
+closeCameraBtn?.addEventListener("click", async () => {
   await stopCamera();
-  cameraModal.classList.add("hidden");
+  cameraModal?.classList.add("hidden");
 });
 
-
-/* 13. SWITCH CAMERA */
-
-switchCamBtn.addEventListener("click", async () => {
+switchCamBtn?.addEventListener("click", async () => {
   if (!currentStream) return;
 
   currentCamera =
-    currentCamera === "environment"
-      ? "user"
-      : "environment";
+    currentCamera === "environment" ? "user" : "environment";
 
   await startCamera();
 });
 
+/* 23. CAPTURE PHOTO */
 
-/* 14. CAPTURE PHOTO */
-
-captureBtn.addEventListener("click", () => {
+captureBtn?.addEventListener("click", () => {
   if (!currentStream || !cameraPreview.videoWidth) {
-    showMessage("Camera is not ready yet.");
+    showMessage("Camera is not ready.");
     return;
   }
 
@@ -410,71 +1045,111 @@ captureBtn.addEventListener("click", () => {
       return;
     }
 
-    const imageURL = URL.createObjectURL(blob);
-    const downloadLink = document.createElement("a");
+    selectedPostImage = new File(
+      [blob],
+      `SnapPin_${Date.now()}.jpg`,
+      { type: "image/jpeg" }
+    );
 
-    downloadLink.href = imageURL;
-    downloadLink.download = `SnapPin_${Date.now()}.jpg`;
+    if (postImageInput) {
+      const transfer = new DataTransfer();
+      transfer.items.add(selectedPostImage);
+      postImageInput.files = transfer.files;
+    }
 
-    document.body.appendChild(downloadLink);
-    downloadLink.click();
-    downloadLink.remove();
+    showMessage(
+      "Photo captured. Now press Create Post to publish it."
+    );
 
-    URL.revokeObjectURL(imageURL);
+    stopCamera();
+    cameraModal?.classList.add("hidden");
 
-    showMessage("Photo saved successfully.");
   }, "image/jpeg", 0.92);
 });
 
+/* 24. REALTIME UPDATES */
 
-/* 15. FEED PLACEHOLDER */
+function subscribeToUpdates() {
+  realtimeChannels.forEach(channel => {
+    supabaseClient.removeChannel(channel);
+  });
 
-function showFeedMessage() {
-  if (!feedContainer) return;
+  realtimeChannels = [];
 
-  feedContainer.textContent =
-    "Your private snaps feed will appear here after database setup.";
+  const tables = [
+    ["posts", loadFeed],
+    ["friend_requests", async () => {
+      await loadFriendRequests();
+      await loadFriends();
+    }],
+    ["notifications", loadNotifications]
+  ];
+
+  tables.forEach(([table, refresh]) => {
+    const channel = supabaseClient
+      .channel(`snappin-${table}-${currentUser.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table
+        },
+        () => refresh()
+      )
+      .subscribe();
+
+    realtimeChannels.push(channel);
+  });
 }
 
-filterSelect.addEventListener("change", () => {
-  showFeedMessage();
-});
-
-
-/* 16. AUDIO AND VIDEO CALL PLACEHOLDERS */
+/* 25. CALLING STATUS
+   WebRTC calling is not activated in this version.
+   The existing call buttons and modal are preserved.
+*/
 
 function showCallSetupMessage(type) {
-  callModal.classList.remove("hidden");
+  callModal?.classList.remove("hidden");
 
-  callStatus.textContent =
-    type + " calling requires WebRTC signaling setup.";
+  if (callStatus) {
+    callStatus.textContent =
+      `${type} calling is not connected yet.`;
+  }
 
   showMessage(
-    "Calling is not connected yet.\n\n" +
-    "A secure signaling system and private call database " +
-    "must be configured first."
+    "Audio and video calling will be connected in the next step. " +
+    "No call has been started."
   );
 }
 
-startAudioCallBtn.addEventListener("click", () => {
+startAudioCallBtn?.addEventListener("click", () => {
   showCallSetupMessage("Audio");
 });
 
-startVideoCallBtn.addEventListener("click", () => {
+startVideoCallBtn?.addEventListener("click", () => {
   showCallSetupMessage("Video");
 });
 
-muteBtn.addEventListener("click", () => {
+muteBtn?.addEventListener("click", () => {
   showMessage("No active call.");
 });
 
-endCallBtn.addEventListener("click", () => {
-  callModal.classList.add("hidden");
-  callStatus.textContent = "Ready to connect.";
+async function endCurrentCall() {
+  if (localVideo) localVideo.srcObject = null;
+  if (remoteVideo) remoteVideo.srcObject = null;
+}
+
+endCallBtn?.addEventListener("click", async () => {
+  await endCurrentCall();
+
+  callModal?.classList.add("hidden");
+
+  if (callStatus) {
+    callStatus.textContent = "Ready to connect.";
+  }
 });
 
-
-/* 17. CLEANUP */
+/* 26. CLEANUP */
 
 window.addEventListener("beforeunload", () => {
   if (currentStream) {
@@ -482,7 +1157,6 @@ window.addEventListener("beforeunload", () => {
   }
 });
 
-
-/* 18. START APPLICATION */
+/* 27. START APPLICATION */
 
 checkLoginSession();
