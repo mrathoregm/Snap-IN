@@ -17,21 +17,22 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
-fetch(`${SUPABASE_URL}/auth/v1/health`, {
+console.log("Supabase library:", typeof window.supabase);
+console.log("Supabase URL:", SUPABASE_URL);
+console.log("Key prefix:", SUPABASE_ANON_KEY.slice(0, 14));
+console.log("Key length:", SUPABASE_ANON_KEY.length);
+
+fetch(`${SUPABASE_URL}/auth/v1/settings`, {
   headers: {
     apikey: SUPABASE_ANON_KEY
   }
 })
 .then(async response => {
-  alert(
-    "Supabase API Status: " +
-    response.status + "\n" +
-    await response.text()
-  );
+  console.log("Status:", response.status);
+  console.log("Response:", await response.text());
+  alert("Supabase status: " + response.status);
 })
-.catch(error => {
-  alert("Connection Error: " + error.message);
-});
+.catch(error => alert("Connection error: " + error.message));
 /* 2. HTML ELEMENTS */
 
 const $ = id => document.getElementById(id);
