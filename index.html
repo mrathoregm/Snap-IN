@@ -18,7 +18,7 @@
 
 <body>
 
-  <!-- Splash Screen -->
+  <!-- SPLASH SCREEN -->
   <section id="splash-screen" class="screen active">
     <div class="splash-content">
       <div class="app-logo">📍</div>
@@ -28,9 +28,11 @@
     </div>
   </section>
 
-  <!-- Authentication Screen -->
+
+  <!-- AUTHENTICATION SCREEN -->
   <section id="auth-screen" class="screen">
     <div class="auth-container">
+
       <div class="app-logo">📍</div>
       <h1>SnapPin <span>Pro</span></h1>
       <p class="subtitle">Welcome to your space</p>
@@ -65,26 +67,31 @@
         >
       </div>
 
-      <button id="login-btn" class="primary-btn">
+      <button id="login-btn" class="primary-btn" type="button">
         Login / Sign Up
       </button>
 
       <p class="auth-note">
         Email verification is required for new accounts.
       </p>
+
     </div>
   </section>
 
-  <!-- Main Application Screen -->
+
+  <!-- MAIN APPLICATION SCREEN -->
   <section id="main-screen" class="screen">
 
+    <!-- HEADER -->
     <header class="app-header">
+
       <div class="brand">
         <span class="brand-icon">📍</span>
         <h2>SnapPin <span>Pro</span></h2>
       </div>
 
       <div class="header-actions">
+
         <span id="display-username">User</span>
 
         <button
@@ -97,6 +104,15 @@
         </button>
 
         <div id="settings-menu" class="settings-menu hidden">
+
+          <div class="input-group">
+            <label for="privacy-select">Account Privacy</label>
+            <select id="privacy-select">
+              <option value="private">Private Account</option>
+              <option value="public">Public Account</option>
+            </select>
+          </div>
+
           <button id="toggle-device-mode" type="button">
             Toggle Device Mode
           </button>
@@ -108,33 +124,165 @@
           <button id="logout-btn" type="button">
             Logout
           </button>
+
         </div>
+
       </div>
+
     </header>
+
 
     <main class="main-content">
 
-      <!-- Share Section -->
+      <!-- CREATE POST -->
       <section class="share-section">
-        <h3>Share a Moment</h3>
+
+        <h3>Create a Snap</h3>
+
+        <div class="input-group">
+          <label for="post-content-input">What's on your mind?</label>
+          <textarea
+            id="post-content-input"
+            placeholder="Write something..."
+            rows="3"
+          ></textarea>
+        </div>
+
+        <div class="input-group">
+          <label for="post-image-input">Select Photo</label>
+          <input
+            type="file"
+            id="post-image-input"
+            accept="image/jpeg,image/png,image/webp"
+          >
+        </div>
 
         <div class="share-actions">
-          <button id="send-location-btn" class="action-btn" type="button">
-            📍 Share Location
-          </button>
 
-          <button id="open-camera-btn" class="action-btn" type="button">
+          <button
+            id="open-camera-btn"
+            class="action-btn"
+            type="button"
+          >
             📷 Open Camera
           </button>
 
-          <button id="share-wa-btn" class="action-btn" type="button">
-            💬 Share on WhatsApp
+          <button
+            id="create-post-btn"
+            class="primary-btn"
+            type="button"
+          >
+            🚀 Publish Snap
           </button>
+
         </div>
+
       </section>
 
-      <!-- Feed Section -->
+
+      <!-- LOCATION SHARING -->
+      <section class="share-section">
+
+        <h3>Private Location Sharing</h3>
+
+        <div class="input-group">
+          <label for="location-friend-select">Choose Friend</label>
+          <select id="location-friend-select">
+            <option value="">Select an accepted friend</option>
+          </select>
+        </div>
+
+        <div class="input-group">
+          <label for="location-duration-select">Sharing Duration</label>
+          <select id="location-duration-select">
+            <option value="15">15 Minutes</option>
+            <option value="30" selected>30 Minutes</option>
+            <option value="60">1 Hour</option>
+          </select>
+        </div>
+
+        <div class="share-actions">
+
+          <button
+            id="send-location-btn"
+            class="action-btn"
+            type="button"
+          >
+            📍 Share My Location
+          </button>
+
+          <button
+            id="stop-location-btn"
+            class="danger-btn"
+            type="button"
+          >
+            Stop Location Sharing
+          </button>
+
+        </div>
+
+        <p class="auth-note">
+          Your location is shared only with the friend you select
+          and only for the chosen duration.
+        </p>
+
+      </section>
+
+
+      <!-- FRIENDS SECTION -->
+      <section class="share-section">
+
+        <h3>Find Friends</h3>
+
+        <div class="input-group">
+          <label for="friend-search-input">Search by Username</label>
+          <input
+            type="text"
+            id="friend-search-input"
+            placeholder="Enter username"
+          >
+        </div>
+
+        <button
+          id="friend-search-btn"
+          class="primary-btn"
+          type="button"
+        >
+          🔍 Search Friend
+        </button>
+
+        <div id="friend-search-results"></div>
+
+        <h3>Friend Requests</h3>
+
+        <div id="friend-requests-container">
+          <p class="empty-message">No friend requests to show.</p>
+        </div>
+
+        <h3>My Friends</h3>
+
+        <div id="friends-container">
+          <p class="empty-message">Your friends will appear here.</p>
+        </div>
+
+      </section>
+
+
+      <!-- NOTIFICATIONS -->
+      <section class="share-section">
+
+        <h3>Notifications</h3>
+
+        <div id="notifications-container">
+          <p class="empty-message">No notifications yet.</p>
+        </div>
+
+      </section>
+
+
+      <!-- FEED SECTION -->
       <section class="feed-section">
+
         <div class="feed-heading">
           <h3>Recent Snaps</h3>
 
@@ -150,31 +298,72 @@
             Your snaps will appear here.
           </p>
         </div>
+
       </section>
 
-      <!-- Call Buttons: Only One Set -->
+
+      <!-- CALL SECTION -->
       <section class="call-section">
+
         <h3>Connect</h3>
 
+        <div class="input-group">
+          <label for="call-friend-select">Choose Friend to Call</label>
+          <select id="call-friend-select">
+            <option value="">Select an accepted friend</option>
+          </select>
+        </div>
+
         <div class="call-actions">
-          <button id="start-audio-call" class="action-btn" type="button">
+
+          <button
+            id="start-audio-call"
+            class="action-btn"
+            type="button"
+          >
             📞 Audio Call
           </button>
 
-          <button id="start-video-call" class="action-btn" type="button">
+          <button
+            id="start-video-call"
+            class="action-btn"
+            type="button"
+          >
             🎥 Video Call
           </button>
+
         </div>
+
+      </section>
+
+
+      <!-- WHATSAPP SHARE -->
+      <section class="share-section">
+
+        <h3>Share SnapPin Pro</h3>
+
+        <button
+          id="share-wa-btn"
+          class="action-btn"
+          type="button"
+        >
+          💬 Share on WhatsApp
+        </button>
+
       </section>
 
     </main>
+
   </section>
 
-  <!-- Camera Modal: Only One -->
+
+  <!-- CAMERA MODAL: ONLY ONE -->
   <div id="camera-modal" class="modal hidden">
+
     <div class="modal-content camera-content">
 
       <div class="modal-header">
+
         <h3>Camera</h3>
 
         <button
@@ -185,6 +374,7 @@
         >
           ✕
         </button>
+
       </div>
 
       <video
@@ -197,20 +387,33 @@
       <canvas id="photo-canvas" class="hidden"></canvas>
 
       <div class="camera-controls">
-        <button id="switch-cam-btn" class="secondary-btn" type="button">
+
+        <button
+          id="switch-cam-btn"
+          class="secondary-btn"
+          type="button"
+        >
           🔄 Switch Camera
         </button>
 
-        <button id="capture-btn" class="primary-btn" type="button">
+        <button
+          id="capture-btn"
+          class="primary-btn"
+          type="button"
+        >
           📸 Capture
         </button>
+
       </div>
 
     </div>
+
   </div>
 
-  <!-- Call Modal: Only One -->
+
+  <!-- CALL MODAL: ONLY ONE -->
   <div id="call-modal" class="modal hidden">
+
     <div class="modal-content call-modal-content">
 
       <h3>SnapPin Call</h3>
@@ -231,19 +434,31 @@
       ></video>
 
       <div class="call-controls">
-        <button id="mute-btn" class="secondary-btn" type="button">
+
+        <button
+          id="mute-btn"
+          class="secondary-btn"
+          type="button"
+        >
           🎙️ Mute
         </button>
 
-        <button id="end-call-btn" class="danger-btn" type="button">
+        <button
+          id="end-call-btn"
+          class="danger-btn"
+          type="button"
+        >
           📵 End Call
         </button>
+
       </div>
 
     </div>
+
   </div>
 
-  <!-- JavaScript -->
+
+  <!-- JAVASCRIPT -->
   <script src="app.js"></script>
 
 </body>
