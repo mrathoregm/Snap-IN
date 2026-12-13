@@ -1224,3 +1224,96 @@ window.addEventListener("beforeunload", () => {
 /* 27. START APPLICATION */
 
 checkLoginSession();
+
+/* =====================================
+   SNAP IN — UI THEMES & NAVIGATION
+   Add at the END of app.js
+===================================== */
+
+(function initializeSnapInUI() {
+  const app = document.querySelector(".messenger-app");
+  if (!app) return;
+
+  // Theme persistence
+  const savedTheme = localStorage.getItem("snapin-theme") || "mens";
+
+  function applyTheme(theme) {
+    const validThemes = ["kids", "mens", "girls"];
+    if (!validThemes.includes(theme)) return;
+
+    document.body.dataset.theme = theme;
+    localStorage.setItem("snapin-theme", theme);
+
+    document.querySelectorAll("[data-snapin-theme]").forEach(button => {
+      button.classList.toggle(
+        "selected",
+        button.dataset.snapinTheme === theme
+      );
+    });
+  }
+
+  applyTheme(savedTheme);
+
+  // Add theme controls to settings
+  if (settingsMenu && !document.getElementById("snapin-theme-settings")) {
+    const themeBox = document.createElement("div");
+    themeBox.id = "snapin-theme-settings";
+    themeBox.className = "snapin-theme-settings";
+
+    themeBox.innerHTML = `
+      <div class="theme-heading">Appearance</div>
+      <button type="button" data-snapin-theme="kids">Kids</button>
+      <button type="button" data-snapin-theme="mens">Men's</button>
+      <button type="button" data-snapin-theme="girls">Girls'</button>
+    `;
+
+    settingsMenu.appendChild(themeBox);
+
+    themeBox.addEventListener("click", event => {
+      const button = event.target.closest("[data-snapin-theme]");
+      if (!button) return;
+      applyTheme(button.dataset.snapinTheme);
+    });
+
+    applyTheme(savedTheme);
+  }
+
+  // Remove hardcoded demo conversations
+  document.querySelectorAll(
+    '[data-chat^="demo"], .demo-chat, .demo-message'
+  ).forEach(element => element.remove());
+
+  // Mobile chat navigation
+  const chatList = document.getElementById("chat-list");
+  const conversation = document.getElementById("conversation-view");
+
+  if (chatList && conversation) {
+    chatList.addEventListener("click", event => {
+      const item = event.target.closest(".chat-item, [data-chat]");
+
+      if (!item) return;
+
+      app.classList.add("chat-open");
+    });
+
+    if (!document.getElementById("snapin-back-button")) {
+      const backButton = document.createElement("button");
+      backButton.id = "snapin-back-button";
+      backButton.type = "button";
+      backButton.textContent = "←";
+      backButton.setAttribute("aria-label", "Back to chats");
+
+      const header = conversation.querySelector(
+        ".conversation-header, .chat-header"
+      );
+
+      if (header) {
+        header.prepend(backButton);
+        backButton.addEventListener("click", () => {
+          app.classList.remove("chat-open");
+        });
+      }
+    }
+  }
+})();
+
