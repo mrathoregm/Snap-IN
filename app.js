@@ -1,10 +1,12 @@
 
+
 /* =========================================
-   SNAPPIN PRO - APP.JS
+   SNAP IN - APP.JS
    Authentication, Profiles, Friends,
    Posts, Feed, Privacy, Notifications,
    Camera and One-time Location Sharing
 ========================================= */
+
 
 /* 1. SUPABASE CONFIGURATION */
 
@@ -17,6 +19,8 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
+
+
 /* 2. HTML ELEMENTS */
 
 const $ = id => document.getElementById(id);
@@ -77,6 +81,7 @@ const localVideo = $("local-video");
 const muteBtn = $("mute-btn");
 const endCallBtn = $("end-call-btn");
 
+
 /* 3. APP STATE */
 
 let currentUser = null;
@@ -86,6 +91,7 @@ let currentCamera = "environment";
 let currentFriends = [];
 let realtimeChannels = [];
 let selectedPostImage = null;
+
 
 /* 4. GENERAL HELPERS */
 
@@ -129,6 +135,7 @@ function showEmpty(container, message) {
       `<p class="empty-message">${escapeHTML(message)}</p>`;
   }
 }
+
 
 /* 5. AUTHENTICATION */
 
@@ -208,6 +215,7 @@ async function loginOrSignup() {
 
 loginBtn?.addEventListener("click", loginOrSignup);
 
+
 /* 6. USER PROFILE */
 
 async function loadProfile() {
@@ -222,7 +230,8 @@ async function loadProfile() {
   currentProfile = data;
 
   if (displayUsername) {
-    displayUsername.textContent = data.username || getUsername(currentUser);
+    displayUsername.textContent =
+      data.username || getUsername(currentUser);
   }
 
   if (privacySelect) {
@@ -251,6 +260,7 @@ async function updatePrivacy() {
 }
 
 privacySelect?.addEventListener("change", updatePrivacy);
+
 
 /* 7. MAIN INTERFACE */
 
@@ -283,6 +293,7 @@ async function updateUserInterface(user) {
   }
 }
 
+
 /* 8. SESSION CHECK */
 
 async function checkLoginSession() {
@@ -297,6 +308,7 @@ async function checkLoginSession() {
     } else {
       showScreen(authScreen);
     }
+
   } catch (error) {
     console.error(error);
     showScreen(authScreen);
@@ -315,6 +327,7 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
   }
 });
 
+
 /* 9. LOGOUT */
 
 logoutBtn?.addEventListener("click", async () => {
@@ -327,6 +340,7 @@ logoutBtn?.addEventListener("click", async () => {
     realtimeChannels.forEach(channel => {
       supabaseClient.removeChannel(channel);
     });
+
     realtimeChannels = [];
 
     const { error } = await supabaseClient.auth.signOut();
@@ -340,6 +354,7 @@ logoutBtn?.addEventListener("click", async () => {
     showMessage(error.message || "Logout failed.");
   }
 });
+
 
 /* 10. SETTINGS MENU */
 
@@ -358,6 +373,7 @@ document.addEventListener("click", event => {
   }
 });
 
+
 /* 11. DEVICE MODE */
 
 toggleDeviceMode?.addEventListener("click", () => {
@@ -369,6 +385,7 @@ toggleDeviceMode?.addEventListener("click", () => {
       : "Mobile mode enabled."
   );
 });
+
 
 /* 12. BROWSER NOTIFICATION PERMISSION */
 
@@ -387,14 +404,16 @@ enableNotifBtn?.addEventListener("click", async () => {
   );
 });
 
+
 /* 13. WHATSAPP SHARE */
 
 shareWhatsAppBtn?.addEventListener("click", () => {
   const url = "https://wa.me/?text=" +
-    encodeURIComponent("Check out SnapPin Pro!");
+    encodeURIComponent("Check out Snap IN!");
 
   window.open(url, "_blank", "noopener,noreferrer");
 });
+
 
 /* 14. FRIEND SEARCH */
 
@@ -463,12 +482,14 @@ friendSearchResults?.addEventListener("click", async event => {
 
     button.disabled = true;
     button.textContent = "Request Sent";
+
     showMessage("Friend request sent.");
 
   } catch (error) {
     showMessage(error.message);
   }
 });
+
 
 /* 15. FRIEND REQUESTS */
 
@@ -505,10 +526,16 @@ async function loadFriendRequests() {
   friendRequestsContainer.innerHTML = data.map(request => `
     <div class="friend-card">
       <span>${escapeHTML(profileMap[request.sender_id] || "User")}</span>
+
       <button class="action-btn"
-        data-accept-request="${request.id}">Accept</button>
+        data-accept-request="${request.id}">
+        Accept
+      </button>
+
       <button class="danger-btn"
-        data-reject-request="${request.id}">Reject</button>
+        data-reject-request="${request.id}">
+        Reject
+      </button>
     </div>
   `).join("");
 }
@@ -549,6 +576,7 @@ friendRequestsContainer?.addEventListener("click", async event => {
     showMessage(error.message);
   }
 });
+
 
 /* 16. FRIEND LIST */
 
@@ -617,6 +645,7 @@ function updateFriendDropdowns() {
   });
 }
 
+
 /* 17. CREATE POST AND PHOTO UPLOAD */
 
 createPostBtn?.addEventListener("click", createPost);
@@ -672,9 +701,11 @@ async function createPost() {
 
     if (postContentInput) postContentInput.value = "";
     if (postImageInput) postImageInput.value = "";
+
     selectedPostImage = null;
 
     showMessage("Post published successfully.");
+
     await loadFeed();
 
   } catch (error) {
@@ -684,6 +715,7 @@ async function createPost() {
     createPostBtn.disabled = false;
   }
 }
+
 
 /* 18. LOAD FEED */
 
@@ -742,20 +774,26 @@ async function loadFeed() {
 
       html += `
         <article class="post-card">
+
           <div class="post-header">
             <strong>
               ${escapeHTML(profileMap[post.user_id] || "User")}
             </strong>
+
             <small>${escapeHTML(formatDate(post.created_at))}</small>
           </div>
+
           <p>${escapeHTML(post.content || "")}</p>
+
           ${imageHTML}
+
           ${
             post.user_id === currentUser.id
               ? `<button class="danger-btn"
                    data-delete-post="${post.id}">Delete</button>`
               : ""
           }
+
         </article>
       `;
     }
@@ -764,13 +802,18 @@ async function loadFeed() {
 
   } catch (error) {
     console.error("Feed error:", error);
-    showEmpty(feedContainer, "Could not load feed: " + error.message);
+
+    showEmpty(
+      feedContainer,
+      "Could not load feed: " + error.message
+    );
   }
 }
 
 filterSelect?.addEventListener("change", () => {
   loadFeed();
 });
+
 
 /* 19. DELETE OWN POST */
 
@@ -813,6 +856,7 @@ feedContainer?.addEventListener("click", async event => {
   }
 });
 
+
 /* 20. NOTIFICATIONS */
 
 async function loadNotifications() {
@@ -834,9 +878,13 @@ async function loadNotifications() {
 
   notificationsContainer.innerHTML = data.map(item => `
     <div class="notification-card">
+
       <strong>${escapeHTML(item.title || "Notification")}</strong>
+
       <p>${escapeHTML(item.message || "")}</p>
+
       <small>${escapeHTML(formatDate(item.created_at))}</small>
+
       ${
         !item.is_read
           ? `<button data-read-notification="${item.id}">
@@ -844,6 +892,7 @@ async function loadNotifications() {
              </button>`
           : "<small>Read</small>"
       }
+
     </div>
   `).join("");
 }
@@ -865,6 +914,7 @@ notificationsContainer?.addEventListener("click", async event => {
 
   await loadNotifications();
 });
+
 
 /* 21. ONE-TIME LOCATION SHARING */
 
@@ -928,10 +978,12 @@ sendLocationBtn?.addEventListener("click", async () => {
         sendLocationBtn.disabled = false;
       }
     },
+
     error => {
       sendLocationBtn.disabled = false;
       showMessage("Location permission denied or unavailable.");
     },
+
     {
       enableHighAccuracy: false,
       timeout: 15000,
@@ -964,6 +1016,7 @@ stopLocationBtn?.addEventListener("click", async () => {
   showMessage("Location sharing stopped.");
 });
 
+
 /* 22. CAMERA */
 
 async function startCamera() {
@@ -981,13 +1034,16 @@ async function startCamera() {
     });
 
     cameraPreview.srcObject = currentStream;
+
     cameraModal?.classList.remove("hidden");
 
     await cameraPreview.play();
 
   } catch (error) {
     console.error(error);
+
     showMessage("Could not open camera. Check camera permission.");
+
     await stopCamera();
   }
 }
@@ -998,7 +1054,9 @@ async function stopCamera() {
     currentStream = null;
   }
 
-  if (cameraPreview) cameraPreview.srcObject = null;
+  if (cameraPreview) {
+    cameraPreview.srcObject = null;
+  }
 }
 
 openCameraBtn?.addEventListener("click", startCamera);
@@ -1016,6 +1074,7 @@ switchCamBtn?.addEventListener("click", async () => {
 
   await startCamera();
 });
+
 
 /* 23. CAPTURE PHOTO */
 
@@ -1046,13 +1105,15 @@ captureBtn?.addEventListener("click", () => {
 
     selectedPostImage = new File(
       [blob],
-      `SnapPin_${Date.now()}.jpg`,
+      `SnapIN_${Date.now()}.jpg`,
       { type: "image/jpeg" }
     );
 
     if (postImageInput) {
       const transfer = new DataTransfer();
+
       transfer.items.add(selectedPostImage);
+
       postImageInput.files = transfer.files;
     }
 
@@ -1061,10 +1122,12 @@ captureBtn?.addEventListener("click", () => {
     );
 
     stopCamera();
+
     cameraModal?.classList.add("hidden");
 
   }, "image/jpeg", 0.92);
 });
+
 
 /* 24. REALTIME UPDATES */
 
@@ -1077,16 +1140,18 @@ function subscribeToUpdates() {
 
   const tables = [
     ["posts", loadFeed],
+
     ["friend_requests", async () => {
       await loadFriendRequests();
       await loadFriends();
     }],
+
     ["notifications", loadNotifications]
   ];
 
   tables.forEach(([table, refresh]) => {
     const channel = supabaseClient
-      .channel(`snappin-${table}-${currentUser.id}`)
+      .channel(`snap-in-${table}-${currentUser.id}`)
       .on(
         "postgres_changes",
         {
@@ -1102,10 +1167,8 @@ function subscribeToUpdates() {
   });
 }
 
-/* 25. CALLING STATUS
-   WebRTC calling is not activated in this version.
-   The existing call buttons and modal are preserved.
-*/
+
+/* 25. CALLING STATUS */
 
 function showCallSetupMessage(type) {
   callModal?.classList.remove("hidden");
@@ -1148,6 +1211,7 @@ endCallBtn?.addEventListener("click", async () => {
   }
 });
 
+
 /* 26. CLEANUP */
 
 window.addEventListener("beforeunload", () => {
@@ -1155,6 +1219,7 @@ window.addEventListener("beforeunload", () => {
     currentStream.getTracks().forEach(track => track.stop());
   }
 });
+
 
 /* 27. START APPLICATION */
 
