@@ -1,13 +1,167 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#09090e">
+  <meta name="description" content="SnapPin Pro - Share moments with your private circle.">
+
+  <title>SnapPin Pro</title>
+
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="https://cdn-icons-png.flaticon.com/512/854/854878.png">
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+
+<body>
+
+  <!-- Splash Screen -->
+  <section id="splash-screen" class="screen active">
+    <div class="splash-content">
+      <div class="app-logo">📍</div>
+      <h1>SnapPin <span>Pro</span></h1>
+      <p>Share your moments</p>
+      <div class="loader"></div>
+    </div>
+  </section>
+
+  <!-- Authentication Screen -->
+  <section id="auth-screen" class="screen">
+    <div class="auth-container">
+      <div class="app-logo">📍</div>
+      <h1>SnapPin <span>Pro</span></h1>
+      <p class="subtitle">Welcome to your space</p>
+
+      <div class="input-group">
+        <label for="username-input">Username</label>
+        <input
+          type="text"
+          id="username-input"
+          placeholder="Enter username"
+          autocomplete="username"
+        >
+      </div>
+
+      <div class="input-group">
+        <label for="email-input">Email Address</label>
+        <input
+          type="email"
+          id="email-input"
+          placeholder="Enter your email"
+          autocomplete="email"
+        >
+      </div>
+
+      <div class="input-group">
+        <label for="password-input">Password</label>
+        <input
+          type="password"
+          id="password-input"
+          placeholder="Enter password"
+          autocomplete="current-password"
+        >
+      </div>
+
+      <button id="login-btn" class="primary-btn">
+        Login / Sign Up
+      </button>
+
+      <p class="auth-note">
+        Email verification is required for new accounts.
+      </p>
+    </div>
+  </section>
+
+  <!-- Main Application Screen -->
+  <section id="main-screen" class="screen">
+
+    <header class="app-header">
+      <div class="brand">
+        <span class="brand-icon">📍</span>
+        <h2>SnapPin <span>Pro</span></h2>
+      </div>
+
+      <div class="header-actions">
+        <span id="display-username">User</span>
+
+        <button
+          id="settings-btn"
+          class="icon-btn"
+          aria-label="Settings"
+          type="button"
+        >
+          ⚙️
+        </button>
+
+        <div id="settings-menu" class="settings-menu hidden">
+          <button id="toggle-device-mode" type="button">
+            Toggle Device Mode
+          </button>
+
+          <button id="enable-notif-btn" type="button">
+            Enable Notifications
+          </button>
+
+          <button id="logout-btn" type="button">
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="main-content">
+
+      <!-- Share Section -->
+      <section class="share-section">
+        <h3>Share a Moment</h3>
+
+        <div class="share-actions">
+          <button id="send-location-btn" class="action-btn" type="button">
+            📍 Share Location
+          </button>
+
+          <button id="open-camera-btn" class="action-btn" type="button">
+            📷 Open Camera
+          </button>
+
+          <button id="share-wa-btn" class="action-btn" type="button">
+            💬 Share on WhatsApp
+          </button>
+        </div>
+      </section>
+
+      <!-- Feed Section -->
+      <section class="feed-section">
+        <div class="feed-heading">
+          <h3>Recent Snaps</h3>
+
+          <select id="filter-select" aria-label="Filter snaps">
+            <option value="all">All Snaps</option>
+            <option value="photo">Photos</option>
+            <option value="location">Locations</option>
+          </select>
+        </div>
+
+        <div id="feed-container" class="feed-container">
+          <p class="empty-message">
+            Your snaps will appear here.
+          </p>
+        </div>
+      </section>
+
+      <!-- Call Buttons: Only One Set -->
       <section class="call-section">
         <h3>Connect</h3>
 
         <div class="call-actions">
-          <button id="start-audio-call" class="action-btn">
+          <button id="start-audio-call" class="action-btn" type="button">
             📞 Audio Call
           </button>
 
-          <button id="start-video-call" class="action-btn">
+          <button id="start-video-call" class="action-btn" type="button">
             🎥 Video Call
           </button>
         </div>
@@ -16,54 +170,80 @@
     </main>
   </section>
 
-  <!-- Camera Modal -->
+  <!-- Camera Modal: Only One -->
   <div id="camera-modal" class="modal hidden">
-    <div class="modal-content">
+    <div class="modal-content camera-content">
+
       <div class="modal-header">
         <h3>Camera</h3>
-        <button id="close-camera-btn" class="icon-btn" aria-label="Close">
+
+        <button
+          id="close-camera-btn"
+          class="icon-btn"
+          type="button"
+          aria-label="Close camera"
+        >
           ✕
         </button>
       </div>
 
-      <video id="camera-preview" autoplay playsinline muted></video>
+      <video
+        id="camera-preview"
+        autoplay
+        playsinline
+        muted
+      ></video>
+
+      <canvas id="photo-canvas" class="hidden"></canvas>
 
       <div class="camera-controls">
-        <button id="switch-cam-btn" class="secondary-btn">
+        <button id="switch-cam-btn" class="secondary-btn" type="button">
           🔄 Switch Camera
         </button>
 
-        <button id="capture-btn" class="primary-btn">
+        <button id="capture-btn" class="primary-btn" type="button">
           📸 Capture
         </button>
       </div>
 
-      <canvas id="photo-canvas" class="hidden"></canvas>
     </div>
   </div>
 
-  <!-- Call Modal -->
+  <!-- Call Modal: Only One -->
   <div id="call-modal" class="modal hidden">
     <div class="modal-content call-modal-content">
+
       <h3>SnapPin Call</h3>
 
-      <p id="call-status">Connecting...</p>
+      <p id="call-status">Ready to connect</p>
 
-      <video id="remote-video" autoplay playsinline></video>
-      <video id="local-video" autoplay playsinline muted></video>
+      <video
+        id="remote-video"
+        autoplay
+        playsinline
+      ></video>
+
+      <video
+        id="local-video"
+        autoplay
+        playsinline
+        muted
+      ></video>
 
       <div class="call-controls">
-        <button id="mute-btn" class="secondary-btn">
+        <button id="mute-btn" class="secondary-btn" type="button">
           🎙️ Mute
         </button>
 
-        <button id="end-call-btn" class="danger-btn">
+        <button id="end-call-btn" class="danger-btn" type="button">
           📵 End Call
         </button>
       </div>
+
     </div>
   </div>
 
+  <!-- JavaScript -->
   <script src="app.js"></script>
 
 </body>
