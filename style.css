@@ -30,11 +30,20 @@
   padding: 0;
 }
 
+html {
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scroll-behavior: smooth;
+}
+
 body {
   min-height: 100vh;
   font-family: Inter, sans-serif;
   background: var(--wa-bg);
   color: var(--wa-text);
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 button, input, select, textarea {
@@ -208,9 +217,17 @@ h2 span {
 
 #main-screen {
   width: 100%;
-  height: 100vh;
-  min-height: 0;
-  overflow: hidden;
+  min-height: 100vh;
+  height: auto;
+  overflow: visible;
+  display: none;
+}
+
+#main-screen.active {
+  display: flex;
+  min-height: 100vh;
+  height: auto;
+  overflow: visible;
 }
 
 .messenger-app {
@@ -218,8 +235,8 @@ h2 span {
   position: relative;
   isolation: isolate;
   width: 100%;
-  height: 100%;
-  min-height: 0;
+  min-height: 100vh;
+  height: 100vh;
   background: var(--wa-bg);
 }
 
@@ -239,12 +256,14 @@ h2 span {
   flex: 0 0 380px;
   min-width: 300px;
   height: 100%;
+  min-height: 0;
   background: var(--wa-sidebar);
   border-right: 1px solid var(--wa-border);
 }
 
 .sidebar-header {
   min-height: 76px;
+  flex-shrink: 0;
   padding: 0 23px;
   display: flex;
   align-items: center;
@@ -297,17 +316,46 @@ h2 span {
   background: var(--wa-accent-soft);
 }
 
+/* =========================================
+   SETTINGS MENU SCROLLING
+========================================= */
+
 .settings-menu {
   position: absolute;
-  z-index: 20;
+  z-index: 1000;
   top: 65px;
   right: 15px;
-  width: 260px;
+
+  width: min(320px, calc(100vw - 30px));
+  max-height: calc(100vh - 90px);
+  max-height: calc(100dvh - 90px);
+
   padding: 18px;
   border: 1px solid var(--wa-border);
   border-radius: 16px;
   background: var(--wa-panel);
   box-shadow: var(--wa-shadow);
+
+  overflow-x: hidden;
+  overflow-y: auto;
+
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--wa-muted) transparent;
+}
+
+.settings-menu::-webkit-scrollbar {
+  width: 6px;
+}
+
+.settings-menu::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.settings-menu::-webkit-scrollbar-thumb {
+  background: var(--wa-muted);
+  border-radius: 20px;
 }
 
 .settings-menu button {
@@ -319,6 +367,22 @@ h2 span {
   background: var(--wa-panel-soft);
   text-align: left;
   padding: 0 12px;
+}
+
+/* Ringtone settings inside settings menu */
+
+#snapin-ringtone-settings {
+  max-width: 100%;
+  min-width: 0;
+}
+
+#snapin-ringtone-settings button,
+#snapin-ringtone-settings select {
+  max-width: 100%;
+}
+
+#snapin-ringtone-settings button {
+  white-space: normal;
 }
 
 .profile-strip {
@@ -371,6 +435,7 @@ h2 span {
 
 .search-wrap {
   height: 44px;
+  flex-shrink: 0;
   margin: 4px 17px 15px;
   padding: 0 13px;
   display: flex;
@@ -393,6 +458,7 @@ h2 span {
 
 .chat-tabs {
   display: flex;
+  flex-shrink: 0;
   gap: 8px;
   padding: 0 17px 15px;
 }
@@ -416,6 +482,7 @@ h2 span {
 
 .chat-list-heading {
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: space-between;
   padding: 15px 20px 12px;
@@ -434,8 +501,12 @@ h2 span {
 .chat-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   background-color: transparent;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
 .empty-chat-list {
@@ -530,6 +601,7 @@ h2 span {
 }
 
 /* Bottom duplicate navigation removed */
+
 .sidebar-footer {
   display: none !important;
 }
@@ -547,6 +619,7 @@ h2 span {
   flex: 1;
   min-width: 0;
   height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: var(--wa-bg);
 }
@@ -635,6 +708,7 @@ h2 span {
 
 .conversation-header {
   min-height: 76px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -669,12 +743,16 @@ h2 span {
   isolation: isolate;
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
   padding: 28px 5%;
   display: flex;
   flex-direction: column;
   gap: 14px;
   background: var(--wa-bg);
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
 .message-area::before {
@@ -796,6 +874,7 @@ h2 span {
 
 .composer {
   min-height: 78px;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -860,21 +939,26 @@ h2 span {
 .modal {
   position: fixed;
   inset: 0;
-  z-index: 100;
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 20px;
   background: rgba(0,0,0,.75);
+  overflow-y: auto;
 }
 
 .modal-content {
   width: 100%;
   max-width: 520px;
+  max-height: calc(100vh - 40px);
+  max-height: calc(100dvh - 40px);
   padding: 22px;
   border: 1px solid var(--wa-border);
   border-radius: 20px;
   background: var(--wa-sidebar);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .modal-header {
@@ -1240,20 +1324,48 @@ input:focus-visible {
 ========================================= */
 
 @media (max-width: 760px) {
+
+  html,
+  body {
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
   #main-screen {
+    width: 100%;
+    min-height: 100dvh;
+    height: auto;
+    overflow: visible;
+  }
+
+  #main-screen.active {
+    display: flex;
+    min-height: 100dvh;
+    height: auto;
+    overflow: visible;
+  }
+
+  .messenger-app {
+    width: 100%;
+    min-height: 100dvh;
     height: 100dvh;
+    overflow: hidden;
   }
 
   .chat-sidebar {
     flex: 1 1 100%;
     min-width: 0;
     width: 100%;
+    height: 100%;
+    min-height: 0;
   }
 
   .conversation-panel {
     display: none;
     width: 100%;
     flex: 1 1 100%;
+    min-height: 0;
   }
 
   .messenger-app.chat-open .chat-sidebar {
@@ -1311,6 +1423,35 @@ input:focus-visible {
   .sidebar-footer {
     display: none !important;
   }
+
+  .settings-menu {
+    position: absolute;
+    top: 60px;
+    right: 10px;
+    width: min(320px, calc(100vw - 20px));
+    max-height: calc(100dvh - 80px);
+    padding: 15px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  #snapin-ringtone-settings {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .modal {
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .modal-content {
+    margin: auto 0;
+    max-height: calc(100dvh - 40px);
+    overflow-y: auto;
+  }
 }
 
 @media (min-width: 761px) {
@@ -1324,6 +1465,26 @@ input:focus-visible {
 
   .conversation-view.active {
     display: flex;
+  }
+}
+
+/* =========================================
+   SHORT SCREEN SUPPORT
+========================================= */
+
+@media (max-height: 650px) {
+  .settings-menu {
+    max-height: calc(100vh - 75px);
+    max-height: calc(100dvh - 75px);
+  }
+
+  .profile-strip {
+    margin-top: 10px;
+    margin-bottom: 8px;
+  }
+
+  .chat-tabs {
+    padding-bottom: 10px;
   }
 }
 
