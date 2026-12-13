@@ -1,4 +1,3 @@
-
 /* =========================================
    SNAP IN - APP.JS
    Authentication, Profiles, Friends,
@@ -9,9 +8,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
-
-const SUPABASE_ANON_KEY =
-  "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
+const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
@@ -220,6 +217,8 @@ loginBtn?.addEventListener("click", loginOrSignup);
 /* 6. USER PROFILE */
 
 async function loadProfile() {
+  if (!currentUser) return;
+
   const { data, error } = await supabaseClient
     .from("profiles")
     .select("id, username, created_at, is_private")
@@ -318,7 +317,11 @@ async function checkLoginSession() {
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_IN" && session?.user) {
-    setTimeout(() => updateUserInterface(session.user), 0);
+    setTimeout(() => {
+      if (currentUser?.id !== session.user.id) {
+        updateUserInterface(session.user);
+      }
+    }, 0);
   }
 
   if (event === "SIGNED_OUT") {
@@ -454,7 +457,7 @@ async function searchFriends() {
 
     friendSearchResults.innerHTML = data.map(profile => `
       <div class="friend-card">
-        <span>${escapeHTML(profile.username)}</span>
+        <span>${escapeHTML(profile.username || "User")}</span>
         <button class="action-btn"
           data-send-request="${escapeHTML(profile.id)}">
           Add Friend
@@ -610,9 +613,7 @@ async function loadFriends() {
 
   if (!friendIds.length) {
     currentFriends = [];
-
     showEmpty(friendsContainer, "No friends added yet.");
-
     updateFriendDropdowns();
     return;
   }
@@ -1129,9 +1130,7 @@ captureBtn?.addEventListener("click", () => {
 
     if (postImageInput) {
       const transfer = new DataTransfer();
-
       transfer.items.add(selectedPostImage);
-
       postImageInput.files = transfer.files;
     }
 
@@ -1140,7 +1139,6 @@ captureBtn?.addEventListener("click", () => {
     );
 
     stopCamera();
-
     cameraModal?.classList.add("hidden");
 
   }, "image/jpeg", 0.92);
@@ -1229,21 +1227,33 @@ endCallBtn?.addEventListener("click", async () => {
   }
 });
 
-/* 26. THEMES & MOBILE NAVIGATION */
+/* 26. THEMES AND BACKGROUND DECORATIONS */
 
 (() => {
   const body = document.body;
   const messenger = document.querySelector(".messenger-app");
-  const sidebar = document.querySelector(".chat-sidebar");
-  const conversation = document.querySelector("#conversation-view");
-  const welcome = document.querySelector("#welcome-panel");
-  const menu = document.querySelector("#settings-menu");
+  const conversation = $("conversation-view");
+  const welcome = $("welcome-panel");
+  const menu = $("settings-menu");
 
   if (!messenger) return;
 
-  /* THEME SYSTEM */
-
   const themes = ["kids", "mens", "girls"];
+
+  const themeDecorations = {
+    kids: [
+      "🧸", "⭐", "🌈", "🦋", "🎈", "🍭",
+      "🐻", "🌼", "🚀", "🐣", "💫", "🎨"
+    ],
+    mens: [
+      "◇", "◆", "▱", "⌘", "✦", "▰",
+      "◈", "⌬", "⬡", "▧", "✧", "▣"
+    ],
+    girls: [
+      "🌸", "♡", "✿", "🦋", "✨", "🌷",
+      "💜", "🌙", "⭐", "🎀", "❀", "♥"
+    ]
+  };
 
   function applyTheme(theme) {
     if (!themes.includes(theme)) return;
@@ -1256,7 +1266,7 @@ endCallBtn?.addEventListener("click", async () => {
       console.warn("Theme preference could not be saved.", error);
     }
 
-    const selector = document.getElementById("snapin-theme-select");
+    const selector = $("snapin-theme-select");
 
     if (selector) {
       selector.value = theme;
@@ -1282,11 +1292,9 @@ endCallBtn?.addEventListener("click", async () => {
     console.warn("Could not read saved theme.", error);
   }
 
-  applyTheme(savedTheme);
+  /* Theme settings */
 
-  /* THEME SELECTOR */
-
-  if (menu && !document.getElementById("snapin-theme-settings")) {
+  if (menu && !$("snapin-theme-settings")) {
     const themeBox = document.createElement("div");
 
     themeBox.id = "snapin-theme-settings";
@@ -1300,26 +1308,66 @@ endCallBtn?.addEventListener("click", async () => {
       </label>
 
       <select id="snapin-theme-select">
-        <option value="kids">Kids Theme</option>
-        <option value="mens">Men's Theme</option>
-        <option value="girls">Girls' Theme</option>
+        <option value="kids">🧸 Kids Theme</option>
+        <option value="mens">◇ Men's Theme</option>
+        <option value="girls">🌸 Girls' Theme</option>
       </select>
+
+      <p class="theme-description">
+        Change the look and background of Snap IN.
+      </p>
     `;
 
     menu.prepend(themeBox);
 
-    const selector = themeBox.querySelector("select");
+    themeBox.querySelector("select").addEventListener(
+      "change",
+      event => applyTheme(event.target.value)
+    );
+  }
 
-    selector.addEventListener("change", () => {
-      applyTheme(selector.value);
+  /* Decorative background layer */
+
+  function createDecorationLayer() {
+    if ($("snapin-theme-decoration")) return;
+
+    const layer = document.createElement("div");
+
+    layer.id = "snapin-theme-decoration";
+    layer.setAttribute("aria-hidden", "true");
+
+    layer.innerHTML = `
+      <span class="theme-deco deco-1"></span>
+      <span class="theme-deco deco-2"></span>
+      <span class="theme-deco deco-3"></span>
+      <span class="theme-deco deco-4"></span>
+      <span class="theme-deco deco-5"></span>
+      <span class="theme-deco deco-6"></span>
+      <span class="theme-deco deco-7"></span>
+      <span class="theme-deco deco-8"></span>
+      <span class="theme-deco deco-9"></span>
+      <span class="theme-deco deco-10"></span>
+      <span class="theme-deco deco-11"></span>
+      <span class="theme-deco deco-12"></span>
+    `;
+
+    messenger.appendChild(layer);
+  }
+
+  function updateDecorations(theme) {
+    const layer = $("snapin-theme-decoration");
+    if (!layer) return;
+
+    const symbols = themeDecorations[theme];
+
+    layer.querySelectorAll(".theme-deco").forEach((element, index) => {
+      element.textContent = symbols[index % symbols.length];
     });
   }
 
-  applyTheme(savedTheme);
+  /* Theme and navigation styles */
 
-  /* THEME AND NAVIGATION STYLES */
-
-  if (!document.getElementById("snapin-theme-style")) {
+  if (!$("snapin-theme-style")) {
     const style = document.createElement("style");
 
     style.id = "snapin-theme-style";
@@ -1355,6 +1403,63 @@ endCallBtn?.addEventListener("click", async () => {
         outline: none;
       }
 
+      .theme-description {
+        margin-top: 9px;
+        color: var(--wa-muted);
+        font-size: 10px;
+        line-height: 1.5;
+      }
+
+      #snapin-theme-decoration {
+        position: absolute;
+        inset: 76px 0 0;
+        overflow: hidden;
+        pointer-events: none;
+        z-index: 0;
+        opacity: .12;
+      }
+
+      #snapin-theme-decoration .theme-deco {
+        position: absolute;
+        display: block;
+        font-size: 30px;
+        line-height: 1;
+        user-select: none;
+        opacity: .55;
+        animation: snapin-float 9s ease-in-out infinite alternate;
+      }
+
+      #snapin-theme-decoration .deco-1 { top: 8%; left: 8%; }
+      #snapin-theme-decoration .deco-2 { top: 17%; right: 12%; }
+      #snapin-theme-decoration .deco-3 { top: 36%; left: 18%; }
+      #snapin-theme-decoration .deco-4 { top: 48%; right: 8%; }
+      #snapin-theme-decoration .deco-5 { top: 68%; left: 7%; }
+      #snapin-theme-decoration .deco-6 { top: 78%; right: 19%; }
+      #snapin-theme-decoration .deco-7 { top: 25%; left: 48%; }
+      #snapin-theme-decoration .deco-8 { top: 58%; left: 43%; }
+      #snapin-theme-decoration .deco-9 { top: 88%; left: 38%; }
+      #snapin-theme-decoration .deco-10 { top: 10%; left: 76%; }
+      #snapin-theme-decoration .deco-11 { top: 42%; left: 78%; }
+      #snapin-theme-decoration .deco-12 { top: 84%; left: 72%; }
+
+      @keyframes snapin-float {
+        from { transform: translateY(-5px) rotate(-7deg); }
+        to { transform: translateY(8px) rotate(7deg); }
+      }
+
+      .conversation-view,
+      .welcome-panel,
+      .message-area,
+      .conversation-header,
+      .composer {
+        position: relative;
+      }
+
+      .conversation-view,
+      .welcome-panel {
+        z-index: 1;
+      }
+
       #snapin-back-button {
         display: none;
         flex-shrink: 0;
@@ -1367,28 +1472,51 @@ endCallBtn?.addEventListener("click", async () => {
           place-items: center;
         }
       }
+
+      @media (prefers-reduced-motion: reduce) {
+        #snapin-theme-decoration .theme-deco {
+          animation: none;
+        }
+      }
     `;
 
     document.head.appendChild(style);
   }
 
-  /* REMOVE DEMO CONVERSATIONS */
+  createDecorationLayer();
+
+  applyTheme(savedTheme);
+  updateDecorations(savedTheme);
+
+  const themeSelector = $("snapin-theme-select");
+
+  themeSelector?.addEventListener("change", event => {
+    applyTheme(event.target.value);
+    updateDecorations(event.target.value);
+  });
+
+  /* Keep decoration updated when theme changes from any control */
+
+  document.addEventListener("change", event => {
+    if (event.target.id === "snapin-theme-select") {
+      updateDecorations(event.target.value);
+    }
+  });
+
+  /* Remove demo conversations */
 
   document.querySelectorAll(
     '[data-chat^="demo"], .demo-chat, .demo-message'
   ).forEach(element => element.remove());
 
-  /* MOBILE BACK BUTTON */
+  /* Mobile back button */
 
   if (conversation) {
     const header = conversation.querySelector(
       ".conversation-header"
     );
 
-    if (
-      header &&
-      !document.getElementById("snapin-back-button")
-    ) {
+    if (header && !$("snapin-back-button")) {
       const backButton = document.createElement("button");
 
       backButton.id = "snapin-back-button";
@@ -1410,31 +1538,33 @@ endCallBtn?.addEventListener("click", async () => {
     }
   }
 
-  /* OPEN REAL CONVERSATION */
+  /* Open a real conversation */
 
-  if (sidebar && conversation) {
-    sidebar.addEventListener("click", event => {
-      const chat = event.target.closest(".chat-item");
+  const sidebar = document.querySelector(".chat-sidebar");
 
-      if (!chat || !sidebar.contains(chat)) return;
+  sidebar?.addEventListener("click", event => {
+    const chat = event.target.closest(".chat-item");
 
-      sidebar.querySelectorAll(".chat-item").forEach(item => {
-        item.classList.remove("selected");
-      });
+    if (!chat || !sidebar.contains(chat)) return;
 
-      chat.classList.add("selected");
-
-      messenger.classList.add("chat-open");
-      conversation.classList.add("active");
-
-      if (welcome) {
-        welcome.style.display = "none";
-      }
+    sidebar.querySelectorAll(".chat-item").forEach(item => {
+      item.classList.remove("selected");
     });
 
-    if (window.matchMedia("(min-width: 761px)").matches) {
-      conversation.classList.remove("active");
+    chat.classList.add("selected");
+
+    messenger.classList.add("chat-open");
+    conversation?.classList.add("active");
+
+    if (welcome) {
+      welcome.style.display = "none";
     }
+  });
+
+  /* Initial desktop state */
+
+  if (window.matchMedia("(min-width: 761px)").matches) {
+    conversation?.classList.remove("active");
   }
 
 })();
