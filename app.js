@@ -1,3 +1,4 @@
+
 /* =========================================
    SNAP IN - APP.JS
    Authentication, Profiles, Friends,
@@ -88,6 +89,7 @@ let currentCamera = "environment";
 let currentFriends = [];
 let realtimeChannels = [];
 let selectedPostImage = null;
+let interfaceLoadingUserId = null;
 
 /* 4. GENERAL HELPERS */
 
@@ -269,10 +271,14 @@ async function updateUserInterface(user) {
   if (!user) {
     currentUser = null;
     currentProfile = null;
+    interfaceLoadingUserId = null;
     showScreen(authScreen);
     return;
   }
 
+  if (interfaceLoadingUserId === user.id) return;
+
+  interfaceLoadingUserId = user.id;
   currentUser = user;
 
   try {
@@ -291,6 +297,9 @@ async function updateUserInterface(user) {
   } catch (error) {
     console.error("Profile loading error:", error);
     showMessage(error.message || "Could not load profile.");
+
+  } finally {
+    interfaceLoadingUserId = null;
   }
 }
 
@@ -318,7 +327,10 @@ async function checkLoginSession() {
 supabaseClient.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_IN" && session?.user) {
     setTimeout(() => {
-      if (currentUser?.id !== session.user.id) {
+      if (
+        currentUser?.id !== session.user.id &&
+        interfaceLoadingUserId !== session.user.id
+      ) {
         updateUserInterface(session.user);
       }
     }, 0);
@@ -327,6 +339,13 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
   if (event === "SIGNED_OUT") {
     currentUser = null;
     currentProfile = null;
+    interfaceLoadingUserId = null;
+
+    realtimeChannels.forEach(channel => {
+      supabaseClient.removeChannel(channel);
+    });
+
+    realtimeChannels = [];
     showScreen(authScreen);
   }
 });
@@ -681,6 +700,8 @@ async function createPost() {
 
   createPostBtn.disabled = true;
 
+  let uploadedImagePath = null;
+
   try {
     let imagePath = null;
 
@@ -700,6 +721,8 @@ async function createPost() {
           });
 
       if (uploadError) throw uploadError;
+
+      uploadedImagePath = imagePath;
     }
 
     const { error } = await supabaseClient
@@ -723,6 +746,13 @@ async function createPost() {
 
   } catch (error) {
     console.error(error);
+
+    if (uploadedImagePath) {
+      await supabaseClient.storage
+        .from("snappin-media")
+        .remove([uploadedImagePath]);
+    }
+
     showMessage(error.message || "Could not publish post.");
 
   } finally {
@@ -1238,22 +1268,42 @@ endCallBtn?.addEventListener("click", async () => {
 
   if (!messenger) return;
 
-  const themes = ["kids", "mens", "girls"];
+  const themes = ["kids", "mens", "girls", "romance"];
 
   const themeDecorations = {
     kids: [
       "🧸", "⭐", "🌈", "🦋", "🎈", "🍭",
       "🐻", "🌼", "🚀", "🐣", "💫", "🎨"
     ],
+
     mens: [
-      "◇", "◆", "▱", "⌘", "✦", "▰",
-      "◈", "⌬", "⬡", "▧", "✧", "▣"
+      "⚡", "⚽", "🎧", "🚀", "🎮", "🏀",
+      "💻", "◇", "◆", "✦", "◈", "⬡"
     ],
+
     girls: [
       "🌸", "♡", "✿", "🦋", "✨", "🌷",
       "💜", "🌙", "⭐", "🎀", "❀", "♥"
+    ],
+
+    romance: [
+      "❤️", "💕", "💞", "💘", "🌹", "💌",
+      "💗", "✨", "🕊️", "🌷", "💓", "♥"
     ]
   };
+
+  function updateDecorations(theme) {
+    const layer = $("snapin-theme-decoration");
+    if (!layer) return;
+
+    const symbols = themeDecorations[theme];
+
+    if (!symbols) return;
+
+    layer.querySelectorAll(".theme-deco").forEach((element, index) => {
+      element.textContent = symbols[index % symbols.length];
+    });
+  }
 
   function applyTheme(theme) {
     if (!themes.includes(theme)) return;
@@ -1278,6 +1328,8 @@ endCallBtn?.addEventListener("click", async () => {
         button.dataset.snapinTheme === theme
       );
     });
+
+    updateDecorations(theme);
   }
 
   let savedTheme = "mens";
@@ -1309,8 +1361,9 @@ endCallBtn?.addEventListener("click", async () => {
 
       <select id="snapin-theme-select">
         <option value="kids">🧸 Kids Theme</option>
-        <option value="mens">◇ Men's Theme</option>
+        <option value="mens">⚡ Men's Theme</option>
         <option value="girls">🌸 Girls' Theme</option>
+        <option value="romance">❤️ Romance Theme</option>
       </select>
 
       <p class="theme-description">
@@ -1352,17 +1405,6 @@ endCallBtn?.addEventListener("click", async () => {
     `;
 
     messenger.appendChild(layer);
-  }
-
-  function updateDecorations(theme) {
-    const layer = $("snapin-theme-decoration");
-    if (!layer) return;
-
-    const symbols = themeDecorations[theme];
-
-    layer.querySelectorAll(".theme-deco").forEach((element, index) => {
-      element.textContent = symbols[index % symbols.length];
-    });
   }
 
   /* Theme and navigation styles */
@@ -1447,6 +1489,11 @@ endCallBtn?.addEventListener("click", async () => {
         to { transform: translateY(8px) rotate(7deg); }
       }
 
+      .messenger-app {
+        position: relative;
+        isolation: isolate;
+      }
+
       .conversation-view,
       .welcome-panel,
       .message-area,
@@ -1458,6 +1505,10 @@ endCallBtn?.addEventListener("click", async () => {
       .conversation-view,
       .welcome-panel {
         z-index: 1;
+      }
+
+      #snapin-theme-decoration {
+        z-index: 0;
       }
 
       #snapin-back-button {
@@ -1484,24 +1535,7 @@ endCallBtn?.addEventListener("click", async () => {
   }
 
   createDecorationLayer();
-
   applyTheme(savedTheme);
-  updateDecorations(savedTheme);
-
-  const themeSelector = $("snapin-theme-select");
-
-  themeSelector?.addEventListener("change", event => {
-    applyTheme(event.target.value);
-    updateDecorations(event.target.value);
-  });
-
-  /* Keep decoration updated when theme changes from any control */
-
-  document.addEventListener("change", event => {
-    if (event.target.id === "snapin-theme-select") {
-      updateDecorations(event.target.value);
-    }
-  });
 
   /* Remove demo conversations */
 
@@ -1534,6 +1568,10 @@ endCallBtn?.addEventListener("click", async () => {
         if (welcome) {
           welcome.style.display = "";
         }
+
+        document.querySelectorAll(".chat-item").forEach(item => {
+          item.classList.remove("selected");
+        });
       });
     }
   }
