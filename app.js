@@ -1,25 +1,22 @@
 
-
 /* =========================================
    SNAP IN - APP.JS
    Authentication, Profiles, Friends,
    Posts, Feed, Privacy, Notifications,
-   Camera and One-time Location Sharing
+   Camera, Location, Themes and Navigation
 ========================================= */
-
 
 /* 1. SUPABASE CONFIGURATION */
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 
 const SUPABASE_ANON_KEY =
-"sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
+  "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
 
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
-
 
 /* 2. HTML ELEMENTS */
 
@@ -81,6 +78,9 @@ const localVideo = $("local-video");
 const muteBtn = $("mute-btn");
 const endCallBtn = $("end-call-btn");
 
+const chatList = $("chat-list");
+const conversationView = $("conversation-view");
+const welcomePanel = $("welcome-panel");
 
 /* 3. APP STATE */
 
@@ -91,7 +91,6 @@ let currentCamera = "environment";
 let currentFriends = [];
 let realtimeChannels = [];
 let selectedPostImage = null;
-
 
 /* 4. GENERAL HELPERS */
 
@@ -113,7 +112,7 @@ function escapeHTML(value = "") {
     "<": "&lt;",
     ">": "&gt;",
     '"': "&quot;",
-    "'": "&#039;"
+    "'": "&#39;"
   })[char]);
 }
 
@@ -136,7 +135,6 @@ function showEmpty(container, message) {
   }
 }
 
-
 /* 5. AUTHENTICATION */
 
 async function loginOrSignup() {
@@ -154,8 +152,10 @@ async function loginOrSignup() {
     return;
   }
 
-  loginBtn.disabled = true;
-  loginBtn.textContent = "Please wait...";
+  if (loginBtn) {
+    loginBtn.disabled = true;
+    loginBtn.textContent = "Please wait...";
+  }
 
   try {
     const { data, error } =
@@ -199,22 +199,23 @@ async function loginOrSignup() {
       showMessage("Account created successfully.");
     } else {
       showMessage(
-        "Registration submitted. Please verify your email, " +
-        "then log in."
+        "Registration submitted. Please verify your email, then log in."
       );
     }
 
   } catch (error) {
     console.error(error);
     showMessage(error.message || "Authentication failed.");
+
   } finally {
-    loginBtn.disabled = false;
-    loginBtn.textContent = "Login / Sign Up";
+    if (loginBtn) {
+      loginBtn.disabled = false;
+      loginBtn.textContent = "Login / Sign Up";
+    }
   }
 }
 
 loginBtn?.addEventListener("click", loginOrSignup);
-
 
 /* 6. USER PROFILE */
 
@@ -254,13 +255,14 @@ async function updatePrivacy() {
     return;
   }
 
-  if (currentProfile) currentProfile.is_private = isPrivate;
+  if (currentProfile) {
+    currentProfile.is_private = isPrivate;
+  }
 
   showMessage("Privacy settings updated.");
 }
 
 privacySelect?.addEventListener("change", updatePrivacy);
-
 
 /* 7. MAIN INTERFACE */
 
@@ -292,7 +294,6 @@ async function updateUserInterface(user) {
     showMessage(error.message || "Could not load profile.");
   }
 }
-
 
 /* 8. SESSION CHECK */
 
@@ -327,7 +328,6 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
   }
 });
 
-
 /* 9. LOGOUT */
 
 logoutBtn?.addEventListener("click", async () => {
@@ -348,6 +348,7 @@ logoutBtn?.addEventListener("click", async () => {
     if (error) throw error;
 
     if (passwordInput) passwordInput.value = "";
+
     settingsMenu?.classList.add("hidden");
 
   } catch (error) {
@@ -355,11 +356,15 @@ logoutBtn?.addEventListener("click", async () => {
   }
 });
 
-
 /* 10. SETTINGS MENU */
 
-settingsBtn?.addEventListener("click", () => {
+settingsBtn?.addEventListener("click", event => {
+  event.stopPropagation();
   settingsMenu?.classList.toggle("hidden");
+});
+
+settingsMenu?.addEventListener("click", event => {
+  event.stopPropagation();
 });
 
 document.addEventListener("click", event => {
@@ -373,7 +378,6 @@ document.addEventListener("click", event => {
   }
 });
 
-
 /* 11. DEVICE MODE */
 
 toggleDeviceMode?.addEventListener("click", () => {
@@ -386,7 +390,6 @@ toggleDeviceMode?.addEventListener("click", () => {
   );
 });
 
-
 /* 12. BROWSER NOTIFICATION PERMISSION */
 
 enableNotifBtn?.addEventListener("click", async () => {
@@ -395,15 +398,19 @@ enableNotifBtn?.addEventListener("click", async () => {
     return;
   }
 
-  const permission = await Notification.requestPermission();
+  try {
+    const permission = await Notification.requestPermission();
 
-  showMessage(
-    permission === "granted"
-      ? "Browser notification permission enabled."
-      : "Notification permission was not granted."
-  );
+    showMessage(
+      permission === "granted"
+        ? "Browser notification permission enabled."
+        : "Notification permission was not granted."
+    );
+
+  } catch (error) {
+    showMessage(error.message);
+  }
 });
-
 
 /* 13. WHATSAPP SHARE */
 
@@ -413,7 +420,6 @@ shareWhatsAppBtn?.addEventListener("click", () => {
 
   window.open(url, "_blank", "noopener,noreferrer");
 });
-
 
 /* 14. FRIEND SEARCH */
 
@@ -427,7 +433,7 @@ async function searchFriends() {
     return;
   }
 
-  if (!currentUser) return;
+  if (!currentUser || !friendSearchBtn) return;
 
   friendSearchBtn.disabled = true;
 
@@ -450,7 +456,7 @@ async function searchFriends() {
       <div class="friend-card">
         <span>${escapeHTML(profile.username)}</span>
         <button class="action-btn"
-          data-send-request="${profile.id}">
+          data-send-request="${escapeHTML(profile.id)}">
           Add Friend
         </button>
       </div>
@@ -458,6 +464,7 @@ async function searchFriends() {
 
   } catch (error) {
     showMessage(error.message);
+
   } finally {
     friendSearchBtn.disabled = false;
   }
@@ -465,7 +472,7 @@ async function searchFriends() {
 
 friendSearchResults?.addEventListener("click", async event => {
   const button = event.target.closest("[data-send-request]");
-  if (!button) return;
+  if (!button || !currentUser) return;
 
   const receiverId = button.dataset.sendRequest;
 
@@ -490,11 +497,10 @@ friendSearchResults?.addEventListener("click", async event => {
   }
 });
 
-
 /* 15. FRIEND REQUESTS */
 
 async function loadFriendRequests() {
-  if (!currentUser) return;
+  if (!currentUser || !friendRequestsContainer) return;
 
   const { data, error } = await supabaseClient
     .from("friend_requests")
@@ -525,15 +531,17 @@ async function loadFriendRequests() {
 
   friendRequestsContainer.innerHTML = data.map(request => `
     <div class="friend-card">
-      <span>${escapeHTML(profileMap[request.sender_id] || "User")}</span>
+      <span>
+        ${escapeHTML(profileMap[request.sender_id] || "User")}
+      </span>
 
       <button class="action-btn"
-        data-accept-request="${request.id}">
+        data-accept-request="${escapeHTML(request.id)}">
         Accept
       </button>
 
       <button class="danger-btn"
-        data-reject-request="${request.id}">
+        data-reject-request="${escapeHTML(request.id)}">
         Reject
       </button>
     </div>
@@ -543,6 +551,8 @@ async function loadFriendRequests() {
 friendRequestsContainer?.addEventListener("click", async event => {
   const accept = event.target.closest("[data-accept-request]");
   const reject = event.target.closest("[data-reject-request]");
+
+  if ((!accept && !reject) || !currentUser) return;
 
   try {
     if (accept) {
@@ -577,7 +587,6 @@ friendRequestsContainer?.addEventListener("click", async event => {
   }
 });
 
-
 /* 16. FRIEND LIST */
 
 async function loadFriends() {
@@ -601,7 +610,9 @@ async function loadFriends() {
 
   if (!friendIds.length) {
     currentFriends = [];
+
     showEmpty(friendsContainer, "No friends added yet.");
+
     updateFriendDropdowns();
     return;
   }
@@ -616,11 +627,13 @@ async function loadFriends() {
 
   currentFriends = profiles || [];
 
-  friendsContainer.innerHTML = currentFriends.map(friend => `
-    <div class="friend-card">
-      ${escapeHTML(friend.username || "User")}
-    </div>
-  `).join("");
+  if (friendsContainer) {
+    friendsContainer.innerHTML = currentFriends.map(friend => `
+      <div class="friend-card">
+        ${escapeHTML(friend.username || "User")}
+      </div>
+    `).join("");
+  }
 
   updateFriendDropdowns();
 }
@@ -634,7 +647,7 @@ function updateFriendDropdowns() {
     select.innerHTML =
       '<option value="">Select a friend</option>' +
       currentFriends.map(friend => `
-        <option value="${friend.id}">
+        <option value="${escapeHTML(friend.id)}">
           ${escapeHTML(friend.username || "User")}
         </option>
       `).join("");
@@ -645,13 +658,12 @@ function updateFriendDropdowns() {
   });
 }
 
-
 /* 17. CREATE POST AND PHOTO UPLOAD */
 
 createPostBtn?.addEventListener("click", createPost);
 
 async function createPost() {
-  if (!currentUser) return;
+  if (!currentUser || !createPostBtn) return;
 
   const content = postContentInput?.value.trim() || "";
   const file = postImageInput?.files?.[0] || selectedPostImage;
@@ -711,11 +723,11 @@ async function createPost() {
   } catch (error) {
     console.error(error);
     showMessage(error.message || "Could not publish post.");
+
   } finally {
     createPostBtn.disabled = false;
   }
 }
-
 
 /* 18. LOAD FEED */
 
@@ -774,13 +786,14 @@ async function loadFeed() {
 
       html += `
         <article class="post-card">
-
           <div class="post-header">
             <strong>
               ${escapeHTML(profileMap[post.user_id] || "User")}
             </strong>
 
-            <small>${escapeHTML(formatDate(post.created_at))}</small>
+            <small>
+              ${escapeHTML(formatDate(post.created_at))}
+            </small>
           </div>
 
           <p>${escapeHTML(post.content || "")}</p>
@@ -790,10 +803,11 @@ async function loadFeed() {
           ${
             post.user_id === currentUser.id
               ? `<button class="danger-btn"
-                   data-delete-post="${post.id}">Delete</button>`
+                   data-delete-post="${escapeHTML(post.id)}">
+                   Delete
+                 </button>`
               : ""
           }
-
         </article>
       `;
     }
@@ -810,16 +824,14 @@ async function loadFeed() {
   }
 }
 
-filterSelect?.addEventListener("change", () => {
-  loadFeed();
-});
-
+filterSelect?.addEventListener("change", loadFeed);
 
 /* 19. DELETE OWN POST */
 
 feedContainer?.addEventListener("click", async event => {
   const button = event.target.closest("[data-delete-post]");
-  if (!button) return;
+
+  if (!button || !currentUser) return;
 
   if (!confirm("Delete this post?")) return;
 
@@ -856,7 +868,6 @@ feedContainer?.addEventListener("click", async event => {
   }
 });
 
-
 /* 20. NOTIFICATIONS */
 
 async function loadNotifications() {
@@ -878,8 +889,9 @@ async function loadNotifications() {
 
   notificationsContainer.innerHTML = data.map(item => `
     <div class="notification-card">
-
-      <strong>${escapeHTML(item.title || "Notification")}</strong>
+      <strong>
+        ${escapeHTML(item.title || "Notification")}
+      </strong>
 
       <p>${escapeHTML(item.message || "")}</p>
 
@@ -887,19 +899,19 @@ async function loadNotifications() {
 
       ${
         !item.is_read
-          ? `<button data-read-notification="${item.id}">
+          ? `<button data-read-notification="${escapeHTML(item.id)}">
                Mark as read
              </button>`
           : "<small>Read</small>"
       }
-
     </div>
   `).join("");
 }
 
 notificationsContainer?.addEventListener("click", async event => {
   const button = event.target.closest("[data-read-notification]");
-  if (!button) return;
+
+  if (!button || !currentUser) return;
 
   const { error } = await supabaseClient
     .from("notifications")
@@ -914,7 +926,6 @@ notificationsContainer?.addEventListener("click", async event => {
 
   await loadNotifications();
 });
-
 
 /* 21. ONE-TIME LOCATION SHARING */
 
@@ -974,12 +985,13 @@ sendLocationBtn?.addEventListener("click", async () => {
 
       } catch (error) {
         showMessage(error.message);
+
       } finally {
         sendLocationBtn.disabled = false;
       }
     },
 
-    error => {
+    () => {
       sendLocationBtn.disabled = false;
       showMessage("Location permission denied or unavailable.");
     },
@@ -1002,20 +1014,21 @@ stopLocationBtn?.addEventListener("click", async () => {
     return;
   }
 
-  const { error } = await supabaseClient
-    .from("private_location_shares")
-    .delete()
-    .eq("sender_id", currentUser.id)
-    .eq("receiver_id", receiverId);
+  try {
+    const { error } = await supabaseClient
+      .from("private_location_shares")
+      .delete()
+      .eq("sender_id", currentUser.id)
+      .eq("receiver_id", receiverId);
 
-  if (error) {
+    if (error) throw error;
+
+    showMessage("Location sharing stopped.");
+
+  } catch (error) {
     showMessage(error.message);
-    return;
   }
-
-  showMessage("Location sharing stopped.");
 });
-
 
 /* 22. CAMERA */
 
@@ -1033,11 +1046,13 @@ async function startCamera() {
       audio: false
     });
 
-    cameraPreview.srcObject = currentStream;
+    if (cameraPreview) {
+      cameraPreview.srcObject = currentStream;
+    }
 
     cameraModal?.classList.remove("hidden");
 
-    await cameraPreview.play();
+    await cameraPreview?.play();
 
   } catch (error) {
     console.error(error);
@@ -1075,11 +1090,14 @@ switchCamBtn?.addEventListener("click", async () => {
   await startCamera();
 });
 
-
 /* 23. CAPTURE PHOTO */
 
 captureBtn?.addEventListener("click", () => {
-  if (!currentStream || !cameraPreview.videoWidth) {
+  if (
+    !currentStream ||
+    !cameraPreview?.videoWidth ||
+    !photoCanvas
+  ) {
     showMessage("Camera is not ready.");
     return;
   }
@@ -1128,7 +1146,6 @@ captureBtn?.addEventListener("click", () => {
   }, "image/jpeg", 0.92);
 });
 
-
 /* 24. REALTIME UPDATES */
 
 function subscribeToUpdates() {
@@ -1137,6 +1154,8 @@ function subscribeToUpdates() {
   });
 
   realtimeChannels = [];
+
+  if (!currentUser) return;
 
   const tables = [
     ["posts", loadFeed],
@@ -1166,7 +1185,6 @@ function subscribeToUpdates() {
     realtimeChannels.push(channel);
   });
 }
-
 
 /* 25. CALLING STATUS */
 
@@ -1211,38 +1229,38 @@ endCallBtn?.addEventListener("click", async () => {
   }
 });
 
+/* 26. THEMES & MOBILE NAVIGATION */
 
-/* 26. CLEANUP */
+(() => {
+  const body = document.body;
+  const messenger = document.querySelector(".messenger-app");
+  const sidebar = document.querySelector(".chat-sidebar");
+  const conversation = document.querySelector("#conversation-view");
+  const welcome = document.querySelector("#welcome-panel");
+  const menu = document.querySelector("#settings-menu");
 
-window.addEventListener("beforeunload", () => {
-  if (currentStream) {
-    currentStream.getTracks().forEach(track => track.stop());
-  }
-});
+  if (!messenger) return;
 
+  /* THEME SYSTEM */
 
-/* 27. START APPLICATION */
-
-checkLoginSession();
-
-/* =====================================
-   SNAP IN — UI THEMES & NAVIGATION
-   Add at the END of app.js
-===================================== */
-
-(function initializeSnapInUI() {
-  const app = document.querySelector(".messenger-app");
-  if (!app) return;
-
-  // Theme persistence
-  const savedTheme = localStorage.getItem("snapin-theme") || "mens";
+  const themes = ["kids", "mens", "girls"];
 
   function applyTheme(theme) {
-    const validThemes = ["kids", "mens", "girls"];
-    if (!validThemes.includes(theme)) return;
+    if (!themes.includes(theme)) return;
 
-    document.body.dataset.theme = theme;
-    localStorage.setItem("snapin-theme", theme);
+    body.dataset.theme = theme;
+
+    try {
+      localStorage.setItem("snapin-theme", theme);
+    } catch (error) {
+      console.warn("Theme preference could not be saved.", error);
+    }
+
+    const selector = document.getElementById("snapin-theme-select");
+
+    if (selector) {
+      selector.value = theme;
+    }
 
     document.querySelectorAll("[data-snapin-theme]").forEach(button => {
       button.classList.toggle(
@@ -1252,179 +1270,183 @@ checkLoginSession();
     });
   }
 
+  let savedTheme = "mens";
+
+  try {
+    const storedTheme = localStorage.getItem("snapin-theme");
+
+    if (themes.includes(storedTheme)) {
+      savedTheme = storedTheme;
+    }
+  } catch (error) {
+    console.warn("Could not read saved theme.", error);
+  }
+
   applyTheme(savedTheme);
 
-  // Add theme controls to settings
-  if (settingsMenu && !document.getElementById("snapin-theme-settings")) {
+  /* THEME SELECTOR */
+
+  if (menu && !document.getElementById("snapin-theme-settings")) {
     const themeBox = document.createElement("div");
+
     themeBox.id = "snapin-theme-settings";
     themeBox.className = "snapin-theme-settings";
 
     themeBox.innerHTML = `
       <div class="theme-heading">Appearance</div>
-      <button type="button" data-snapin-theme="kids">Kids</button>
-      <button type="button" data-snapin-theme="mens">Men's</button>
-      <button type="button" data-snapin-theme="girls">Girls'</button>
+
+      <label for="snapin-theme-select">
+        Choose your theme
+      </label>
+
+      <select id="snapin-theme-select">
+        <option value="kids">Kids Theme</option>
+        <option value="mens">Men's Theme</option>
+        <option value="girls">Girls' Theme</option>
+      </select>
     `;
 
-    settingsMenu.appendChild(themeBox);
+    menu.prepend(themeBox);
 
-    themeBox.addEventListener("click", event => {
-      const button = event.target.closest("[data-snapin-theme]");
-      if (!button) return;
-      applyTheme(button.dataset.snapinTheme);
+    const selector = themeBox.querySelector("select");
+
+    selector.addEventListener("change", () => {
+      applyTheme(selector.value);
     });
-
-    applyTheme(savedTheme);
   }
 
-  // Remove hardcoded demo conversations
+  applyTheme(savedTheme);
+
+  /* THEME AND NAVIGATION STYLES */
+
+  if (!document.getElementById("snapin-theme-style")) {
+    const style = document.createElement("style");
+
+    style.id = "snapin-theme-style";
+
+    style.textContent = `
+      .snapin-theme-settings {
+        padding: 8px 0 14px;
+        border-bottom: 1px solid var(--wa-border);
+      }
+
+      .snapin-theme-settings .theme-heading {
+        margin-bottom: 12px;
+        color: var(--wa-text);
+        font-size: 14px;
+        font-weight: 800;
+      }
+
+      .snapin-theme-settings label {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--wa-muted);
+        font-size: 11px;
+      }
+
+      .snapin-theme-settings select {
+        width: 100%;
+        height: 42px;
+        padding: 0 10px;
+        color: var(--wa-text);
+        background: var(--wa-input);
+        border: 1px solid var(--wa-border);
+        border-radius: 10px;
+        outline: none;
+      }
+
+      #snapin-back-button {
+        display: none;
+        flex-shrink: 0;
+        margin-right: 8px;
+      }
+
+      @media (max-width: 760px) {
+        #snapin-back-button {
+          display: inline-grid;
+          place-items: center;
+        }
+      }
+    `;
+
+    document.head.appendChild(style);
+  }
+
+  /* REMOVE DEMO CONVERSATIONS */
+
   document.querySelectorAll(
     '[data-chat^="demo"], .demo-chat, .demo-message'
   ).forEach(element => element.remove());
 
-  // Mobile chat navigation
-  const chatList = document.getElementById("chat-list");
-  const conversation = document.getElementById("conversation-view");
+  /* MOBILE BACK BUTTON */
 
-  if (chatList && conversation) {
-    chatList.addEventListener("click", event => {
-      const item = event.target.closest(".chat-item, [data-chat]");
+  if (conversation) {
+    const header = conversation.querySelector(
+      ".conversation-header"
+    );
 
-      if (!item) return;
-
-      app.classList.add("chat-open");
-    });
-
-    if (!document.getElementById("snapin-back-button")) {
+    if (
+      header &&
+      !document.getElementById("snapin-back-button")
+    ) {
       const backButton = document.createElement("button");
+
       backButton.id = "snapin-back-button";
       backButton.type = "button";
-      backButton.textContent = "←";
+      backButton.className = "icon-btn";
+      backButton.textContent = "‹";
       backButton.setAttribute("aria-label", "Back to chats");
 
-      const header = conversation.querySelector(
-        ".conversation-header, .chat-header"
-      );
+      header.prepend(backButton);
 
-      if (header) {
-        header.prepend(backButton);
-        backButton.addEventListener("click", () => {
-          app.classList.remove("chat-open");
-        });
+      backButton.addEventListener("click", () => {
+        messenger.classList.remove("chat-open");
+        conversation.classList.remove("active");
+
+        if (welcome) {
+          welcome.style.display = "";
+        }
+      });
+    }
+  }
+
+  /* OPEN REAL CONVERSATION */
+
+  if (sidebar && conversation) {
+    sidebar.addEventListener("click", event => {
+      const chat = event.target.closest(".chat-item");
+
+      if (!chat || !sidebar.contains(chat)) return;
+
+      sidebar.querySelectorAll(".chat-item").forEach(item => {
+        item.classList.remove("selected");
+      });
+
+      chat.classList.add("selected");
+
+      messenger.classList.add("chat-open");
+      conversation.classList.add("active");
+
+      if (welcome) {
+        welcome.style.display = "none";
       }
-    }
-  }
-})();
-
-/* SNAP IN — UI THEME AND MOBILE NAVIGATION */
-(() => {
-  const body = document.body;
-  const messenger = document.querySelector(".messenger-app");
-  const sidebar = document.querySelector(".chat-sidebar");
-  const conversation = document.querySelector(".conversation-view");
-  const welcome = document.querySelector("#welcome-panel");
-  const settingsMenu = document.querySelector("#settings-menu");
-  const settingsButton = document.querySelector("#settings-btn");
-
-  if (!messenger || !sidebar || !conversation) return;
-
-  // Theme persistence
-  const allowedThemes = ["kids", "mens", "girls"];
-  const savedTheme = localStorage.getItem("snapin-theme");
-
-  body.dataset.theme = allowedThemes.includes(savedTheme)
-    ? savedTheme
-    : "mens";
-
-  // Add theme selector to existing settings
-  if (settingsMenu && !document.querySelector(".snapin-theme-settings")) {
-    const themeBox = document.createElement("div");
-    themeBox.className = "snapin-theme-settings";
-
-    themeBox.innerHTML = `
-      <div class="input-group">
-        <label for="snapin-theme-select">App Theme</label>
-        <select id="snapin-theme-select">
-          <option value="kids">Kids Theme</option>
-          <option value="mens">Men's Theme</option>
-          <option value="girls">Girls' Theme</option>
-        </select>
-      </div>
-    `;
-
-    settingsMenu.prepend(themeBox);
-
-    const selector = themeBox.querySelector("#snapin-theme-select");
-    selector.value = body.dataset.theme;
-
-    selector.addEventListener("change", () => {
-      const theme = selector.value;
-
-      if (!allowedThemes.includes(theme)) return;
-
-      body.dataset.theme = theme;
-      localStorage.setItem("snapin-theme", theme);
     });
-  }
 
-  // Settings menu
-  settingsButton?.addEventListener("click", (event) => {
-    event.stopPropagation();
-    settingsMenu?.classList.toggle("hidden");
-  });
-
-  document.addEventListener("click", (event) => {
-    if (
-      settingsMenu &&
-      !settingsMenu.contains(event.target) &&
-      !settingsButton?.contains(event.target)
-    ) {
-      settingsMenu.classList.add("hidden");
-    }
-  });
-
-  // Mobile back button
-  const header = conversation.querySelector(".conversation-header");
-
-  if (header && !document.querySelector("#snapin-back-button")) {
-    const backButton = document.createElement("button");
-    backButton.id = "snapin-back-button";
-    backButton.type = "button";
-    backButton.className = "icon-btn";
-    backButton.setAttribute("aria-label", "Back to chats");
-    backButton.textContent = "‹";
-
-    backButton.addEventListener("click", () => {
-      messenger.classList.remove("chat-open");
+    if (window.matchMedia("(min-width: 761px)").matches) {
       conversation.classList.remove("active");
-
-      if (welcome) welcome.style.display = "";
-    });
-
-    header.prepend(backButton);
+    }
   }
 
-  // Open a real chat item on mobile
-  sidebar.addEventListener("click", (event) => {
-    const chat = event.target.closest(".chat-item");
-
-    if (!chat || !sidebar.contains(chat)) return;
-
-    sidebar.querySelectorAll(".chat-item").forEach((item) => {
-      item.classList.remove("selected");
-    });
-
-    chat.classList.add("selected");
-    messenger.classList.add("chat-open");
-    conversation.classList.add("active");
-
-    if (welcome) welcome.style.display = "none";
-  });
-
-  // On desktop, show welcome panel until a real chat is selected
-  if (window.matchMedia("(min-width: 761px)").matches) {
-    conversation.classList.remove("active");
-  }
 })();
 
+/* 27. CLEANUP */
+
+window.addEventListener("beforeunload", () => {
+  if (currentStream) {
+    currentStream.getTracks().forEach(track => track.stop());
+  }
+});
+
+/* 28. START APPLICATION */
+
+checkLoginSession();
