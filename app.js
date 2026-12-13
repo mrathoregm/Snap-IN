@@ -4,7 +4,7 @@
    Authentication, Profiles, Friends,
    Posts, Feed, Privacy, Notifications,
    Camera, Location, Themes, Navigation
-   + 20 NEW PREMIUM RINGTONES
+   + ONE ORIGINAL GUITAR RINGTONE
 ========================================= */
 
 /* 1. SUPABASE CONFIGURATION */
@@ -136,297 +136,67 @@ function showEmpty(container, message) {
 }
 
 /* =========================================
-   5. NEW PREMIUM RINGTONE SYSTEM
-   10 NOTIFICATION + 10 CALL TUNES
+   5. SINGLE ORIGINAL GUITAR RINGTONE
+   Same ringtone for notifications and calls
 ========================================= */
 
 const SnapINRingtones = (() => {
   let audioContext = null;
   let activeNodes = [];
   let activeTimer = null;
-  let activePreview = null;
   let generation = 0;
-  let ringtoneEnabled = true;
+  let isPlaying = false;
 
-  const STORAGE_KEYS = {
-    notification: "snapin-notification-ringtone",
-    call: "snapin-call-ringtone"
-  };
+  const STORAGE_KEY = "snapin-guitar-ringtone-enabled";
 
   /*
-    Original synthesized melodies.
-    These are inspired by polished modern
-    smartphone ringtone styles, not copied
-    Samsung or Xiaomi recordings.
+    Original romantic melody.
+    Guitar-like plucked strings are synthesized
+    with Web Audio API. This is not a recording
+    or reproduction of a copyrighted song.
   */
 
-  const notificationTunes = [
-    {
-      id: "notification-1",
-      name: "Crystal Signature",
-      style: "Bright crystal bells",
-      bpm: 118,
-      voice: "bell",
-      bass: "soft",
-      bars: [
-        ["E6", "G6", "B6", "E7"],
-        ["B6", "G6", "E6"]
-      ]
-    },
-    {
-      id: "notification-2",
-      name: "Soft Piano Drop",
-      style: "Warm piano",
-      bpm: 92,
-      voice: "piano",
-      bass: "warm",
-      bars: [
-        ["C5", "E5", "G5", "C6"],
-        ["G5", "E5", "D5"]
-      ]
-    },
-    {
-      id: "notification-3",
-      name: "Digital Bloom",
-      style: "Modern digital pluck",
-      bpm: 128,
-      voice: "pluck",
-      bass: "pulse",
-      bars: [
-        ["A5", "C6", "E6", "G6"],
-        ["E6", "C6", "A5"]
-      ]
-    },
-    {
-      id: "notification-4",
-      name: "Golden Horizon",
-      style: "Soft orchestral chime",
-      bpm: 105,
-      voice: "chime",
-      bass: "soft",
-      bars: [
-        ["D5", "F#5", "A5", "D6"],
-        ["A5", "F#5", "D5"]
-      ]
-    },
-    {
-      id: "notification-5",
-      name: "Retro Spark",
-      style: "Retro electronic",
-      bpm: 135,
-      voice: "retro",
-      bass: "pulse",
-      bars: [
-        ["G5", "B5", "D6", "F6"],
-        ["D6", "B5", "G5"]
-      ]
-    },
-    {
-      id: "notification-6",
-      name: "Moonlight Keys",
-      style: "Dreamy electric keys",
-      bpm: 88,
-      voice: "electric",
-      bass: "warm",
-      bars: [
-        ["F5", "A5", "C6", "E6"],
-        ["C6", "A5", "F5"]
-      ]
-    },
-    {
-      id: "notification-7",
-      name: "Neon Tap",
-      style: "Futuristic synth",
-      bpm: 145,
-      voice: "synth",
-      bass: "pulse",
-      bars: [
-        ["C6", "D#6", "G6", "C7"],
-        ["G6", "D#6", "C6"]
-      ]
-    },
-    {
-      id: "notification-8",
-      name: "Silver Waves",
-      style: "Airy glass tones",
-      bpm: 100,
-      voice: "glass",
-      bass: "soft",
-      bars: [
-        ["A5", "C#6", "E6", "A6"],
-        ["E6", "C#6", "A5"]
-      ]
-    },
-    {
-      id: "notification-9",
-      name: "Classic Touch",
-      style: "Classic melodic chime",
-      bpm: 112,
-      voice: "bell",
-      bass: "warm",
-      bars: [
-        ["D6", "A5", "F#5", "A5"],
-        ["D6", "F#6", "A6"]
-      ]
-    },
-    {
-      id: "notification-10",
-      name: "Pulse Wave",
-      style: "Modern rhythmic synth",
-      bpm: 124,
-      voice: "pluck",
-      bass: "pulse",
-      bars: [
-        ["E5", "B5", "D6", "G6"],
-        ["D6", "B5", "E6"]
-      ]
-    }
+  const melody = [
+    ["E4", 0.00, 0.42],
+    ["G4", 0.48, 0.35],
+    ["B4", 0.90, 0.55],
+    ["E5", 1.55, 0.65],
+
+    ["D5", 2.35, 0.42],
+    ["B4", 2.85, 0.38],
+    ["G4", 3.30, 0.70],
+
+    ["A4", 4.15, 0.42],
+    ["C5", 4.65, 0.38],
+    ["E5", 5.10, 0.60],
+
+    ["D5", 5.85, 0.42],
+    ["C5", 6.35, 0.38],
+    ["B4", 6.80, 0.70],
+
+    ["G4", 7.65, 0.45],
+    ["B4", 8.15, 0.40],
+    ["D5", 8.60, 0.65],
+
+    ["E5", 9.40, 0.45],
+    ["D5", 9.90, 0.40],
+    ["B4", 10.35, 0.65],
+
+    ["A4", 11.15, 0.45],
+    ["G4", 11.65, 0.45],
+    ["E4", 12.15, 1.05]
   ];
 
-  const callTunes = [
-    {
-      id: "call-1",
-      name: "Grand Symphony",
-      style: "Cinematic orchestral",
-      bpm: 108,
-      voice: "orchestra",
-      bass: "deep",
-      bars: [
-        ["C4", "G4", "C5", "E5", "G5", "E5", "D5", "C5"],
-        ["A4", "C5", "E5", "A5", "G5", "E5", "D5", "C5"],
-        ["F4", "A4", "C5", "F5", "E5", "D5", "C5", "A4"],
-        ["G4", "B4", "D5", "G5", "F5", "D5", "B4", "G4"]
-      ]
-    },
-    {
-      id: "call-2",
-      name: "Modern Galaxy",
-      style: "Futuristic electronic",
-      bpm: 122,
-      voice: "synth",
-      bass: "electro",
-      bars: [
-        ["E4", "B4", "E5", "G5", "B5", "G5", "E5", "D5"],
-        ["C5", "G4", "C5", "E5", "G5", "E5", "C5", "B4"],
-        ["A4", "E5", "A5", "C6", "E6", "C6", "A5", "G5"],
-        ["B4", "F#5", "B5", "D6", "F#6", "D6", "B5", "A5"]
-      ]
-    },
-    {
-      id: "call-3",
-      name: "Royal Piano",
-      style: "Grand piano melody",
-      bpm: 96,
-      voice: "piano",
-      bass: "warm",
-      bars: [
-        ["C4", "E4", "G4", "C5", "E5", "D5", "C5", "G4"],
-        ["A3", "E4", "A4", "C5", "E5", "C5", "A4", "G4"],
-        ["F3", "C4", "F4", "A4", "C5", "A4", "F4", "E4"],
-        ["G3", "D4", "G4", "B4", "D5", "B4", "G4", "C5"]
-      ]
-    },
-    {
-      id: "call-4",
-      name: "Ocean Drive",
-      style: "Chill tropical electronic",
-      bpm: 112,
-      voice: "marimba",
-      bass: "round",
-      bars: [
-        ["A4", "C5", "E5", "A5", "G5", "E5", "C5", "A4"],
-        ["F4", "A4", "C5", "F5", "E5", "C5", "A4", "F4"],
-        ["C4", "G4", "C5", "E5", "G5", "E5", "C5", "G4"],
-        ["G4", "B4", "D5", "G5", "F5", "D5", "B4", "G4"]
-      ]
-    },
-    {
-      id: "call-5",
-      name: "Night Rider",
-      style: "Deep synthwave",
-      bpm: 116,
-      voice: "retro",
-      bass: "electro",
-      bars: [
-        ["E3", "B3", "E4", "G4", "B4", "G4", "E4", "D4"],
-        ["A3", "E4", "A4", "C5", "E5", "C5", "A4", "G4"],
-        ["C4", "G4", "C5", "E5", "G5", "E5", "C5", "B4"],
-        ["B3", "F#4", "B4", "D5", "F#5", "D5", "B4", "A4"]
-      ]
-    },
-    {
-      id: "call-6",
-      name: "Dream Garden",
-      style: "Soft ambient bells",
-      bpm: 90,
-      voice: "glass",
-      bass: "soft",
-      bars: [
-        ["F4", "A4", "C5", "E5", "F5", "E5", "C5", "A4"],
-        ["D4", "F4", "A4", "D5", "F5", "D5", "A4", "F4"],
-        ["B3", "D4", "F4", "A4", "D5", "A4", "F4", "D4"],
-        ["C4", "E4", "G4", "C5", "E5", "G5", "E5", "C5"]
-      ]
-    },
-    {
-      id: "call-7",
-      name: "Urban Beat",
-      style: "Contemporary rhythmic",
-      bpm: 126,
-      voice: "pluck",
-      bass: "punch",
-      bars: [
-        ["G4", "D5", "G5", "B5", "D6", "B5", "G5", "F5"],
-        ["E4", "B4", "E5", "G5", "B5", "G5", "E5", "D5"],
-        ["C4", "G4", "C5", "E5", "G5", "E5", "C5", "B4"],
-        ["D4", "A4", "D5", "F#5", "A5", "F#5", "D5", "C5"]
-      ]
-    },
-    {
-      id: "call-8",
-      name: "Elegant Strings",
-      style: "Warm string ensemble",
-      bpm: 102,
-      voice: "strings",
-      bass: "orchestral",
-      bars: [
-        ["D4", "A4", "D5", "F#5", "A5", "F#5", "E5", "D5"],
-        ["B3", "F#4", "B4", "D5", "F#5", "D5", "B4", "A4"],
-        ["G3", "D4", "G4", "B4", "D5", "B4", "G4", "F#4"],
-        ["A3", "E4", "A4", "C#5", "E5", "C#5", "A4", "D5"]
-      ]
-    },
-    {
-      id: "call-9",
-      name: "Digital Sunrise",
-      style: "Bright modern pop",
-      bpm: 120,
-      voice: "electric",
-      bass: "round",
-      bars: [
-        ["C4", "G4", "C5", "E5", "G5", "E5", "D5", "C5"],
-        ["F4", "C5", "F5", "A5", "C6", "A5", "G5", "F5"],
-        ["A3", "E4", "A4", "C5", "E5", "C5", "B4", "A4"],
-        ["G3", "D4", "G4", "B4", "D5", "B4", "G4", "C5"]
-      ]
-    },
-    {
-      id: "call-10",
-      name: "Snap IN Signature",
-      style: "Original signature melody",
-      bpm: 114,
-      voice: "signature",
-      bass: "deep",
-      bars: [
-        ["E4", "G4", "B4", "E5", "G5", "B5", "G5", "E5"],
-        ["D4", "F#4", "A4", "D5", "F#5", "A5", "F#5", "D5"],
-        ["C4", "E4", "G4", "C5", "E5", "G5", "E5", "C5"],
-        ["B3", "D4", "F#4", "B4", "D5", "F#5", "D5", "E5"]
-      ]
-    }
+  const chords = [
+    { time: 0.00, notes: ["E3", "B3", "E4"] },
+    { time: 2.35, notes: ["G3", "D4", "G4"] },
+    { time: 4.15, notes: ["A3", "E4", "A4"] },
+    { time: 7.65, notes: ["E3", "B3", "E4"] },
+    { time: 9.40, notes: ["C3", "G3", "C4"] },
+    { time: 11.15, notes: ["E3", "B3", "E4"] }
   ];
 
-  const NOTE_MAP = {
+  const noteMap = {
     C: 0, "C#": 1, Db: 1,
     D: 2, "D#": 3, Eb: 3,
     E: 4, F: 5, "F#": 6,
@@ -440,7 +210,7 @@ const SnapINRingtones = (() => {
 
     if (!match) return 440;
 
-    const pitch = NOTE_MAP[match[1]];
+    const pitch = noteMap[match[1]];
     const octave = Number(match[2]);
     const midi = (octave + 1) * 12 + pitch;
 
@@ -490,315 +260,163 @@ const SnapINRingtones = (() => {
     });
 
     activeNodes = [];
-    activePreview = null;
+    isPlaying = false;
 
-    document.querySelectorAll("[data-ringtone-stop]")
+    document.querySelectorAll("[data-guitar-stop]")
       .forEach(button => {
         button.disabled = true;
         button.textContent = "Stop Preview";
       });
   }
 
-  function setEnvelope(gain, start, length, peak) {
-    gain.gain.setValueAtTime(0.0001, start);
+  /*
+    Guitar-like plucked sound:
+    - Fast attack
+    - Natural decay
+    - Multiple harmonics
+    - Slight pitch movement
+  */
 
-    gain.gain.exponentialRampToValueAtTime(
-      peak,
-      start + Math.min(0.04, length * 0.18)
-    );
-
-    gain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      start + length
-    );
-  }
-
-  function addOscillator(
-    frequency,
-    start,
-    length,
-    wave,
-    volume,
-    detune = 0
-  ) {
+  function playGuitarNote(note, start, duration, volume = 0.12) {
     const ctx = getAudioContext();
+    const frequency = noteFrequency(note);
 
-    const oscillator = track(ctx.createOscillator());
-    const gain = track(ctx.createGain());
+    const master = track(ctx.createGain());
+    master.gain.setValueAtTime(0.0001, start);
+    master.gain.exponentialRampToValueAtTime(
+      volume,
+      start + 0.012
+    );
+    master.gain.exponentialRampToValueAtTime(
+      0.0001,
+      start + duration
+    );
 
-    oscillator.type = wave;
-    oscillator.frequency.setValueAtTime(frequency, start);
-    oscillator.detune.setValueAtTime(detune, start);
+    const filter = track(ctx.createBiquadFilter());
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(4200, start);
+    filter.frequency.exponentialRampToValueAtTime(
+      900,
+      start + duration
+    );
+    filter.Q.value = 0.7;
 
-    setEnvelope(gain, start, length, volume);
+    filter.connect(master);
+    master.connect(ctx.destination);
 
-    oscillator.connect(gain);
-    gain.connect(ctx.destination);
+    const harmonics = [
+      { ratio: 1, gain: 1 },
+      { ratio: 2, gain: 0.34 },
+      { ratio: 3, gain: 0.14 },
+      { ratio: 4, gain: 0.055 }
+    ];
 
-    oscillator.start(start);
-    oscillator.stop(start + length + 0.04);
+    harmonics.forEach((harmonic, index) => {
+      const oscillator = track(ctx.createOscillator());
+      const gain = track(ctx.createGain());
+
+      oscillator.type = index === 0 ? "triangle" : "sine";
+      oscillator.frequency.setValueAtTime(
+        frequency * harmonic.ratio,
+        start
+      );
+
+      oscillator.detune.setValueAtTime(
+        index === 0 ? -2 : index * 1.5,
+        start
+      );
+
+      gain.gain.setValueAtTime(
+        harmonic.gain,
+        start
+      );
+
+      gain.gain.exponentialRampToValueAtTime(
+        0.0001,
+        start + duration * (0.72 - index * 0.09)
+      );
+
+      oscillator.connect(gain);
+      gain.connect(filter);
+
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.04);
+    });
+
+    /*
+      Quiet octave shimmer adds a little
+      natural string-like character.
+    */
+
+    const shimmer = track(ctx.createOscillator());
+    const shimmerGain = track(ctx.createGain());
+
+    shimmer.type = "sine";
+    shimmer.frequency.setValueAtTime(
+      frequency * 2.005,
+      start
+    );
+
+    shimmerGain.gain.setValueAtTime(0.0001, start);
+    shimmerGain.gain.exponentialRampToValueAtTime(
+      volume * 0.055,
+      start + 0.018
+    );
+    shimmerGain.gain.exponentialRampToValueAtTime(
+      0.0001,
+      start + duration * 0.55
+    );
+
+    shimmer.connect(shimmerGain);
+    shimmerGain.connect(ctx.destination);
+
+    shimmer.start(start);
+    shimmer.stop(start + duration * 0.6);
   }
 
-  function addBell(freq, start, length, volume) {
-    addOscillator(freq, start, length, "sine", volume);
-
-    addOscillator(
-      freq * 2.01,
-      start,
-      length * 0.55,
-      "sine",
-      volume * 0.28
-    );
-
-    addOscillator(
-      freq * 3.9,
-      start,
-      length * 0.28,
-      "sine",
-      volume * 0.09
-    );
+  function playChord(notes, start, duration) {
+    notes.forEach((note, index) => {
+      playGuitarNote(
+        note,
+        start + index * 0.035,
+        duration,
+        0.035
+      );
+    });
   }
 
-  function addPiano(freq, start, length, volume) {
-    addOscillator(freq, start, length, "triangle", volume);
-
-    addOscillator(
-      freq * 2,
-      start,
-      length * 0.62,
-      "sine",
-      volume * 0.24
-    );
-
-    addOscillator(
-      freq * 3,
-      start,
-      length * 0.3,
-      "sine",
-      volume * 0.08
-    );
-  }
-
-  function addPluck(freq, start, length, volume) {
-    addOscillator(
-      freq,
-      start,
-      length * 0.75,
-      "triangle",
-      volume
-    );
-
-    addOscillator(
-      freq * 2,
-      start,
-      length * 0.22,
-      "sawtooth",
-      volume * 0.1
-    );
-  }
-
-  function addStrings(freq, start, length, volume) {
-    addOscillator(
-      freq,
-      start,
-      length,
-      "sawtooth",
-      volume * 0.34,
-      -7
-    );
-
-    addOscillator(
-      freq,
-      start,
-      length,
-      "sawtooth",
-      volume * 0.34,
-      7
-    );
-
-    addOscillator(
-      freq * 2,
-      start,
-      length * 0.7,
-      "triangle",
-      volume * 0.12
-    );
-  }
-
-  function addVoice(freq, start, length, volume, voice) {
-    switch (voice) {
-      case "bell":
-      case "chime":
-      case "glass":
-        addBell(freq, start, length, volume);
-        break;
-
-      case "piano":
-        addPiano(freq, start, length, volume);
-        break;
-
-      case "pluck":
-      case "marimba":
-        addPluck(freq, start, length, volume);
-        break;
-
-      case "strings":
-      case "orchestra":
-        addStrings(freq, start, length, volume);
-        break;
-
-      case "retro":
-        addOscillator(
-          freq,
-          start,
-          length,
-          "square",
-          volume * 0.42
-        );
-
-        addOscillator(
-          freq * 0.5,
-          start,
-          length,
-          "triangle",
-          volume * 0.4
-        );
-        break;
-
-      case "synth":
-        addOscillator(
-          freq,
-          start,
-          length,
-          "sawtooth",
-          volume * 0.28
-        );
-
-        addOscillator(
-          freq * 2,
-          start,
-          length * 0.65,
-          "triangle",
-          volume * 0.2
-        );
-        break;
-
-      case "electric":
-        addOscillator(
-          freq,
-          start,
-          length,
-          "triangle",
-          volume * 0.7
-        );
-
-        addOscillator(
-          freq * 2.01,
-          start,
-          length * 0.5,
-          "sine",
-          volume * 0.2
-        );
-        break;
-
-      case "signature":
-        addPiano(freq, start, length, volume * 0.55);
-        addBell(freq * 2, start, length * 0.65, volume * 0.28);
-        break;
-
-      default:
-        addOscillator(freq, start, length, "sine", volume);
-    }
-  }
-
-  function addBass(freq, start, length, style) {
-    const settings = {
-      soft: ["sine", 0.045],
-      warm: ["triangle", 0.06],
-      pulse: ["square", 0.035],
-      deep: ["sine", 0.09],
-      electro: ["sawtooth", 0.045],
-      round: ["triangle", 0.07],
-      punch: ["square", 0.045],
-      orchestral: ["sine", 0.065]
-    };
-
-    const [wave, volume] = settings[style] || settings.soft;
-
-    addOscillator(
-      freq / 2,
-      start,
-      length,
-      wave,
-      volume
-    );
-  }
-
-  function scheduleTune(tune, type, shouldRepeat) {
+  function playTune(shouldRepeat = false) {
     stop();
 
     const runId = generation;
     const ctx = getAudioContext();
     const start = ctx.currentTime + 0.08;
 
-    const isCall = type === "call";
-    const beat = 60 / tune.bpm;
-    const barLength = beat * 4;
-    const bars = tune.bars;
-    const totalDuration = barLength * bars.length;
-
-    bars.forEach((bar, barIndex) => {
-      const barStart = start + barIndex * barLength;
-
-      bar.forEach((note, noteIndex) => {
-        const noteStart =
-          barStart + noteIndex * beat * 0.5;
-
-        const frequency = noteFrequency(note);
-        const length = isCall ? beat * 0.68 : beat * 0.55;
-
-        addVoice(
-          frequency,
-          noteStart,
-          length,
-          isCall ? 0.15 : 0.12,
-          tune.voice
-        );
-
-        if (isCall && noteIndex % 2 === 0) {
-          addBass(
-            frequency,
-            noteStart,
-            beat * 0.85,
-            tune.bass
-          );
-        }
-      });
-
-      if (isCall) {
-        const root = noteFrequency(bar[0]);
-
-        [1, 1.25, 1.5].forEach(ratio => {
-          addOscillator(
-            root * ratio,
-            barStart,
-            barLength * 0.92,
-            "sine",
-            0.018
-          );
-        });
-      }
+    melody.forEach(([note, time, duration]) => {
+      playGuitarNote(
+        note,
+        start + time,
+        duration,
+        0.105
+      );
     });
 
-    activePreview = tune.id;
+    chords.forEach(chord => {
+      playChord(
+        chord.notes,
+        start + chord.time,
+        1.45
+      );
+    });
+
+    const totalDuration = 13.6;
+
+    isPlaying = true;
 
     if (shouldRepeat) {
       activeTimer = setTimeout(() => {
-        if (
-          generation === runId &&
-          activePreview === tune.id
-        ) {
-          scheduleTune(tune, type, true);
+        if (generation === runId && isPlaying) {
+          playTune(true);
         }
       }, totalDuration * 1000);
     } else {
@@ -806,126 +424,82 @@ const SnapINRingtones = (() => {
         if (generation === runId) stop();
       }, totalDuration * 1000 + 250);
     }
-
-    return true;
   }
 
-  function getTunes(type) {
-    return type === "notification"
-      ? notificationTunes
-      : callTunes;
-  }
-
-  function getSaved(type) {
+  function isEnabled() {
     try {
-      return localStorage.getItem(STORAGE_KEYS[type]);
+      return localStorage.getItem(STORAGE_KEY) !== "false";
     } catch (_) {
-      return null;
-    }
-  }
-
-  function save(type, id) {
-    try {
-      localStorage.setItem(STORAGE_KEYS[type], id);
       return true;
-    } catch (error) {
-      console.warn("Could not save ringtone.", error);
-      showMessage("Could not save ringtone on this device.");
-      return false;
     }
   }
 
-  function getSelected(type) {
-    const tunes = getTunes(type);
-    const savedId = getSaved(type);
-
-    return tunes.find(tune => tune.id === savedId) || tunes[0];
-  }
-
-  function renderCategory(type) {
-    const tunes = getTunes(type);
-    const selected = getSelected(type);
-
-    return tunes.map(tune => {
-      const isSelected = selected.id === tune.id;
-
-      return `
-        <div class="snapin-tone-item">
-          <div class="snapin-tone-info">
-            <strong>${escapeHTML(tune.name)}</strong>
-            <small>${escapeHTML(tune.style)}</small>
-          </div>
-
-          <div class="snapin-tone-actions">
-            <button
-              type="button"
-              class="snapin-tone-preview"
-              data-tone-preview="${tune.id}"
-              data-tone-type="${type}">
-              ▶ Preview
-            </button>
-
-            <button
-              type="button"
-              class="snapin-tone-select ${isSelected ? "is-selected" : ""}"
-              data-tone-select="${tune.id}"
-              data-tone-type="${type}">
-              ${isSelected ? "Selected ✓" : "Select"}
-            </button>
-          </div>
-        </div>
-      `;
-    }).join("");
+  function setEnabled(enabled) {
+    try {
+      localStorage.setItem(STORAGE_KEY, String(enabled));
+    } catch (_) {}
   }
 
   function renderSettings() {
     const host = $("snapin-ringtone-settings");
-
     if (!host) return;
 
     host.innerHTML = `
       <div class="snapin-ringtone-heading">
         <span class="snapin-ringtone-icon">♫</span>
         <div>
-          <strong>Premium Ringtones</strong>
-          <small>20 original melodies for Snap IN</small>
+          <strong>Guitar Ringtone</strong>
+          <small>One original romantic guitar melody</small>
         </div>
       </div>
 
-      <section class="snapin-tone-section">
-        <h4>🔔 Notification Ringtones</h4>
-        <p>Short, distinct notification sounds.</p>
-        <div class="snapin-tone-list">
-          ${renderCategory("notification")}
+      <div class="snapin-guitar-card">
+        <div class="snapin-guitar-details">
+          <strong>Romantic Guitar Melody</strong>
+          <small>Same tune for calls and notifications</small>
         </div>
-      </section>
 
-      <section class="snapin-tone-section">
-        <h4>📞 Call Ringtones</h4>
-        <p>Longer multi-layer melodies that repeat during preview.</p>
-        <div class="snapin-tone-list">
-          ${renderCategory("call")}
-        </div>
-      </section>
+        <button
+          type="button"
+          class="snapin-guitar-preview"
+          data-guitar-preview>
+          ▶ Preview
+        </button>
+      </div>
+
+      <label class="snapin-guitar-toggle">
+        <input
+          type="checkbox"
+          id="snapin-guitar-enabled"
+          ${isEnabled() ? "checked" : ""}>
+        <span>Enable ringtone</span>
+      </label>
 
       <button
         type="button"
         class="snapin-tone-stop"
-        data-ringtone-stop
+        data-guitar-stop
         disabled>
         Stop Preview
       </button>
 
       <p class="snapin-tone-note">
-        Selected ringtones are saved on this device.
+        This original guitar-style ringtone is saved on this device.
       </p>
     `;
+
+    const toggle = $("snapin-guitar-enabled");
+
+    toggle?.addEventListener("change", event => {
+      setEnabled(event.target.checked);
+
+      if (!event.target.checked) stop();
+    });
   }
 
   function handleClick(event) {
-    const preview = event.target.closest("[data-tone-preview]");
-    const select = event.target.closest("[data-tone-select]");
-    const stopButton = event.target.closest("[data-ringtone-stop]");
+    const preview = event.target.closest("[data-guitar-preview]");
+    const stopButton = event.target.closest("[data-guitar-stop]");
 
     if (stopButton) {
       stop();
@@ -933,47 +507,23 @@ const SnapINRingtones = (() => {
     }
 
     if (preview) {
-      const type = preview.dataset.toneType;
-      const id = preview.dataset.tonePreview;
-
-      const tune = getTunes(type).find(item => item.id === id);
-
-      if (!tune) return;
+      if (!isEnabled()) {
+        showMessage("Please enable the ringtone first.");
+        return;
+      }
 
       try {
-        const played = scheduleTune(tune, type, false);
+        playTune(false);
 
-        if (played) {
-          document.querySelectorAll("[data-ringtone-stop]")
-            .forEach(button => {
-              button.disabled = false;
-              button.textContent = "■ Stop Preview";
-            });
-        }
+        document.querySelectorAll("[data-guitar-stop]")
+          .forEach(button => {
+            button.disabled = false;
+            button.textContent = "■ Stop Preview";
+          });
+
       } catch (error) {
         console.error(error);
         showMessage(error.message || "Could not play ringtone.");
-      }
-
-      return;
-    }
-
-    if (select) {
-      const type = select.dataset.toneType;
-      const id = select.dataset.toneSelect;
-
-      if (!getTunes(type).some(item => item.id === id)) return;
-
-      stop();
-
-      if (save(type, id)) {
-        renderSettings();
-
-        showMessage(
-          type === "notification"
-            ? "Notification ringtone saved."
-            : "Call ringtone saved."
-        );
       }
     }
   }
@@ -995,7 +545,7 @@ const SnapINRingtones = (() => {
         display: flex;
         align-items: center;
         gap: 11px;
-        margin-bottom: 15px;
+        margin-bottom: 14px;
       }
 
       .snapin-ringtone-icon {
@@ -1025,89 +575,70 @@ const SnapINRingtones = (() => {
         font-size: 10px;
       }
 
-      .snapin-tone-section {
-        margin: 13px 0;
-      }
-
-      .snapin-tone-section h4 {
-        margin: 0 0 5px;
-        color: var(--wa-text);
-        font-size: 12px;
-      }
-
-      .snapin-tone-section > p {
-        margin: 0 0 9px;
-        color: var(--wa-muted);
-        font-size: 10px;
-      }
-
-      .snapin-tone-list {
-        display: grid;
-        gap: 7px;
-      }
-
-      .snapin-tone-item {
+      .snapin-guitar-card {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 8px;
-        padding: 9px;
+        gap: 10px;
+        padding: 12px;
         border: 1px solid var(--wa-border);
         border-radius: 11px;
         background: var(--wa-input);
       }
 
-      .snapin-tone-info {
+      .snapin-guitar-details {
         min-width: 0;
       }
 
-      .snapin-tone-info strong,
-      .snapin-tone-info small {
+      .snapin-guitar-details strong,
+      .snapin-guitar-details small {
         display: block;
       }
 
-      .snapin-tone-info strong {
+      .snapin-guitar-details strong {
         color: var(--wa-text);
-        font-size: 11px;
+        font-size: 12px;
       }
 
-      .snapin-tone-info small {
-        margin-top: 3px;
+      .snapin-guitar-details small {
+        margin-top: 4px;
         color: var(--wa-muted);
-        font-size: 9px;
+        font-size: 10px;
       }
 
-      .snapin-tone-actions {
-        display: flex;
-        flex-shrink: 0;
-        gap: 5px;
-      }
-
-      .snapin-tone-actions button,
+      .snapin-guitar-preview,
       .snapin-tone-stop {
         border: 1px solid var(--wa-border);
         border-radius: 8px;
-        padding: 7px 9px;
-        font-size: 9px;
+        padding: 8px 11px;
+        font-size: 10px;
         font-weight: 700;
         cursor: pointer;
       }
 
-      .snapin-tone-preview,
-      .snapin-tone-select {
-        color: var(--wa-text);
-        background: transparent;
-      }
-
-      .snapin-tone-select.is-selected {
+      .snapin-guitar-preview {
+        flex-shrink: 0;
         color: #fff;
         background: #078b78;
         border-color: #078b78;
       }
 
+      .snapin-guitar-toggle {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        margin-top: 13px;
+        color: var(--wa-text);
+        font-size: 11px;
+      }
+
+      .snapin-guitar-toggle input {
+        accent-color: #078b78;
+      }
+
       .snapin-tone-stop {
         width: 100%;
-        margin-top: 8px;
+        margin-top: 12px;
         color: #fff;
         background: #a33d48;
         border-color: #a33d48;
@@ -1126,17 +657,13 @@ const SnapINRingtones = (() => {
       }
 
       @media (max-width: 420px) {
-        .snapin-tone-item {
+        .snapin-guitar-card {
           align-items: flex-start;
           flex-direction: column;
         }
 
-        .snapin-tone-actions {
+        .snapin-guitar-preview {
           width: 100%;
-        }
-
-        .snapin-tone-actions button {
-          flex: 1;
         }
       }
     `;
@@ -1146,8 +673,17 @@ const SnapINRingtones = (() => {
 
   function initialize() {
     const menu = $("settings-menu");
-
     if (!menu) return;
+
+    /*
+      Remove old ringtone preferences so the
+      previous 20-tone setup is no longer used.
+    */
+
+    try {
+      localStorage.removeItem("snapin-notification-ringtone");
+      localStorage.removeItem("snapin-call-ringtone");
+    } catch (_) {}
 
     let host = $("snapin-ringtone-settings");
 
@@ -1167,26 +703,22 @@ const SnapINRingtones = (() => {
   }
 
   function playNotification() {
-    if (!ringtoneEnabled) return;
+    if (!isEnabled()) return;
 
     try {
-      scheduleTune(
-        getSelected("notification"),
-        "notification",
-        false
-      );
+      playTune(false);
     } catch (error) {
-      console.error("Notification ringtone error:", error);
+      console.error("Guitar notification ringtone error:", error);
     }
   }
 
   function startCall() {
-    if (!ringtoneEnabled) return;
+    if (!isEnabled()) return;
 
     try {
-      scheduleTune(getSelected("call"), "call", true);
+      playTune(true);
     } catch (error) {
-      console.error("Call ringtone error:", error);
+      console.error("Guitar call ringtone error:", error);
     }
   }
 
@@ -1199,10 +731,7 @@ const SnapINRingtones = (() => {
     stop,
     playNotification,
     startCall,
-    stopCall,
-    getSelected,
-    notificationTunes,
-    callTunes
+    stopCall
   };
 })();
 
@@ -2646,7 +2175,7 @@ endCallBtn?.addEventListener("click", async () => {
 
 })();
 
-/* 28. INITIALIZE RINGTONES */
+/* 28. INITIALIZE SINGLE RINGTONE */
 
 SnapINRingtones.initialize();
 
