@@ -1,11 +1,19 @@
-```json
+
 {
+  "id": "./",
   "name": "SnapPin Pro",
   "short_name": "SnapPin",
-  "start_url": "/index.html",
+  "description": "SnapPin Pro - Share moments with your private circle.",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#09090e",
   "theme_color": "#09090e",
+  "categories": [
+    "social",
+    "communication"
+  ],
   "icons": [
     {
       "src": "https://cdn-icons-png.flaticon.com/512/854/854878.png",
