@@ -1,126 +1,70 @@
-<!DOCTYPE html>
-<html lang="hi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>SnapPin Pro</title>
-  <link rel="manifest" href="manifest.json" />
-  <meta name="theme-color" content="#0a0a0f" />
-  <link rel="stylesheet" href="style.css" />
-  <!-- Supabase SDK -->
-  <script src="https://jsdelivr.net"></script>
-</head>
-<body class="mobile-mode">
 
-  <!-- 1. SPLASH SCREEN -->
-  <div id="splash-screen" class="screen active">
-    <div class="neon-logo">
-      <div class="pulse-ring"></div>
-      <span>📍</span>
-    </div>
-    <h1>SnapPin</h1>
-    <p>Private Circle • Auto-Vanish</p>
-  </div>
+      <section class="call-section">
+        <h3>Connect</h3>
 
-  <!-- 2. LOGIN / AUTH SCREEN -->
-  <div id="auth-screen" class="screen">
-    <div class="glass-card auth-box">
-      <h2>SnapPin में स्वागत है</h2>
-      <p class="sub-text">अपना यूजरनेम और पासवर्ड डालें</p>
-      
-      <input type="text" id="username-input" placeholder="यूजरनेम (Username)" autocomplete="off" />
-      <input type="password" id="password-input" placeholder="पासवर्ड (Password)" />
-      <input type="tel" id="phone-input" placeholder="मोबाइल नंबर (वैकल्पिक)" />
-      
-      <button id="login-btn" class="primary-btn">अंदर जाएं (Login / Register)</button>
-      
-      <div class="divider"><span>या कनेक्ट करें</span></div>
-      
-      <button id="whatsapp-login-btn" class="whatsapp-btn">
-        💬 WhatsApp से लिंक / लॉगिन करें
-      </button>
-    </div>
-  </div>
+        <div class="call-actions">
+          <button id="start-audio-call" class="action-btn">
+            📞 Audio Call
+          </button>
 
-  <!-- 3. MAIN APP SCREEN -->
-  <div id="main-screen" class="screen">
-    <!-- Top Header -->
-    <header class="app-header">
-      <div class="user-badge">
-        <span class="status-dot"></span>
-        <strong id="display-username">@user</strong>
-      </div>
-      <div class="header-actions">
-        <button id="share-wa-btn" title="WhatsApp पर इनवाइट करें">📲</button>
-        <button id="settings-btn" title="सेटिंग्स (Mobile / Chromebook)">⋮</button>
-      </div>
-    </header>
+          <button id="start-video-call" class="action-btn">
+            🎥 Video Call
+          </button>
+        </div>
+      </section>
 
-    <!-- Settings / Mode Switcher Dropdown -->
-    <div id="settings-menu" class="glass-dropdown hidden">
-      <div class="menu-item">
-        <span>डिवाइस मोड:</span>
-        <button id="toggle-device-mode" class="badge-btn">📱 Mobile</button>
-      </div>
-      <div class="menu-item">
-        <span>नोटिफिकेशन अलर्ट:</span>
-        <button id="enable-notif-btn" class="badge-btn">🔔 On करें</button>
-      </div>
-      <div class="menu-item">
-        <button id="logout-btn" class="danger-text">लॉगआउट (Logout)</button>
-      </div>
-    </div>
-
-    <!-- Feed Area (Left-Right Alternating Boxes) -->
-    <main id="feed-container" class="feed-area">
-      <!-- Dynamic Snap & Location Boxes will load here -->
     </main>
+  </section>
 
-    <!-- Bottom Action Bar (Only Camera, Location, Audio/Video Call) -->
-    <footer class="bottom-bar">
-      <button id="send-location-btn" class="action-icon" title="लाइव लोकेशन भेजें">📍</button>
-      <button id="open-camera-btn" class="camera-trigger" title="फोटो खींचें">📸</button>
-      <button id="start-audio-call" class="action-icon" title="ऑडियो कॉल">📞</button>
-      <button id="start-video-call" class="action-icon" title="वीडियो कॉल">📹</button>
-    </footer>
-  </div>
-
-  <!-- 4. FULL-SCREEN CAMERA MODAL -->
+  <!-- Camera Modal -->
   <div id="camera-modal" class="modal hidden">
-    <div class="camera-top">
-      <button id="close-camera-btn">✕</button>
-      <select id="filter-select">
-        <option value="none">Normal Filter</option>
-        <option value="contrast(1.2) saturate(1.4)">Vivid Glow</option>
-        <option value="sepia(0.5) contrast(1.1)">Warm Retro</option>
-        <option value="grayscale(1) contrast(1.3)">Noir B&W</option>
-      </select>
-      <button id="switch-cam-btn">🔄</button>
-    </div>
-    
-    <video id="camera-preview" autoplay playsinline></video>
-    <canvas id="photo-canvas" class="hidden"></canvas>
-    
-    <div class="camera-bottom">
-      <button id="capture-btn" class="shutter-btn"></button>
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Camera</h3>
+        <button id="close-camera-btn" class="icon-btn" aria-label="Close">
+          ✕
+        </button>
+      </div>
+
+      <video id="camera-preview" autoplay playsinline muted></video>
+
+      <div class="camera-controls">
+        <button id="switch-cam-btn" class="secondary-btn">
+          🔄 Switch Camera
+        </button>
+
+        <button id="capture-btn" class="primary-btn">
+          📸 Capture
+        </button>
+      </div>
+
+      <canvas id="photo-canvas" class="hidden"></canvas>
     </div>
   </div>
 
-  <!-- 5. WEBRTC AUDIO / VIDEO CALL OVERLAY -->
+  <!-- Call Modal -->
   <div id="call-modal" class="modal hidden">
-    <div class="call-container">
+    <div class="modal-content call-modal-content">
+      <h3>SnapPin Call</h3>
+
+      <p id="call-status">Connecting...</p>
+
       <video id="remote-video" autoplay playsinline></video>
       <video id="local-video" autoplay playsinline muted></video>
-      <div class="call-info">
-        <h3 id="call-status">कॉल कनेक्ट हो रही है...</h3>
-      </div>
+
       <div class="call-controls">
-        <button id="mute-btn" class="call-btn">🎤</button>
-        <button id="end-call-btn" class="call-btn end">📵</button>
+        <button id="mute-btn" class="secondary-btn">
+          🎙️ Mute
+        </button>
+
+        <button id="end-call-btn" class="danger-btn">
+          📵 End Call
+        </button>
       </div>
     </div>
   </div>
 
   <script src="app.js"></script>
+
 </body>
 </html>
