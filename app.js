@@ -17,20 +17,7 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
-fetch(`${SUPABASE_URL}/auth/v1/health`, {
-  headers: { apikey: SUPABASE_ANON_KEY }
-})
-.then(async response => {
-  const body = await response.text();
-
-  alert(
-    "Status: " + response.status +
-    "\nKey length: " + SUPABASE_ANON_KEY.length +
-    "\nKey prefix: " + SUPABASE_ANON_KEY.slice(0, 14) +
-    "\nResponse: " + body
-  );
-})
-.catch(error => alert(error.message));/* 2. HTML ELEMENTS */
+/* 2. HTML ELEMENTS */
 
 const $ = id => document.getElementById(id);
 
