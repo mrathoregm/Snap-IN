@@ -1,9 +1,10 @@
 
+
 {
   "id": "./",
-  "name": "SnapPin Pro",
-  "short_name": "SnapPin",
-  "description": "SnapPin Pro - Share moments with your private circle.",
+  "name": "Snap IN",
+  "short_name": "Snap IN",
+  "description": "Snap IN - Share moments with your private circle.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
