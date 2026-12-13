@@ -7,15 +7,19 @@
   <meta name="theme-color" content="#101b22">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
+
   <link rel="stylesheet" href="style.css">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
+
 <body>
 
   <!-- SPLASH -->
@@ -37,18 +41,41 @@
 
       <div class="input-group">
         <label for="username-input">Username</label>
-        <input id="username-input" type="text" placeholder="Enter username" autocomplete="username">
+        <input
+          id="username-input"
+          type="text"
+          placeholder="Enter username"
+          autocomplete="username"
+        >
       </div>
+
       <div class="input-group">
         <label for="email-input">Email Address</label>
-        <input id="email-input" type="email" placeholder="Enter your email" autocomplete="email">
+        <input
+          id="email-input"
+          type="email"
+          placeholder="Enter your email"
+          autocomplete="email"
+        >
       </div>
+
       <div class="input-group">
         <label for="password-input">Password</label>
-        <input id="password-input" type="password" placeholder="Enter password" autocomplete="current-password">
+        <input
+          id="password-input"
+          type="password"
+          placeholder="Enter password"
+          autocomplete="current-password"
+        >
       </div>
-      <button id="login-btn" class="primary-btn" type="button">Login / Sign Up</button>
-      <p class="auth-note">Email verification is required for new accounts.</p>
+
+      <button id="login-btn" class="primary-btn" type="button">
+        Login / Sign Up
+      </button>
+
+      <p class="auth-note">
+        Email verification is required for new accounts.
+      </p>
     </div>
   </section>
 
@@ -61,16 +88,29 @@
       <aside class="chat-sidebar">
 
         <header class="sidebar-header">
+
           <div class="brand">
             <span class="brand-icon">✦</span>
             <h2>Snap <span>IN</span></h2>
           </div>
 
           <div class="sidebar-actions">
-            <button class="icon-btn" type="button" aria-label="New chat">＋</button>
-            <button id="settings-btn" class="icon-btn" type="button" aria-label="Settings">⚙</button>
+
+            <button
+              class="icon-btn"
+              type="button"
+              aria-label="New chat"
+            >＋</button>
+
+            <button
+              id="settings-btn"
+              class="icon-btn"
+              type="button"
+              aria-label="Settings"
+            >⚙</button>
 
             <div id="settings-menu" class="settings-menu hidden">
+
               <div class="input-group">
                 <label for="privacy-select">Account Privacy</label>
                 <select id="privacy-select">
@@ -78,278 +118,392 @@
                   <option value="public">Public Account</option>
                 </select>
               </div>
-              <button id="toggle-device-mode" type="button">Toggle Device Mode</button>
-              <button id="enable-notif-btn" type="button">Enable Notifications</button>
-              <button id="logout-btn" type="button">Logout</button>
+
+              <button id="toggle-device-mode" type="button">
+                Toggle Device Mode
+              </button>
+
+              <button id="enable-notif-btn" type="button">
+                Enable Notifications
+              </button>
+
+              <button id="logout-btn" type="button">
+                Logout
+              </button>
+
             </div>
           </div>
         </header>
 
+        <!-- PROFILE -->
         <div class="profile-strip">
+
           <div class="avatar my-avatar">M</div>
+
           <div class="profile-info">
             <strong id="display-username">User</strong>
             <span>My account</span>
           </div>
+
           <span class="online-dot"></span>
+
         </div>
 
+        <!-- SEARCH -->
         <div class="search-wrap">
           <span>⌕</span>
-          <input type="search" id="chat-search" placeholder="Search conversations">
+          <input
+            type="search"
+            id="chat-search"
+            placeholder="Search conversations"
+          >
         </div>
 
+        <!-- NAVIGATION TABS -->
         <nav class="chat-tabs" aria-label="Main navigation">
-          <button class="chat-tab active" type="button">Chats</button>
-          <button class="chat-tab" type="button">Updates</button>
-          <button class="chat-tab" type="button">Calls</button>
+
+          <button class="chat-tab active" type="button">
+            Chats
+          </button>
+
+          <button class="chat-tab" type="button">
+            Updates
+          </button>
+
+          <button class="chat-tab" type="button">
+            Calls
+          </button>
+
         </nav>
 
+        <!-- CHAT LIST HEADING -->
         <div class="chat-list-heading">
           <span>MESSAGES</span>
           <span class="muted-label">Recent</span>
         </div>
 
+        <!-- CHAT LIST: REAL CONVERSATIONS WILL APPEAR HERE -->
         <div class="chat-list" id="chat-list">
 
-          <article class="chat-item selected" data-chat="demo1">
-            <div class="avatar avatar-purple">A</div>
-            <div class="chat-item-content">
-              <div class="chat-item-top">
-                <strong>Alex Morgan</strong>
-                <time>10:42 AM</time>
-              </div>
-              <div class="chat-item-bottom">
-                <span>That sounds great! ✨</span>
-                <b class="unread-count">2</b>
-              </div>
-            </div>
-          </article>
-
-          <article class="chat-item" data-chat="demo2">
-            <div class="avatar avatar-blue">S</div>
-            <div class="chat-item-content">
-              <div class="chat-item-top">
-                <strong>Sarah Wilson</strong>
-                <time>Yesterday</time>
-              </div>
-              <div class="chat-item-bottom">
-                <span>Photo received</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="chat-item" data-chat="demo3">
-            <div class="avatar avatar-orange">J</div>
-            <div class="chat-item-content">
-              <div class="chat-item-top">
-                <strong>James Cooper</strong>
-                <time>Yesterday</time>
-              </div>
-              <div class="chat-item-bottom">
-                <span>See you tomorrow!</span>
-                <b class="unread-count">1</b>
-              </div>
-            </div>
-          </article>
-
-          <article class="chat-item" data-chat="demo4">
-            <div class="avatar avatar-pink">E</div>
-            <div class="chat-item-content">
-              <div class="chat-item-top">
-                <strong>Emma Stone</strong>
-                <time>Monday</time>
-              </div>
-              <div class="chat-item-bottom">
-                <span>Thanks 😊</span>
-              </div>
-            </div>
-          </article>
-
-          <article class="chat-item" data-chat="demo5">
-            <div class="avatar avatar-green">F</div>
-            <div class="chat-item-content">
-              <div class="chat-item-top">
-                <strong>Family Group</strong>
-                <time>Sunday</time>
-              </div>
-              <div class="chat-item-bottom">
-                <span>Mom: Have a nice day</span>
-              </div>
-            </div>
-          </article>
+          <div class="empty-chat-list">
+            <div class="empty-chat-icon">✦</div>
+            <strong>No conversations yet</strong>
+            <p>Your chats will appear here.</p>
+          </div>
 
         </div>
 
+        <!-- SIDEBAR FOOTER -->
         <footer class="sidebar-footer">
+
           <div class="footer-nav active">
-            <span>▤</span><small>Chats</small>
+            <span>▤</span>
+            <small>Chats</small>
           </div>
+
           <div class="footer-nav">
-            <span>◉</span><small>Updates</small>
+            <span>◉</span>
+            <small>Updates</small>
           </div>
+
           <div class="footer-nav">
-            <span>☎</span><small>Calls</small>
+            <span>☎</span>
+            <small>Calls</small>
           </div>
+
           <div class="footer-nav">
-            <span>⚙</span><small>Settings</small>
+            <span>⚙</span>
+            <small>Settings</small>
           </div>
+
         </footer>
+
       </aside>
 
       <!-- RIGHT CONVERSATION PANEL -->
       <main class="conversation-panel">
 
+        <!-- WELCOME SCREEN -->
         <div class="welcome-panel" id="welcome-panel">
+
           <div class="welcome-art">
             <div class="welcome-orbit orbit-one"></div>
             <div class="welcome-orbit orbit-two"></div>
             <div class="welcome-logo">✦</div>
           </div>
+
           <h2>Welcome to <span>Snap IN</span></h2>
-          <p>Send messages, share moments and stay connected with your people.</p>
-          <div class="welcome-encryption">🔒 Your private space</div>
+
+          <p>
+            Send messages, share moments and stay connected
+            with your people.
+          </p>
+
+          <div class="welcome-encryption">
+            🔒 Your private space
+          </div>
+
         </div>
 
+        <!-- CONVERSATION VIEW -->
         <section class="conversation-view" id="conversation-view">
 
+          <!-- CONVERSATION HEADER -->
           <header class="conversation-header">
+
             <div class="conversation-user">
-              <div class="avatar avatar-purple" id="active-chat-avatar">A</div>
+
+              <div class="avatar" id="active-chat-avatar">✦</div>
+
               <div>
-                <strong id="active-chat-name">Alex Morgan</strong>
-                <span id="active-chat-status">online</span>
+                <strong id="active-chat-name">Conversation</strong>
+                <span id="active-chat-status"></span>
               </div>
+
             </div>
 
             <div class="conversation-actions">
-              <button class="icon-btn" type="button" aria-label="Audio call">☎</button>
-              <button class="icon-btn" type="button" aria-label="Video call">▣</button>
-              <button class="icon-btn" type="button" aria-label="More options">⋮</button>
+
+              <button
+                class="icon-btn"
+                type="button"
+                aria-label="Audio call"
+              >☎</button>
+
+              <button
+                class="icon-btn"
+                type="button"
+                aria-label="Video call"
+              >▣</button>
+
+              <button
+                class="icon-btn"
+                type="button"
+                aria-label="More options"
+              >⋮</button>
+
             </div>
+
           </header>
 
+          <!-- MESSAGE AREA -->
           <div class="message-area" id="message-area">
 
-            <div class="date-divider"><span>TODAY</span></div>
+            <div class="empty-conversation">
+              <div class="empty-conversation-icon">✦</div>
 
-            <div class="message-row incoming">
-              <div class="message-bubble">
-                <p>Hey! How are you doing?</p>
-                <time>10:35 AM</time>
-              </div>
-            </div>
+              <h3>Your conversations start here</h3>
 
-            <div class="message-row outgoing">
-              <div class="message-bubble">
-                <p>I'm doing great! How about you?</p>
-                <time>10:37 AM <span class="message-ticks">✓✓</span></time>
-              </div>
-            </div>
-
-            <div class="message-row incoming">
-              <div class="message-bubble">
-                <p>All good here. Have you seen the pictures?</p>
-                <time>10:39 AM</time>
-              </div>
-            </div>
-
-            <div class="message-row outgoing">
-              <div class="message-bubble">
-                <p>Yes! They look amazing ✨</p>
-                <time>10:40 AM <span class="message-ticks">✓✓</span></time>
-              </div>
-            </div>
-
-            <div class="message-row incoming">
-              <div class="message-bubble">
-                <p>That sounds great! ✨</p>
-                <time>10:42 AM</time>
-              </div>
+              <p>
+                Choose a conversation to start messaging.
+              </p>
             </div>
 
           </div>
 
+          <!-- MESSAGE COMPOSER -->
           <div class="composer">
-            <button class="composer-icon" type="button" aria-label="Emoji">☺</button>
-            <button class="composer-icon" type="button" aria-label="Attach file">＋</button>
-            <input id="message-input" type="text" placeholder="Type a message">
-            <button class="composer-icon" type="button" aria-label="Voice message">🎙</button>
-            <button id="send-message-btn" class="send-btn" type="button" disabled aria-label="Send message">➤</button>
+
+            <button
+              class="composer-icon"
+              type="button"
+              aria-label="Emoji"
+            >☺</button>
+
+            <button
+              class="composer-icon"
+              type="button"
+              aria-label="Attach file"
+            >＋</button>
+
+            <input
+              id="message-input"
+              type="text"
+              placeholder="Type a message"
+            >
+
+            <button
+              class="composer-icon"
+              type="button"
+              aria-label="Voice message"
+            >🎙</button>
+
+            <button
+              id="send-message-btn"
+              class="send-btn"
+              type="button"
+              disabled
+              aria-label="Send message"
+            >➤</button>
+
           </div>
 
         </section>
+
       </main>
+
     </div>
 
-    <!-- EXISTING APP FEATURES: kept for existing app.js compatibility -->
+    <!-- EXISTING APP FEATURES -->
+    <!-- Kept for existing app.js compatibility -->
+
     <div class="legacy-features hidden" aria-hidden="true">
 
+      <!-- POSTS -->
       <textarea id="post-content-input"></textarea>
-      <input type="file" id="post-image-input" accept="image/jpeg,image/png,image/webp">
+
+      <input
+        type="file"
+        id="post-image-input"
+        accept="image/jpeg,image/png,image/webp"
+      >
+
       <button id="open-camera-btn" type="button"></button>
       <button id="create-post-btn" type="button"></button>
 
-      <select id="location-friend-select"><option value="">Select friend</option></select>
+      <!-- LOCATION SHARING -->
+      <select id="location-friend-select">
+        <option value="">Select friend</option>
+      </select>
+
       <select id="location-duration-select">
         <option value="15">15 Minutes</option>
         <option value="30" selected>30 Minutes</option>
         <option value="60">1 Hour</option>
       </select>
+
       <button id="send-location-btn" type="button"></button>
       <button id="stop-location-btn" type="button"></button>
 
+      <!-- FRIENDS -->
       <input id="friend-search-input" type="text">
       <button id="friend-search-btn" type="button"></button>
+
       <div id="friend-search-results"></div>
       <div id="friend-requests-container"></div>
       <div id="friends-container"></div>
+
+      <!-- NOTIFICATIONS -->
       <div id="notifications-container"></div>
 
+      <!-- FEED -->
       <select id="filter-select">
         <option value="all">All Snaps</option>
         <option value="photo">Photos</option>
         <option value="location">Locations</option>
       </select>
+
       <div id="feed-container"></div>
 
-      <select id="call-friend-select"><option value="">Select friend</option></select>
+      <!-- CALLS -->
+      <select id="call-friend-select">
+        <option value="">Select friend</option>
+      </select>
+
       <button id="start-audio-call" type="button"></button>
       <button id="start-video-call" type="button"></button>
       <button id="share-wa-btn" type="button"></button>
+
     </div>
+
   </section>
 
   <!-- CAMERA MODAL -->
   <div id="camera-modal" class="modal hidden">
+
     <div class="modal-content camera-content">
+
       <div class="modal-header">
         <h3>Camera</h3>
-        <button id="close-camera-btn" class="icon-btn" type="button">✕</button>
+
+        <button
+          id="close-camera-btn"
+          class="icon-btn"
+          type="button"
+        >✕</button>
       </div>
-      <video id="camera-preview" autoplay playsinline muted></video>
+
+      <video
+        id="camera-preview"
+        autoplay
+        playsinline
+        muted
+      ></video>
+
       <canvas id="photo-canvas" class="hidden"></canvas>
+
       <div class="camera-controls">
-        <button id="switch-cam-btn" class="secondary-btn" type="button">Switch Camera</button>
-        <button id="capture-btn" class="primary-btn" type="button">Capture</button>
+
+        <button
+          id="switch-cam-btn"
+          class="secondary-btn"
+          type="button"
+        >
+          Switch Camera
+        </button>
+
+        <button
+          id="capture-btn"
+          class="primary-btn"
+          type="button"
+        >
+          Capture
+        </button>
+
       </div>
+
     </div>
+
   </div>
 
   <!-- CALL MODAL -->
   <div id="call-modal" class="modal hidden">
+
     <div class="modal-content call-modal-content">
+
       <h3>Snap IN Call</h3>
+
       <p id="call-status">Ready to connect</p>
-      <video id="remote-video" autoplay playsinline></video>
-      <video id="local-video" autoplay playsinline muted></video>
+
+      <video
+        id="remote-video"
+        autoplay
+        playsinline
+      ></video>
+
+      <video
+        id="local-video"
+        autoplay
+        playsinline
+        muted
+      ></video>
+
       <div class="call-controls">
-        <button id="mute-btn" class="secondary-btn" type="button">Mute</button>
-        <button id="end-call-btn" class="danger-btn" type="button">End Call</button>
+
+        <button
+          id="mute-btn"
+          class="secondary-btn"
+          type="button"
+        >
+          Mute
+        </button>
+
+        <button
+          id="end-call-btn"
+          class="danger-btn"
+          type="button"
+        >
+          End Call
+        </button>
+
       </div>
+
     </div>
+
   </div>
 
+  <!-- APP SCRIPT -->
   <script src="app.js"></script>
+
 </body>
 </html>
