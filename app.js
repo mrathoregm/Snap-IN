@@ -1317,3 +1317,114 @@ checkLoginSession();
   }
 })();
 
+/* SNAP IN — UI THEME AND MOBILE NAVIGATION */
+(() => {
+  const body = document.body;
+  const messenger = document.querySelector(".messenger-app");
+  const sidebar = document.querySelector(".chat-sidebar");
+  const conversation = document.querySelector(".conversation-view");
+  const welcome = document.querySelector("#welcome-panel");
+  const settingsMenu = document.querySelector("#settings-menu");
+  const settingsButton = document.querySelector("#settings-btn");
+
+  if (!messenger || !sidebar || !conversation) return;
+
+  // Theme persistence
+  const allowedThemes = ["kids", "mens", "girls"];
+  const savedTheme = localStorage.getItem("snapin-theme");
+
+  body.dataset.theme = allowedThemes.includes(savedTheme)
+    ? savedTheme
+    : "mens";
+
+  // Add theme selector to existing settings
+  if (settingsMenu && !document.querySelector(".snapin-theme-settings")) {
+    const themeBox = document.createElement("div");
+    themeBox.className = "snapin-theme-settings";
+
+    themeBox.innerHTML = `
+      <div class="input-group">
+        <label for="snapin-theme-select">App Theme</label>
+        <select id="snapin-theme-select">
+          <option value="kids">Kids Theme</option>
+          <option value="mens">Men's Theme</option>
+          <option value="girls">Girls' Theme</option>
+        </select>
+      </div>
+    `;
+
+    settingsMenu.prepend(themeBox);
+
+    const selector = themeBox.querySelector("#snapin-theme-select");
+    selector.value = body.dataset.theme;
+
+    selector.addEventListener("change", () => {
+      const theme = selector.value;
+
+      if (!allowedThemes.includes(theme)) return;
+
+      body.dataset.theme = theme;
+      localStorage.setItem("snapin-theme", theme);
+    });
+  }
+
+  // Settings menu
+  settingsButton?.addEventListener("click", (event) => {
+    event.stopPropagation();
+    settingsMenu?.classList.toggle("hidden");
+  });
+
+  document.addEventListener("click", (event) => {
+    if (
+      settingsMenu &&
+      !settingsMenu.contains(event.target) &&
+      !settingsButton?.contains(event.target)
+    ) {
+      settingsMenu.classList.add("hidden");
+    }
+  });
+
+  // Mobile back button
+  const header = conversation.querySelector(".conversation-header");
+
+  if (header && !document.querySelector("#snapin-back-button")) {
+    const backButton = document.createElement("button");
+    backButton.id = "snapin-back-button";
+    backButton.type = "button";
+    backButton.className = "icon-btn";
+    backButton.setAttribute("aria-label", "Back to chats");
+    backButton.textContent = "‹";
+
+    backButton.addEventListener("click", () => {
+      messenger.classList.remove("chat-open");
+      conversation.classList.remove("active");
+
+      if (welcome) welcome.style.display = "";
+    });
+
+    header.prepend(backButton);
+  }
+
+  // Open a real chat item on mobile
+  sidebar.addEventListener("click", (event) => {
+    const chat = event.target.closest(".chat-item");
+
+    if (!chat || !sidebar.contains(chat)) return;
+
+    sidebar.querySelectorAll(".chat-item").forEach((item) => {
+      item.classList.remove("selected");
+    });
+
+    chat.classList.add("selected");
+    messenger.classList.add("chat-open");
+    conversation.classList.add("active");
+
+    if (welcome) welcome.style.display = "none";
+  });
+
+  // On desktop, show welcome panel until a real chat is selected
+  if (window.matchMedia("(min-width: 761px)").matches) {
+    conversation.classList.remove("active");
+  }
+})();
+
