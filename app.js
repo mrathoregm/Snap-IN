@@ -353,7 +353,13 @@ async function updateUserInterface(user) {
     subscribeToUpdates();
 
   } catch (error) {
-    console.error("Profile loading error:", error);
+   console.error("Profile loading error:", {
+    message: error?.message,
+    code: error?.code,
+    details: error?.details,
+    hint: error?.hint,
+    status: error?.status
+});
     showMessage(error.message || "Could not load profile.");
 
   } finally {
