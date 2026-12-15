@@ -4,7 +4,6 @@
    Authentication, Profiles, Friends,
    Posts, Feed, Privacy, Notifications,
    Camera, Location, Themes, Navigation
-   + ONE ORIGINAL GUITAR RINGTONE
 ========================================= */
 
 /* 1. SUPABASE CONFIGURATION */
@@ -134,616 +133,6 @@ function showEmpty(container, message) {
       `<p class="empty-message">${escapeHTML(message)}</p>`;
   }
 }
-
-/* =========================================
-   5. SINGLE ORIGINAL GUITAR RINGTONE
-   Same ringtone for notifications and calls
-========================================= */
-
-const SnapINRingtones = (() => {
-  let audioContext = null;
-  let activeNodes = [];
-  let activeTimer = null;
-  let generation = 0;
-  let isPlaying = false;
-
-  const STORAGE_KEY = "snapin-guitar-ringtone-enabled";
-
-  /*
-    Original romantic melody.
-    Guitar-like plucked strings are synthesized
-    with Web Audio API. This is not a recording
-    or reproduction of a copyrighted song.
-  */
-
-  const melody = [
-    ["E4", 0.00, 0.42],
-    ["G4", 0.48, 0.35],
-    ["B4", 0.90, 0.55],
-    ["E5", 1.55, 0.65],
-
-    ["D5", 2.35, 0.42],
-    ["B4", 2.85, 0.38],
-    ["G4", 3.30, 0.70],
-
-    ["A4", 4.15, 0.42],
-    ["C5", 4.65, 0.38],
-    ["E5", 5.10, 0.60],
-
-    ["D5", 5.85, 0.42],
-    ["C5", 6.35, 0.38],
-    ["B4", 6.80, 0.70],
-
-    ["G4", 7.65, 0.45],
-    ["B4", 8.15, 0.40],
-    ["D5", 8.60, 0.65],
-
-    ["E5", 9.40, 0.45],
-    ["D5", 9.90, 0.40],
-    ["B4", 10.35, 0.65],
-
-    ["A4", 11.15, 0.45],
-    ["G4", 11.65, 0.45],
-    ["E4", 12.15, 1.05]
-  ];
-
-  const chords = [
-    { time: 0.00, notes: ["E3", "B3", "E4"] },
-    { time: 2.35, notes: ["G3", "D4", "G4"] },
-    { time: 4.15, notes: ["A3", "E4", "A4"] },
-    { time: 7.65, notes: ["E3", "B3", "E4"] },
-    { time: 9.40, notes: ["C3", "G3", "C4"] },
-    { time: 11.15, notes: ["E3", "B3", "E4"] }
-  ];
-
-  const noteMap = {
-    C: 0, "C#": 1, Db: 1,
-    D: 2, "D#": 3, Eb: 3,
-    E: 4, F: 5, "F#": 6,
-    Gb: 6, G: 7, "G#": 8,
-    Ab: 8, A: 9, "A#": 10,
-    Bb: 10, B: 11
-  };
-
-  function noteFrequency(note) {
-    const match = /^([A-G]#?b?)(-?\d)$/.exec(note);
-
-    if (!match) return 440;
-
-    const pitch = noteMap[match[1]];
-    const octave = Number(match[2]);
-    const midi = (octave + 1) * 12 + pitch;
-
-    return 440 * Math.pow(2, (midi - 69) / 12);
-  }
-
-  function getAudioContext() {
-    const AudioContextClass =
-      window.AudioContext || window.webkitAudioContext;
-
-    if (!AudioContextClass) {
-      throw new Error("Audio is not supported by this browser.");
-    }
-
-    if (!audioContext) {
-      audioContext = new AudioContextClass();
-    }
-
-    if (audioContext.state === "suspended") {
-      audioContext.resume();
-    }
-
-    return audioContext;
-  }
-
-  function track(node) {
-    activeNodes.push(node);
-    return node;
-  }
-
-  function stop() {
-    generation++;
-
-    if (activeTimer) {
-      clearTimeout(activeTimer);
-      activeTimer = null;
-    }
-
-    activeNodes.forEach(node => {
-      try {
-        if (typeof node.stop === "function") node.stop();
-      } catch (_) {}
-
-      try {
-        node.disconnect();
-      } catch (_) {}
-    });
-
-    activeNodes = [];
-    isPlaying = false;
-
-    document.querySelectorAll("[data-guitar-stop]")
-      .forEach(button => {
-        button.disabled = true;
-        button.textContent = "Stop Preview";
-      });
-  }
-
-  /*
-    Guitar-like plucked sound:
-    - Fast attack
-    - Natural decay
-    - Multiple harmonics
-    - Slight pitch movement
-  */
-
-  function playGuitarNote(note, start, duration, volume = 0.12) {
-    const ctx = getAudioContext();
-    const frequency = noteFrequency(note);
-
-    const master = track(ctx.createGain());
-    master.gain.setValueAtTime(0.0001, start);
-    master.gain.exponentialRampToValueAtTime(
-      volume,
-      start + 0.012
-    );
-    master.gain.exponentialRampToValueAtTime(
-      0.0001,
-      start + duration
-    );
-
-    const filter = track(ctx.createBiquadFilter());
-    filter.type = "lowpass";
-    filter.frequency.setValueAtTime(4200, start);
-    filter.frequency.exponentialRampToValueAtTime(
-      900,
-      start + duration
-    );
-    filter.Q.value = 0.7;
-
-    filter.connect(master);
-    master.connect(ctx.destination);
-
-    const harmonics = [
-      { ratio: 1, gain: 1 },
-      { ratio: 2, gain: 0.34 },
-      { ratio: 3, gain: 0.14 },
-      { ratio: 4, gain: 0.055 }
-    ];
-
-    harmonics.forEach((harmonic, index) => {
-      const oscillator = track(ctx.createOscillator());
-      const gain = track(ctx.createGain());
-
-      oscillator.type = index === 0 ? "triangle" : "sine";
-      oscillator.frequency.setValueAtTime(
-        frequency * harmonic.ratio,
-        start
-      );
-
-      oscillator.detune.setValueAtTime(
-        index === 0 ? -2 : index * 1.5,
-        start
-      );
-
-      gain.gain.setValueAtTime(
-        harmonic.gain,
-        start
-      );
-
-      gain.gain.exponentialRampToValueAtTime(
-        0.0001,
-        start + duration * (0.72 - index * 0.09)
-      );
-
-      oscillator.connect(gain);
-      gain.connect(filter);
-
-      oscillator.start(start);
-      oscillator.stop(start + duration + 0.04);
-    });
-
-    /*
-      Quiet octave shimmer adds a little
-      natural string-like character.
-    */
-
-    const shimmer = track(ctx.createOscillator());
-    const shimmerGain = track(ctx.createGain());
-
-    shimmer.type = "sine";
-    shimmer.frequency.setValueAtTime(
-      frequency * 2.005,
-      start
-    );
-
-    shimmerGain.gain.setValueAtTime(0.0001, start);
-    shimmerGain.gain.exponentialRampToValueAtTime(
-      volume * 0.055,
-      start + 0.018
-    );
-    shimmerGain.gain.exponentialRampToValueAtTime(
-      0.0001,
-      start + duration * 0.55
-    );
-
-    shimmer.connect(shimmerGain);
-    shimmerGain.connect(ctx.destination);
-
-    shimmer.start(start);
-    shimmer.stop(start + duration * 0.6);
-  }
-
-  function playChord(notes, start, duration) {
-    notes.forEach((note, index) => {
-      playGuitarNote(
-        note,
-        start + index * 0.035,
-        duration,
-        0.035
-      );
-    });
-  }
-
-  function playTune(shouldRepeat = false) {
-    stop();
-
-    const runId = generation;
-    const ctx = getAudioContext();
-    const start = ctx.currentTime + 0.08;
-
-    melody.forEach(([note, time, duration]) => {
-      playGuitarNote(
-        note,
-        start + time,
-        duration,
-        0.105
-      );
-    });
-
-    chords.forEach(chord => {
-      playChord(
-        chord.notes,
-        start + chord.time,
-        1.45
-      );
-    });
-
-    const totalDuration = 13.6;
-
-    isPlaying = true;
-
-    if (shouldRepeat) {
-      activeTimer = setTimeout(() => {
-        if (generation === runId && isPlaying) {
-          playTune(true);
-        }
-      }, totalDuration * 1000);
-    } else {
-      activeTimer = setTimeout(() => {
-        if (generation === runId) stop();
-      }, totalDuration * 1000 + 250);
-    }
-  }
-
-  function isEnabled() {
-    try {
-      return localStorage.getItem(STORAGE_KEY) !== "false";
-    } catch (_) {
-      return true;
-    }
-  }
-
-  function setEnabled(enabled) {
-    try {
-      localStorage.setItem(STORAGE_KEY, String(enabled));
-    } catch (_) {}
-  }
-
-  function renderSettings() {
-    const host = $("snapin-ringtone-settings");
-    if (!host) return;
-
-    host.innerHTML = `
-      <div class="snapin-ringtone-heading">
-        <span class="snapin-ringtone-icon">♫</span>
-        <div>
-          <strong>Guitar Ringtone</strong>
-          <small>One original romantic guitar melody</small>
-        </div>
-      </div>
-
-      <div class="snapin-guitar-card">
-        <div class="snapin-guitar-details">
-          <strong>Romantic Guitar Melody</strong>
-          <small>Same tune for calls and notifications</small>
-        </div>
-
-        <button
-          type="button"
-          class="snapin-guitar-preview"
-          data-guitar-preview>
-          ▶ Preview
-        </button>
-      </div>
-
-      <label class="snapin-guitar-toggle">
-        <input
-          type="checkbox"
-          id="snapin-guitar-enabled"
-          ${isEnabled() ? "checked" : ""}>
-        <span>Enable ringtone</span>
-      </label>
-
-      <button
-        type="button"
-        class="snapin-tone-stop"
-        data-guitar-stop
-        disabled>
-        Stop Preview
-      </button>
-
-      <p class="snapin-tone-note">
-        This original guitar-style ringtone is saved on this device.
-      </p>
-    `;
-
-    const toggle = $("snapin-guitar-enabled");
-
-    toggle?.addEventListener("change", event => {
-      setEnabled(event.target.checked);
-
-      if (!event.target.checked) stop();
-    });
-  }
-
-  function handleClick(event) {
-    const preview = event.target.closest("[data-guitar-preview]");
-    const stopButton = event.target.closest("[data-guitar-stop]");
-
-    if (stopButton) {
-      stop();
-      return;
-    }
-
-    if (preview) {
-      if (!isEnabled()) {
-        showMessage("Please enable the ringtone first.");
-        return;
-      }
-
-      try {
-        playTune(false);
-
-        document.querySelectorAll("[data-guitar-stop]")
-          .forEach(button => {
-            button.disabled = false;
-            button.textContent = "■ Stop Preview";
-          });
-
-      } catch (error) {
-        console.error(error);
-        showMessage(error.message || "Could not play ringtone.");
-      }
-    }
-  }
-
-  function addStyles() {
-    if ($("snapin-ringtone-style")) return;
-
-    const style = document.createElement("style");
-    style.id = "snapin-ringtone-style";
-
-    style.textContent = `
-      #snapin-ringtone-settings {
-        margin-top: 14px;
-        padding: 14px 0;
-        border-top: 1px solid var(--wa-border);
-      }
-
-      .snapin-ringtone-heading {
-        display: flex;
-        align-items: center;
-        gap: 11px;
-        margin-bottom: 14px;
-      }
-
-      .snapin-ringtone-icon {
-        width: 39px;
-        height: 39px;
-        display: grid;
-        place-items: center;
-        border-radius: 12px;
-        color: #fff;
-        background: linear-gradient(135deg, #0b9d85, #5369d8);
-        font-size: 23px;
-      }
-
-      .snapin-ringtone-heading strong,
-      .snapin-ringtone-heading small {
-        display: block;
-      }
-
-      .snapin-ringtone-heading strong {
-        color: var(--wa-text);
-        font-size: 14px;
-      }
-
-      .snapin-ringtone-heading small {
-        margin-top: 3px;
-        color: var(--wa-muted);
-        font-size: 10px;
-      }
-
-      .snapin-guitar-card {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 10px;
-        padding: 12px;
-        border: 1px solid var(--wa-border);
-        border-radius: 11px;
-        background: var(--wa-input);
-      }
-
-      .snapin-guitar-details {
-        min-width: 0;
-      }
-
-      .snapin-guitar-details strong,
-      .snapin-guitar-details small {
-        display: block;
-      }
-
-      .snapin-guitar-details strong {
-        color: var(--wa-text);
-        font-size: 12px;
-      }
-
-      .snapin-guitar-details small {
-        margin-top: 4px;
-        color: var(--wa-muted);
-        font-size: 10px;
-      }
-
-      .snapin-guitar-preview,
-      .snapin-tone-stop {
-        border: 1px solid var(--wa-border);
-        border-radius: 8px;
-        padding: 8px 11px;
-        font-size: 10px;
-        font-weight: 700;
-        cursor: pointer;
-      }
-
-      .snapin-guitar-preview {
-        flex-shrink: 0;
-        color: #fff;
-        background: #078b78;
-        border-color: #078b78;
-      }
-
-      .snapin-guitar-toggle {
-        display: flex;
-        align-items: center;
-        gap: 9px;
-        margin-top: 13px;
-        color: var(--wa-text);
-        font-size: 11px;
-      }
-
-      .snapin-guitar-toggle input {
-        accent-color: #078b78;
-      }
-
-      .snapin-tone-stop {
-        width: 100%;
-        margin-top: 12px;
-        color: #fff;
-        background: #a33d48;
-        border-color: #a33d48;
-      }
-
-      .snapin-tone-stop:disabled {
-        opacity: .45;
-        cursor: not-allowed;
-      }
-
-      .snapin-tone-note {
-        margin: 9px 0 0;
-        color: var(--wa-muted);
-        font-size: 9px;
-        line-height: 1.5;
-      }
-
-      @media (max-width: 420px) {
-        .snapin-guitar-card {
-          align-items: flex-start;
-          flex-direction: column;
-        }
-
-        .snapin-guitar-preview {
-          width: 100%;
-        }
-      }
-    `;
-
-    document.head.appendChild(style);
-  }
-
-  function initialize() {
-    const menu = $("settings-menu");
-    if (!menu) return;
-
-    /*
-      Remove old ringtone preferences so the
-      previous 20-tone setup is no longer used.
-    */
-
-    try {
-      localStorage.removeItem("snapin-notification-ringtone");
-      localStorage.removeItem("snapin-call-ringtone");
-    } catch (_) {}
-
-    let host = $("snapin-ringtone-settings");
-
-    if (!host) {
-      host = document.createElement("div");
-      host.id = "snapin-ringtone-settings";
-      menu.appendChild(host);
-    }
-
-    addStyles();
-    renderSettings();
-
-    if (!menu.dataset.ringtoneListenerAdded) {
-      menu.addEventListener("click", handleClick);
-      menu.dataset.ringtoneListenerAdded = "true";
-    }
-  }
-
-  function playNotification() {
-    if (!isEnabled()) return;
-
-    try {
-      playTune(false);
-    } catch (error) {
-      console.error("Guitar notification ringtone error:", error);
-    }
-  }
-
-  function startCall() {
-    if (!isEnabled()) return;
-
-    try {
-      playTune(true);
-    } catch (error) {
-      console.error("Guitar call ringtone error:", error);
-    }
-  }
-
-  function stopCall() {
-    stop();
-  }
-
-  return {
-    initialize,
-    stop,
-    playNotification,
-    startCall,
-    stopCall
-  };
-})();
-
-/* Incoming-call / call-ended events */
-
-window.addEventListener("snapin:incoming-call", () => {
-  SnapINRingtones.startCall();
-});
-
-window.addEventListener("snapin:call-ended", () => {
-  SnapINRingtones.stopCall();
-});
 
 /* 6. AUTHENTICATION */
 
@@ -953,7 +342,6 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     });
 
     realtimeChannels = [];
-    SnapINRingtones.stop();
     showScreen(authScreen);
   }
 });
@@ -966,7 +354,6 @@ logoutBtn?.addEventListener("click", async () => {
   try {
     await stopCamera();
     await endCurrentCall();
-    SnapINRingtones.stop();
 
     realtimeChannels.forEach(channel => {
       supabaseClient.removeChannel(channel);
@@ -1786,14 +1173,6 @@ function subscribeToUpdates() {
           table
         },
         payload => {
-          if (
-            table === "notifications" &&
-            payload.eventType === "INSERT" &&
-            payload.new?.recipient_id === currentUser?.id
-          ) {
-            SnapINRingtones.playNotification();
-          }
-
           refresh();
         }
       )
@@ -1832,8 +1211,6 @@ muteBtn?.addEventListener("click", () => {
 });
 
 async function endCurrentCall() {
-  SnapINRingtones.stopCall();
-
   if (localVideo) localVideo.srcObject = null;
   if (remoteVideo) remoteVideo.srcObject = null;
 }
@@ -1859,9 +1236,14 @@ endCallBtn?.addEventListener("click", async () => {
 
   if (!messenger) return;
 
-  const themes = ["kids", "mens", "girls", "romance"];
+  const themes = ["whatsapp", "kids", "mens", "girls", "romance"];
 
   const themeDecorations = {
+    whatsapp: [
+      "◌", "◇", "○", "✳", "⌁", "◈",
+      "○", "✧", "◇", "◌", "⌁", "✳"
+    ],
+
     kids: [
       "🧸", "⭐", "🌈", "🦋", "🎈", "🍭",
       "🐻", "🌼", "🚀", "🐣", "💫", "🎨"
@@ -1920,13 +1302,13 @@ endCallBtn?.addEventListener("click", async () => {
     updateDecorations(theme);
   }
 
-  let savedTheme = "mens";
+  let savedTheme = "whatsapp";
 
   try {
     const storedTheme = localStorage.getItem("snapin-theme");
 
     if (themes.includes(storedTheme)) {
-      savedTheme = storedTheme;
+      savedTheme = storedTheme === "mens" ? "whatsapp" : storedTheme;
     }
   } catch (error) {
     console.warn("Could not read saved theme.", error);
@@ -1946,6 +1328,7 @@ endCallBtn?.addEventListener("click", async () => {
       </label>
 
       <select id="snapin-theme-select">
+        <option value="whatsapp">WhatsApp-inspired Dark</option>
         <option value="kids">🧸 Kids Theme</option>
         <option value="mens">⚡ Men's Theme</option>
         <option value="girls">🌸 Girls' Theme</option>
@@ -2175,20 +1558,15 @@ endCallBtn?.addEventListener("click", async () => {
 
 })();
 
-/* 28. INITIALIZE SINGLE RINGTONE */
-
-SnapINRingtones.initialize();
-
-/* 29. CLEANUP */
+/* 28. CLEANUP */
 
 window.addEventListener("beforeunload", () => {
   if (currentStream) {
     currentStream.getTracks().forEach(track => track.stop());
   }
 
-  SnapINRingtones.stop();
 });
 
-/* 30. START APPLICATION */
+/* 29. START APPLICATION */
 
 checkLoginSession();
