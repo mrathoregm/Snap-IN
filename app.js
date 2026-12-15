@@ -272,18 +272,25 @@ loginBtn?.addEventListener("click", loginOrSignup);
 async function loadProfile() {
   if (!currentUser) return;
 
-  const { data, error } = await supabaseClient
-    .from("profiles")
-    .select("*")
-    .eq("id", currentUser.id)
-    .single();
+  // Load only the logged-in user's profile through the secure RPC function.
+  const { data, error } = await supabaseClient.rpc("get_my_profile");
 
-  if (error) throw error;
+  if (error) {
+    console.error("Profile loading failed:", error);
+    throw error;
+  }
+
+  if (!data) {
+    throw new Error("Profile record not found.");
+  }
 
   currentProfile = data;
 
   if (displayUsername) {
-    displayUsername.textContent = getDisplayName(data, getUsername(currentUser));
+    displayUsername.textContent = getDisplayName(
+      data,
+      getUsername(currentUser)
+    );
   }
 
   if (privacySelect) {
@@ -292,321 +299,29 @@ async function loadProfile() {
 
   const ownAvatar = document.querySelector(".my-avatar");
   const pictureUrl = getProfilePicture(data);
+
   if (ownAvatar) {
     if (pictureUrl) {
-      ownAvatar.outerHTML =
-        `<img class="avatar my-avatar" src="${escapeHTML(pictureUrl)}" alt="">`;
+      const img = document.createElement("img");
+      img.className = "avatar my-avatar";
+      img.src = pictureUrl;
+      img.alt = "Profile picture";
+
+      ownAvatar.replaceWith(img);
     } else {
-      ownAvatar.textContent =
-        getDisplayName(data, "User").charAt(0).toUpperCase();
+      ownAvatar.textContent = getDisplayName(
+        data,
+        "User"
+      ).charAt(0).toUpperCase();
     }
   }
+
+  customProfileDetails = getCustomDetails(data).map(detail => ({
+    title: detail.title || "",
+    value: detail.value || "",
+    visible: detail.visible !== false
+  }));
 }
-
-async function updatePrivacy() {
-  if (!currentUser || !privacySelect) return;
-
-  const isPrivate = privacySelect.value === "private";
-
-  const { error } = await supabaseClient
-    .from("profiles")
-    .update({ is_private: isPrivate })
-    .eq("id", currentUser.id);
-
-  if (error) {
-    showMessage(error.message);
-    return;
-  }
-
-  if (currentProfile) currentProfile.is_private = isPrivate;
-
-  showMessage("Privacy settings updated.");
-}
-
-privacySelect?.addEventListener("change", updatePrivacy);
-
-$("profile-btn")?.addEventListener("click", openProfileModal);
-$("close-profile-btn")?.addEventListener("click", () => {
-  $("profile-modal")?.classList.add("hidden");
-});
-
-$("add-custom-detail-btn")?.addEventListener("click", () => {
-  customProfileDetails.push({
-    title: "",
-    value: "",
-    visible: true
-  });
-  renderCustomDetails();
-});
-
-$("custom-details-list")?.addEventListener("input", event => {
-  const row = event.target.closest("[data-detail-index]");
-  if (!row) return;
-
-  const index = Number(row.dataset.detailIndex);
-  if (event.target.matches("[data-detail-title]")) {
-    customProfileDetails[index].title = event.target.value;
-  }
-  if (event.target.matches("[data-detail-value]")) {
-    customProfileDetails[index].value = event.target.value;
-  }
-});
-
-$("custom-details-list")?.addEventListener("change", event => {
-  const row = event.target.closest("[data-detail-index]");
-  if (!row || !event.target.matches("[data-detail-visible]")) return;
-
-  const index = Number(row.dataset.detailIndex);
-  customProfileDetails[index].visible = event.target.checked;
-});
-
-$("custom-details-list")?.addEventListener("click", event => {
-  const removeButton = event.target.closest("[data-remove-detail]");
-  if (!removeButton) return;
-
-  customProfileDetails.splice(
-    Number(removeButton.dataset.removeDetail),
-    1
-  );
-  renderCustomDetails();
-});
-
-async function openProfileModal() {
-  if (!currentUser) return;
-
-  try {
-    await loadProfile();
-
-    $("profile-first-name").value = currentProfile?.first_name || "";
-    $("profile-last-name").value = currentProfile?.last_name || "";
-    $("profile-dob").value = currentProfile?.date_of_birth || "";
-    $("profile-status").value = currentProfile?.status || "";
-    $("profile-bio").value =
-      currentProfile?.bio || currentProfile?.about || "";
-    $("password-change-email").value = currentUser.email || "";
-
-    customProfileDetails = getCustomDetails(currentProfile).map(detail => ({
-      title: detail.title || "",
-      value: detail.value || "",
-      visible: detail.visible !== false
-    }));
-    renderCustomDetails();
-
-    $("profile-modal")?.classList.remove("hidden");
-  } catch (error) {
-    showMessage(error.message || "Could not open profile.");
-  }
-}
-
-function renderCustomDetails() {
-  const container = $("custom-details-list");
-  if (!container) return;
-
-  if (!customProfileDetails.length) {
-    container.innerHTML =
-      '<p class="empty-message">No custom details added.</p>';
-    return;
-  }
-
-  container.innerHTML = customProfileDetails.map((detail, index) => `
-    <div class="custom-detail-row" data-detail-index="${index}">
-      <input
-        type="text"
-        maxlength="60"
-        data-detail-title
-        value="${escapeHTML(detail.title)}"
-        placeholder="Title"
-      >
-      <input
-        type="text"
-        maxlength="240"
-        data-detail-value
-        value="${escapeHTML(detail.value)}"
-        placeholder="Value"
-      >
-      <button
-        type="button"
-        data-remove-detail="${index}"
-        aria-label="Remove detail"
-      >✕</button>
-      <label class="custom-detail-visibility">
-        <input
-          type="checkbox"
-          data-detail-visible
-          ${detail.visible ? "checked" : ""}
-        >
-        Visible to friends
-      </label>
-    </div>
-  `).join("");
-}
-
-$("save-profile-btn")?.addEventListener("click", async () => {
-  if (!currentUser) return;
-
-  const details = customProfileDetails
-    .filter(detail => detail.title.trim() && detail.value.trim())
-    .slice(0, 30)
-    .map(detail => ({
-      title: detail.title.trim(),
-      value: detail.value.trim(),
-      visible: detail.visible !== false
-    }));
-
-  const updates = {
-    first_name: $("profile-first-name").value.trim(),
-    last_name: $("profile-last-name").value.trim(),
-    date_of_birth: $("profile-dob").value || null,
-    bio: $("profile-bio").value.trim(),
-    status: $("profile-status").value.trim(),
-    custom_details: details,
-    updated_at: new Date().toISOString()
-  };
-
-  const pictureFile = $("profile-picture-input")?.files?.[0];
-  if (pictureFile) {
-    if (!pictureFile.type.startsWith("image/")) {
-      showMessage("Please select an image for the profile picture.");
-      return;
-    }
-
-    const safeName =
-      pictureFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-    const imagePath =
-      `profiles/${currentUser.id}/${Date.now()}_${safeName}`;
-
-    const { error: uploadError } = await supabaseClient.storage
-      .from("snappin-media")
-      .upload(imagePath, pictureFile, {
-        contentType: pictureFile.type,
-        upsert: true
-      });
-
-    if (uploadError) {
-      showMessage(uploadError.message);
-      return;
-    }
-
-    const { data: publicUrl } = supabaseClient.storage
-      .from("snappin-media")
-      .getPublicUrl(imagePath);
-
-    updates.profile_picture_url = publicUrl?.publicUrl || null;
-  }
-
-  try {
-    const { error } = await supabaseClient
-      .from("profiles")
-      .update(updates)
-      .eq("id", currentUser.id);
-
-    if (error) throw error;
-
-    await loadProfile();
-    showMessage("Profile updated successfully.");
-  } catch (error) {
-    showMessage(error.message || "Could not update profile.");
-  }
-});
-
-$("request-password-otp-btn")?.addEventListener("click", async () => {
-  if (!currentUser) return;
-
-  const email =
-    $("password-change-email")?.value.trim() || currentUser.email;
-
-  if (!email) {
-    showMessage("A registered email address is required.");
-    return;
-  }
-
-  const button = $("request-password-otp-btn");
-  if (button) {
-    button.disabled = true;
-    button.textContent = "Sending...";
-  }
-
-  try {
-    const { error } = await supabaseClient.auth.resetPasswordForEmail(
-      email,
-      { redirectTo: window.location.href }
-    );
-
-    if (error) throw error;
-
-    $("password-otp-fields")?.classList.remove("hidden");
-    showMessage(
-      "If Supabase email recovery is configured, a verification code or recovery link has been sent."
-    );
-  } catch (error) {
-    showMessage(error.message || "Could not request password verification.");
-  } finally {
-    if (button) {
-      button.disabled = false;
-      button.textContent = "Send verification code";
-    }
-  }
-});
-
-$("verify-password-otp-btn")?.addEventListener("click", async () => {
-  const email =
-    $("password-change-email")?.value.trim() || currentUser?.email;
-  const token = $("password-otp")?.value.trim();
-
-  if (!email || !token) {
-    showMessage("Enter the email and verification code.");
-    return;
-  }
-
-  try {
-    const { error } = await supabaseClient.auth.verifyOtp({
-      email,
-      token,
-      type: "recovery"
-    });
-
-    if (error) throw error;
-
-    $("password-otp-fields")?.classList.add("hidden");
-    $("password-new-fields")?.classList.remove("hidden");
-  } catch (error) {
-    showMessage(
-      error.message?.includes("expired")
-        ? "The verification code has expired. Request a new code."
-        : "The verification code is incorrect or invalid."
-    );
-  }
-});
-
-$("update-password-btn")?.addEventListener("click", async () => {
-  const password = $("new-password")?.value || "";
-  const confirmation = $("confirm-new-password")?.value || "";
-
-  if (password.length < 6) {
-    showMessage("The new password must contain at least 6 characters.");
-    return;
-  }
-
-  if (password !== confirmation) {
-    showMessage("The passwords do not match.");
-    return;
-  }
-
-  try {
-    const { error } = await supabaseClient.auth.updateUser({
-      password
-    });
-
-    if (error) throw error;
-
-    $("password-new-fields")?.classList.add("hidden");
-    $("new-password").value = "";
-    $("confirm-new-password").value = "";
-    showMessage("Password changed successfully.");
-  } catch (error) {
-    showMessage(error.message || "Could not change password.");
-  }
-});
 
 /* 8. MAIN INTERFACE */
 
