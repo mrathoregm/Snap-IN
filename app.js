@@ -79,6 +79,9 @@ const endCallBtn = $("end-call-btn");
 const chatList = $("chat-list");
 const conversationView = $("conversation-view");
 const welcomePanel = $("welcome-panel");
+const friendSearchModal = $("friend-search-modal");
+const friendSearchModalInput = $("friend-search-input-modal");
+const friendSearchModalResults = $("friend-search-modal-results");
 
 /* 3. APP STATE */
 
@@ -90,6 +93,17 @@ let currentFriends = [];
 let realtimeChannels = [];
 let selectedPostImage = null;
 let interfaceLoadingUserId = null;
+let activeConversationFriendId = null;
+let activeCall = null;
+let peerConnection = null;
+let localMediaStream = null;
+let callSignalChannel = null;
+let messageChannel = null;
+let incomingCallSession = null;
+let customProfileDetails = [];
+let messageImageUpload = null;
+let outgoingCallTimeout = null;
+let pendingIceCandidates = [];
 
 /* 4. GENERAL HELPERS */
 
@@ -132,6 +146,45 @@ function showEmpty(container, message) {
     container.innerHTML =
       `<p class="empty-message">${escapeHTML(message)}</p>`;
   }
+}
+
+function getDisplayName(profile, fallback = "User") {
+  if (!profile) return fallback;
+
+  const fullName = [
+    profile.first_name,
+    profile.last_name
+  ].filter(Boolean).join(" ").trim();
+
+  if (fullName) return fullName;
+
+  return profile.username || fallback;
+}
+
+function getProfilePicture(profile) {
+  if (!profile) return "";
+  return profile.profile_picture_url || profile.avatar_url || "";
+}
+
+function renderAvatar(profile, className = "avatar") {
+  const url = getProfilePicture(profile);
+  if (url) {
+    return `<img class="${escapeHTML(className)}" src="${escapeHTML(url)}" alt="">`;
+  }
+
+  const name = getDisplayName(profile);
+  return `<div class="${escapeHTML(className)}">${escapeHTML(name.charAt(0).toUpperCase())}</div>`;
+}
+
+function getCustomDetails(profile) {
+  if (Array.isArray(profile?.custom_details)) return profile.custom_details;
+  if (typeof profile?.custom_details === "string") {
+    try {
+      const parsed = JSON.parse(profile.custom_details);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (_) {}
+  }
+  return [];
 }
 
 /* 6. AUTHENTICATION */
@@ -221,7 +274,7 @@ async function loadProfile() {
 
   const { data, error } = await supabaseClient
     .from("profiles")
-    .select("id, username, created_at, is_private")
+    .select("*")
     .eq("id", currentUser.id)
     .single();
 
@@ -230,12 +283,23 @@ async function loadProfile() {
   currentProfile = data;
 
   if (displayUsername) {
-    displayUsername.textContent =
-      data.username || getUsername(currentUser);
+    displayUsername.textContent = getDisplayName(data, getUsername(currentUser));
   }
 
   if (privacySelect) {
     privacySelect.value = data.is_private ? "private" : "public";
+  }
+
+  const ownAvatar = document.querySelector(".my-avatar");
+  const pictureUrl = getProfilePicture(data);
+  if (ownAvatar) {
+    if (pictureUrl) {
+      ownAvatar.outerHTML =
+        `<img class="avatar my-avatar" src="${escapeHTML(pictureUrl)}" alt="">`;
+    } else {
+      ownAvatar.textContent =
+        getDisplayName(data, "User").charAt(0).toUpperCase();
+    }
   }
 }
 
@@ -260,6 +324,289 @@ async function updatePrivacy() {
 }
 
 privacySelect?.addEventListener("change", updatePrivacy);
+
+$("profile-btn")?.addEventListener("click", openProfileModal);
+$("close-profile-btn")?.addEventListener("click", () => {
+  $("profile-modal")?.classList.add("hidden");
+});
+
+$("add-custom-detail-btn")?.addEventListener("click", () => {
+  customProfileDetails.push({
+    title: "",
+    value: "",
+    visible: true
+  });
+  renderCustomDetails();
+});
+
+$("custom-details-list")?.addEventListener("input", event => {
+  const row = event.target.closest("[data-detail-index]");
+  if (!row) return;
+
+  const index = Number(row.dataset.detailIndex);
+  if (event.target.matches("[data-detail-title]")) {
+    customProfileDetails[index].title = event.target.value;
+  }
+  if (event.target.matches("[data-detail-value]")) {
+    customProfileDetails[index].value = event.target.value;
+  }
+});
+
+$("custom-details-list")?.addEventListener("change", event => {
+  const row = event.target.closest("[data-detail-index]");
+  if (!row || !event.target.matches("[data-detail-visible]")) return;
+
+  const index = Number(row.dataset.detailIndex);
+  customProfileDetails[index].visible = event.target.checked;
+});
+
+$("custom-details-list")?.addEventListener("click", event => {
+  const removeButton = event.target.closest("[data-remove-detail]");
+  if (!removeButton) return;
+
+  customProfileDetails.splice(
+    Number(removeButton.dataset.removeDetail),
+    1
+  );
+  renderCustomDetails();
+});
+
+async function openProfileModal() {
+  if (!currentUser) return;
+
+  try {
+    await loadProfile();
+
+    $("profile-first-name").value = currentProfile?.first_name || "";
+    $("profile-last-name").value = currentProfile?.last_name || "";
+    $("profile-dob").value = currentProfile?.date_of_birth || "";
+    $("profile-status").value = currentProfile?.status || "";
+    $("profile-bio").value =
+      currentProfile?.bio || currentProfile?.about || "";
+    $("password-change-email").value = currentUser.email || "";
+
+    customProfileDetails = getCustomDetails(currentProfile).map(detail => ({
+      title: detail.title || "",
+      value: detail.value || "",
+      visible: detail.visible !== false
+    }));
+    renderCustomDetails();
+
+    $("profile-modal")?.classList.remove("hidden");
+  } catch (error) {
+    showMessage(error.message || "Could not open profile.");
+  }
+}
+
+function renderCustomDetails() {
+  const container = $("custom-details-list");
+  if (!container) return;
+
+  if (!customProfileDetails.length) {
+    container.innerHTML =
+      '<p class="empty-message">No custom details added.</p>';
+    return;
+  }
+
+  container.innerHTML = customProfileDetails.map((detail, index) => `
+    <div class="custom-detail-row" data-detail-index="${index}">
+      <input
+        type="text"
+        maxlength="60"
+        data-detail-title
+        value="${escapeHTML(detail.title)}"
+        placeholder="Title"
+      >
+      <input
+        type="text"
+        maxlength="240"
+        data-detail-value
+        value="${escapeHTML(detail.value)}"
+        placeholder="Value"
+      >
+      <button
+        type="button"
+        data-remove-detail="${index}"
+        aria-label="Remove detail"
+      >✕</button>
+      <label class="custom-detail-visibility">
+        <input
+          type="checkbox"
+          data-detail-visible
+          ${detail.visible ? "checked" : ""}
+        >
+        Visible to friends
+      </label>
+    </div>
+  `).join("");
+}
+
+$("save-profile-btn")?.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const details = customProfileDetails
+    .filter(detail => detail.title.trim() && detail.value.trim())
+    .slice(0, 30)
+    .map(detail => ({
+      title: detail.title.trim(),
+      value: detail.value.trim(),
+      visible: detail.visible !== false
+    }));
+
+  const updates = {
+    first_name: $("profile-first-name").value.trim(),
+    last_name: $("profile-last-name").value.trim(),
+    date_of_birth: $("profile-dob").value || null,
+    bio: $("profile-bio").value.trim(),
+    status: $("profile-status").value.trim(),
+    custom_details: details,
+    updated_at: new Date().toISOString()
+  };
+
+  const pictureFile = $("profile-picture-input")?.files?.[0];
+  if (pictureFile) {
+    if (!pictureFile.type.startsWith("image/")) {
+      showMessage("Please select an image for the profile picture.");
+      return;
+    }
+
+    const safeName =
+      pictureFile.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const imagePath =
+      `profiles/${currentUser.id}/${Date.now()}_${safeName}`;
+
+    const { error: uploadError } = await supabaseClient.storage
+      .from("snappin-media")
+      .upload(imagePath, pictureFile, {
+        contentType: pictureFile.type,
+        upsert: true
+      });
+
+    if (uploadError) {
+      showMessage(uploadError.message);
+      return;
+    }
+
+    const { data: publicUrl } = supabaseClient.storage
+      .from("snappin-media")
+      .getPublicUrl(imagePath);
+
+    updates.profile_picture_url = publicUrl?.publicUrl || null;
+  }
+
+  try {
+    const { error } = await supabaseClient
+      .from("profiles")
+      .update(updates)
+      .eq("id", currentUser.id);
+
+    if (error) throw error;
+
+    await loadProfile();
+    showMessage("Profile updated successfully.");
+  } catch (error) {
+    showMessage(error.message || "Could not update profile.");
+  }
+});
+
+$("request-password-otp-btn")?.addEventListener("click", async () => {
+  if (!currentUser) return;
+
+  const email =
+    $("password-change-email")?.value.trim() || currentUser.email;
+
+  if (!email) {
+    showMessage("A registered email address is required.");
+    return;
+  }
+
+  const button = $("request-password-otp-btn");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Sending...";
+  }
+
+  try {
+    const { error } = await supabaseClient.auth.resetPasswordForEmail(
+      email,
+      { redirectTo: window.location.href }
+    );
+
+    if (error) throw error;
+
+    $("password-otp-fields")?.classList.remove("hidden");
+    showMessage(
+      "If Supabase email recovery is configured, a verification code or recovery link has been sent."
+    );
+  } catch (error) {
+    showMessage(error.message || "Could not request password verification.");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Send verification code";
+    }
+  }
+});
+
+$("verify-password-otp-btn")?.addEventListener("click", async () => {
+  const email =
+    $("password-change-email")?.value.trim() || currentUser?.email;
+  const token = $("password-otp")?.value.trim();
+
+  if (!email || !token) {
+    showMessage("Enter the email and verification code.");
+    return;
+  }
+
+  try {
+    const { error } = await supabaseClient.auth.verifyOtp({
+      email,
+      token,
+      type: "recovery"
+    });
+
+    if (error) throw error;
+
+    $("password-otp-fields")?.classList.add("hidden");
+    $("password-new-fields")?.classList.remove("hidden");
+  } catch (error) {
+    showMessage(
+      error.message?.includes("expired")
+        ? "The verification code has expired. Request a new code."
+        : "The verification code is incorrect or invalid."
+    );
+  }
+});
+
+$("update-password-btn")?.addEventListener("click", async () => {
+  const password = $("new-password")?.value || "";
+  const confirmation = $("confirm-new-password")?.value || "";
+
+  if (password.length < 6) {
+    showMessage("The new password must contain at least 6 characters.");
+    return;
+  }
+
+  if (password !== confirmation) {
+    showMessage("The passwords do not match.");
+    return;
+  }
+
+  try {
+    const { error } = await supabaseClient.auth.updateUser({
+      password
+    });
+
+    if (error) throw error;
+
+    $("password-new-fields")?.classList.add("hidden");
+    $("new-password").value = "";
+    $("confirm-new-password").value = "";
+    showMessage("Password changed successfully.");
+  } catch (error) {
+    showMessage(error.message || "Could not change password.");
+  }
+});
 
 /* 8. MAIN INTERFACE */
 
@@ -442,76 +789,192 @@ shareWhatsAppBtn?.addEventListener("click", () => {
 /* 15. FRIEND SEARCH */
 
 friendSearchBtn?.addEventListener("click", searchFriends);
+$("friend-search-btn-new")?.addEventListener("click", () => {
+  friendSearchModal?.classList.remove("hidden");
+  friendSearchModalInput?.focus();
+});
+
+$("close-friend-search-btn")?.addEventListener("click", () => {
+  friendSearchModal?.classList.add("hidden");
+});
+
+$("friend-search-submit-btn")?.addEventListener("click", searchFriends);
+
+friendSearchModalInput?.addEventListener("keydown", event => {
+  if (event.key === "Enter") searchFriends();
+});
 
 async function searchFriends() {
-  const term = friendSearchInput?.value.trim();
+  const term =
+    friendSearchModalInput?.value.trim() ||
+    friendSearchInput?.value.trim();
 
   if (!term) {
     showMessage("Enter a username to search.");
     return;
   }
 
-  if (!currentUser || !friendSearchBtn) return;
+  if (!currentUser) return;
 
-  friendSearchBtn.disabled = true;
+  if (friendSearchBtn) friendSearchBtn.disabled = true;
+  const submitButton = $("friend-search-submit-btn");
+  if (submitButton) {
+    submitButton.disabled = true;
+    submitButton.textContent = "Searching...";
+  }
+
+  const resultsContainer =
+    friendSearchModalResults || friendSearchResults;
+
+  if (resultsContainer) {
+    resultsContainer.innerHTML =
+      '<p class="profile-search-loading">Searching...</p>';
+  }
 
   try {
     const { data, error } = await supabaseClient
-      .from("profiles")
-      .select("id, username, is_private")
+      .from("public_profiles")
+      .select("*")
       .ilike("username", `%${term}%`)
       .neq("id", currentUser.id)
       .limit(20);
 
     if (error) throw error;
 
-    if (!data.length) {
-      showEmpty(friendSearchResults, "No users found.");
+    if (!data?.length) {
+      showEmpty(resultsContainer, "No users found.");
       return;
     }
 
-    friendSearchResults.innerHTML = data.map(profile => `
-      <div class="friend-card">
-        <span>${escapeHTML(profile.username || "User")}</span>
-        <button class="action-btn"
-          data-send-request="${escapeHTML(profile.id)}">
-          Add Friend
-        </button>
-      </div>
-    `).join("");
+    const ids = data.map(profile => profile.id);
+    const { data: relationships, error: relationshipError } =
+      await supabaseClient
+        .from("friend_requests")
+        .select("id, sender_id, receiver_id, status")
+        .or(
+          `sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
+        );
+
+    if (relationshipError) throw relationshipError;
+
+    const relationshipMap = new Map();
+    relationships?.forEach(request => {
+      if (request.sender_id === currentUser.id) {
+        relationshipMap.set(request.receiver_id, request);
+      } else if (request.receiver_id === currentUser.id) {
+        relationshipMap.set(request.sender_id, request);
+      }
+    });
+
+    resultsContainer.innerHTML = data.map(profile => {
+      const relationship = relationshipMap.get(profile.id);
+      let status = "none";
+      let label = "Add Friend";
+
+      if (relationship?.status === "accepted") {
+        status = "accepted";
+        label = "Friends";
+      } else if (relationship?.status === "pending") {
+        status = "pending";
+        label =
+          relationship.sender_id === currentUser.id
+            ? "Request Sent"
+            : "Accept Request";
+      } else if (relationship?.status === "rejected") {
+        status = "none";
+        label = "Add Friend";
+      }
+
+      const picture = getProfilePicture(profile);
+      const avatar = picture
+        ? `<img class="avatar" src="${escapeHTML(picture)}" alt="">`
+        : `<div class="avatar">${escapeHTML(getDisplayName(profile).charAt(0).toUpperCase())}</div>`;
+
+      return `
+        <div class="profile-search-card">
+          ${avatar}
+          <div class="profile-search-info">
+            <strong>${escapeHTML(getDisplayName(profile))}</strong>
+            <span>@${escapeHTML(profile.username || "user")}</span>
+          </div>
+          ${
+            status === "none"
+              ? `<button type="button" data-send-request="${escapeHTML(profile.id)}">${label}</button>`
+              : status === "pending" && relationship.sender_id !== currentUser.id
+                ? `<button type="button" data-accept-request="${escapeHTML(relationship.id)}">${label}</button>`
+                : `<button type="button" disabled>${label}</button>`
+          }
+        </div>
+      `;
+    }).join("");
 
   } catch (error) {
-    showMessage(error.message);
+    console.error("Friend search failed:", error);
+    showEmpty(
+      resultsContainer,
+      "Could not search users. " +
+      (error.message || "Please try again.")
+    );
 
   } finally {
-    friendSearchBtn.disabled = false;
+    if (friendSearchBtn) friendSearchBtn.disabled = false;
+    if (submitButton) {
+      submitButton.disabled = false;
+      submitButton.textContent = "Search";
+    }
   }
 }
 
 friendSearchResults?.addEventListener("click", async event => {
-  const button = event.target.closest("[data-send-request]");
-  if (!button || !currentUser) return;
+  await handleFriendSearchResultClick(event);
+});
+
+friendSearchModalResults?.addEventListener("click", async event => {
+  await handleFriendSearchResultClick(event);
+});
+
+async function handleFriendSearchResultClick(event) {
+  const sendButton = event.target.closest("[data-send-request]");
+  const acceptButton = event.target.closest("[data-accept-request]");
+  if (!currentUser) return;
 
   try {
-    const { error } = await supabaseClient
-      .from("friend_requests")
-      .insert({
-        sender_id: currentUser.id,
-        receiver_id: button.dataset.sendRequest,
-        status: "pending"
-      });
+    if (sendButton) {
+      const { error } = await supabaseClient
+        .from("friend_requests")
+        .insert({
+          sender_id: currentUser.id,
+          receiver_id: sendButton.dataset.sendRequest,
+          status: "pending"
+        });
 
-    if (error) throw error;
+      if (error) throw error;
 
-    button.disabled = true;
-    button.textContent = "Request Sent";
+      sendButton.disabled = true;
+      sendButton.textContent = "Request Sent";
+      showMessage("Friend request sent.");
+      await loadFriends();
+    }
 
-    showMessage("Friend request sent.");
+    if (acceptButton) {
+      const { error } = await supabaseClient
+        .from("friend_requests")
+        .update({ status: "accepted" })
+        .eq("id", acceptButton.dataset.acceptRequest)
+        .eq("receiver_id", currentUser.id);
 
+      if (error) throw error;
+
+      acceptButton.disabled = true;
+      acceptButton.textContent = "Friends";
+      showMessage("Friend request accepted.");
+      await loadFriendRequests();
+      await loadFriends();
+    }
   } catch (error) {
-    showMessage(error.message);
+    showMessage(error.message || "Could not update friend request.");
   }
-});
+}
 
 /* 16. FRIEND REQUESTS */
 
@@ -535,14 +998,14 @@ async function loadFriendRequests() {
 
   const { data: profiles, error: profileError } =
     await supabaseClient
-      .from("profiles")
-      .select("id, username")
+      .from("public_profiles")
+      .select("*")
       .in("id", senderIds);
 
   if (profileError) throw profileError;
 
   const profileMap = Object.fromEntries(
-    profiles.map(profile => [profile.id, profile.username])
+    profiles.map(profile => [profile.id, getDisplayName(profile)])
   );
 
   friendRequestsContainer.innerHTML = data.map(request => `
@@ -624,13 +1087,14 @@ async function loadFriends() {
     currentFriends = [];
     showEmpty(friendsContainer, "No friends added yet.");
     updateFriendDropdowns();
+    renderChatList();
     return;
   }
 
   const { data: profiles, error: profileError } =
     await supabaseClient
-      .from("profiles")
-      .select("id, username")
+      .from("public_profiles")
+      .select("*")
       .in("id", friendIds);
 
   if (profileError) throw profileError;
@@ -640,12 +1104,15 @@ async function loadFriends() {
   if (friendsContainer) {
     friendsContainer.innerHTML = currentFriends.map(friend => `
       <div class="friend-card">
-        ${escapeHTML(friend.username || "User")}
+        ${renderAvatar(friend, "avatar")}
+        <strong>${escapeHTML(getDisplayName(friend))}</strong>
+        <small>@${escapeHTML(friend.username || "user")}</small>
       </div>
     `).join("");
   }
 
   updateFriendDropdowns();
+  renderChatList();
 }
 
 function updateFriendDropdowns() {
@@ -658,7 +1125,7 @@ function updateFriendDropdowns() {
       '<option value="">Select a friend</option>' +
       currentFriends.map(friend => `
         <option value="${escapeHTML(friend.id)}">
-          ${escapeHTML(friend.username || "User")}
+          ${escapeHTML(getDisplayName(friend))}
         </option>
       `).join("");
 
@@ -666,6 +1133,350 @@ function updateFriendDropdowns() {
       select.value = oldValue;
     }
   });
+}
+
+function renderChatList() {
+  if (!chatList) return;
+
+  if (!currentFriends.length) {
+    chatList.innerHTML = `
+      <div class="empty-chat-list">
+        <strong>No chats yet</strong>
+        <p>Add a friend to start a conversation.</p>
+      </div>
+    `;
+    return;
+  }
+
+  chatList.innerHTML = currentFriends.map(friend => `
+    <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
+      ${renderAvatar(friend, "chat-item-profile")}
+      <div class="chat-item-content">
+        <div class="chat-item-top">
+          <strong>${escapeHTML(getDisplayName(friend))}</strong>
+          <time>Now</time>
+        </div>
+        <div class="chat-item-bottom">
+          <span>Tap to open chat</span>
+        </div>
+      </div>
+    </div>
+  `).join("");
+}
+
+chatList?.addEventListener("click", event => {
+  const chatItem = event.target.closest("[data-chat-user-id]");
+  if (!chatItem) return;
+
+  openConversation(chatItem.dataset.chatUserId);
+});
+
+async function openConversation(friendId) {
+  if (!currentUser || !friendId) return;
+
+  const friend = currentFriends.find(item => item.id === friendId);
+  if (!friend) return;
+
+  activeConversationFriendId = friendId;
+
+  const nameElement = $("active-chat-name");
+  const avatarElement = $("active-chat-avatar");
+  const statusElement = $("active-chat-status");
+
+  if (nameElement) nameElement.textContent = getDisplayName(friend);
+  if (statusElement) {
+    statusElement.textContent = friend.status || "Friend";
+  }
+  if (avatarElement) {
+    const pictureUrl = getProfilePicture(friend);
+    if (pictureUrl) {
+      avatarElement.outerHTML =
+        `<img class="avatar" id="active-chat-avatar" src="${escapeHTML(pictureUrl)}" alt="">`;
+    } else {
+      avatarElement.textContent =
+        getDisplayName(friend).charAt(0).toUpperCase();
+    }
+  }
+
+  conversationView?.classList.add("active");
+  if (welcomePanel) welcomePanel.style.display = "none";
+  document.querySelector(".messenger-app")?.classList.add("chat-open");
+
+  await loadMessages(friendId);
+  subscribeToMessages();
+
+  const sendButton = $("send-message-btn");
+  const input = $("message-input");
+  if (sendButton) sendButton.disabled = false;
+  input?.focus();
+}
+
+async function loadMessages(friendId) {
+  const messageArea = $("message-area");
+  if (!currentUser || !friendId || !messageArea) return;
+
+  messageArea.innerHTML =
+    '<p class="empty-conversation">Loading messages...</p>';
+
+  const { data, error } = await supabaseClient
+    .from("messages")
+    .select("*")
+    .or(
+      `and(sender_id.eq.${currentUser.id},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${currentUser.id})`
+    )
+    .order("created_at", { ascending: true })
+    .limit(500);
+
+  if (error) {
+    messageArea.innerHTML =
+      `<p class="empty-conversation">Could not load messages: ${escapeHTML(error.message)}</p>`;
+    return;
+  }
+
+  renderMessages(data || []);
+}
+
+async function renderMessages(messages) {
+  const messageArea = $("message-area");
+  if (!messageArea) return;
+
+  if (!messages.length) {
+    messageArea.innerHTML = `
+      <div class="empty-conversation">
+        <h3>Your conversations start here</h3>
+        <p>Send the first message to this friend.</p>
+      </div>
+    `;
+    return;
+  }
+
+  let html = "";
+  let lastDate = "";
+
+  for (const message of messages) {
+    const date = new Date(message.created_at).toLocaleDateString();
+    if (date !== lastDate) {
+      html += `<div class="date-divider">${escapeHTML(date)}</div>`;
+      lastDate = date;
+    }
+
+    const outgoing = message.sender_id === currentUser.id;
+    let imageHTML = "";
+
+    if (message.image_url) {
+      let imageUrl = message.image_url;
+
+      if (!/^https?:\/\//i.test(imageUrl)) {
+        const { data: signedData } = await supabaseClient.storage
+          .from("snappin-media")
+          .createSignedUrl(imageUrl, 3600);
+        imageUrl = signedData?.signedUrl || "";
+      }
+
+      if (imageUrl) {
+        imageHTML =
+          `<img class="message-image" src="${escapeHTML(imageUrl)}" alt="Message image">`;
+      }
+    }
+
+    html += `
+      <div class="message-row ${outgoing ? "outgoing" : "incoming"}">
+        <div class="message-bubble">
+          ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
+          ${imageHTML}
+          <time>${escapeHTML(formatDate(message.created_at))}</time>
+        </div>
+      </div>
+    `;
+  }
+
+  messageArea.innerHTML = html;
+  messageArea.scrollTop = messageArea.scrollHeight;
+}
+
+document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
+  tab.addEventListener("click", () => {
+    const type = tab.dataset.tab;
+
+    document.querySelectorAll(".chat-tab[data-tab]").forEach(item => {
+      item.classList.toggle("active", item === tab);
+    });
+
+    const chatListPanel = $("chat-list");
+    const updatesPanel = $("updates-panel");
+    const callsPanel = $("calls-panel");
+    if (chatListPanel) chatListPanel.classList.toggle("hidden", type !== "chats");
+    if (updatesPanel) updatesPanel.classList.toggle("hidden", type !== "updates");
+    if (callsPanel) callsPanel.classList.toggle("hidden", type !== "calls");
+
+    if (type === "updates") openUpdatesPanel();
+    if (type === "calls") loadCallHistory();
+  });
+});
+
+$("chat-search")?.addEventListener("input", event => {
+  const term = event.target.value.toLowerCase();
+  document.querySelectorAll(".chat-item").forEach(item => {
+    item.classList.toggle(
+      "hidden",
+      !item.textContent.toLowerCase().includes(term)
+    );
+  });
+});
+
+async function openUpdatesPanel() {
+  const panel = $("updates-panel");
+  if (!panel || !currentUser) return;
+
+  panel.innerHTML =
+    '<div class="section-empty"><strong>Loading updates...</strong></div>';
+
+  await loadFeed();
+
+  if (!feedContainer) return;
+
+  if (
+    !feedContainer.children.length ||
+    feedContainer.textContent.includes("No posts available")
+  ) {
+    panel.innerHTML = `
+      <div class="section-empty">
+        <strong>No updates yet</strong>
+      </div>
+    `;
+    return;
+  }
+
+  panel.innerHTML = feedContainer.innerHTML;
+}
+
+let isSendingMessage = false;
+
+$("send-message-btn")?.addEventListener("click", sendMessage);
+$("message-input")?.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    sendMessage();
+  }
+});
+
+$("attach-message-image-btn")?.addEventListener("click", () => {
+  $("message-image-input")?.click();
+});
+
+$("message-image-input")?.addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  if (!file.type.startsWith("image/")) {
+    showMessage("Please select an image file.");
+    event.target.value = "";
+    return;
+  }
+  messageImageUpload = file;
+  showMessage("Image ready. Add text if needed, then send.");
+});
+
+async function sendMessage() {
+  if (!currentUser || !activeConversationFriendId) {
+    showMessage("Open a conversation first.");
+    return;
+  }
+
+  if (isSendingMessage) return;
+
+  const input = $("message-input");
+  const content = input?.value.trim() || "";
+  const file = messageImageUpload;
+
+  if (!content && !file) return;
+
+  isSendingMessage = true;
+  const sendButton = $("send-message-btn");
+  if (sendButton) {
+    sendButton.disabled = true;
+  }
+
+  let imagePath = null;
+
+  try {
+    if (file) {
+      const safeName =
+        file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      imagePath =
+        `${currentUser.id}/${Date.now()}_${safeName}`;
+
+      const { error: uploadError } =
+        await supabaseClient.storage
+          .from("snappin-media")
+          .upload(`messages/${imagePath}`, file, {
+            contentType: file.type,
+            upsert: false
+          });
+
+      if (uploadError) throw uploadError;
+      imagePath = `messages/${imagePath}`;
+    }
+
+    const { error } = await supabaseClient
+      .from("messages")
+      .insert({
+        sender_id: currentUser.id,
+        receiver_id: activeConversationFriendId,
+        content,
+        image_url: imagePath
+      });
+
+    if (error) throw error;
+
+    if (input) input.value = "";
+    messageImageUpload = null;
+    if ($("message-image-input")) {
+      $("message-image-input").value = "";
+    }
+  } catch (error) {
+    console.error("Message send failed:", error);
+    showMessage(
+      "Message could not be sent. " +
+      (error.message || "Check your connection and try again.")
+    );
+  } finally {
+    isSendingMessage = false;
+    if (sendButton) sendButton.disabled = false;
+  }
+}
+
+function subscribeToMessages() {
+  if (!currentUser || !activeConversationFriendId) return;
+
+  if (messageChannel) {
+    supabaseClient.removeChannel(messageChannel);
+  }
+
+  const channel = supabaseClient
+    .channel(`snap-in-messages-${currentUser.id}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "messages"
+      },
+      payload => {
+        const message = payload.new;
+        if (
+          (message.sender_id === currentUser.id &&
+           message.receiver_id === activeConversationFriendId) ||
+          (message.sender_id === activeConversationFriendId &&
+           message.receiver_id === currentUser.id)
+        ) {
+          loadMessages(activeConversationFriendId);
+        }
+      }
+    )
+    .subscribe();
+
+  messageChannel = channel;
+  realtimeChannels.push(channel);
 }
 
 /* 18. CREATE POST AND PHOTO UPLOAD */
@@ -769,14 +1580,14 @@ async function loadFeed() {
 
     const { data: profiles, error: profileError } =
       await supabaseClient
-        .from("profiles")
-        .select("id, username")
+        .from("public_profiles")
+        .select("*")
         .in("id", userIds);
 
     if (profileError) throw profileError;
 
     const profileMap = Object.fromEntries(
-      profiles.map(profile => [profile.id, profile.username])
+      profiles.map(profile => [profile.id, getDisplayName(profile)])
     );
 
     let html = "";
@@ -879,7 +1690,7 @@ async function loadNotifications() {
 
   const { data, error } = await supabaseClient
     .from("notifications")
-    .select("id, title, message, is_read, created_at")
+    .select("*")
     .eq("recipient_id", currentUser.id)
     .order("created_at", { ascending: false })
     .limit(30);
@@ -891,9 +1702,28 @@ async function loadNotifications() {
     return;
   }
 
+  const senderIds = [
+    ...new Set(data.map(item => item.sender_id).filter(Boolean))
+  ];
+  let senderMap = {};
+
+  if (senderIds.length) {
+    const { data: profiles } = await supabaseClient
+      .from("public_profiles")
+      .select("*")
+      .in("id", senderIds);
+    senderMap = Object.fromEntries(
+      (profiles || []).map(profile => [profile.id, getDisplayName(profile)])
+    );
+  }
+
   notificationsContainer.innerHTML = data.map(item => `
     <div class="notification-card">
-      <strong>${escapeHTML(item.title || "Notification")}</strong>
+      <strong>${escapeHTML(
+        senderMap[item.sender_id] ||
+        item.title ||
+        "Notification"
+      )}</strong>
       <p>${escapeHTML(item.message || "")}</p>
       <small>${escapeHTML(formatDate(item.created_at))}</small>
 
@@ -1159,7 +1989,10 @@ function subscribeToUpdates() {
       await loadFriends();
     }],
 
-    ["notifications", loadNotifications]
+    ["notifications", loadNotifications],
+    ["call_sessions", async payload => {
+      await handleCallSessionEvent(payload);
+    }]
   ];
 
   tables.forEach(([table, refresh]) => {
@@ -1173,7 +2006,7 @@ function subscribeToUpdates() {
           table
         },
         payload => {
-          refresh();
+          refresh(payload);
         }
       )
       .subscribe();
@@ -1189,30 +2022,80 @@ function showCallSetupMessage(type) {
 
   if (callStatus) {
     callStatus.textContent =
-      `${type} calling is not connected yet.`;
+      `${type} call is ready to connect.`;
   }
-
-  showMessage(
-    "Audio and video calling will be connected in the next step. " +
-    "No call has been started."
-  );
 }
 
 startAudioCallBtn?.addEventListener("click", () => {
-  showCallSetupMessage("Audio");
+  const friendId =
+    callFriendSelect?.value || activeConversationFriendId;
+  if (friendId) startCall(friendId, "audio");
 });
 
 startVideoCallBtn?.addEventListener("click", () => {
-  showCallSetupMessage("Video");
+  const friendId =
+    callFriendSelect?.value || activeConversationFriendId;
+  if (friendId) startCall(friendId, "video");
 });
 
 muteBtn?.addEventListener("click", () => {
-  showMessage("No active call.");
+  if (!localMediaStream) {
+    showMessage("No active call.");
+    return;
+  }
+
+  const audioTracks = localMediaStream.getAudioTracks();
+  if (!audioTracks.length) return;
+
+  const nextMuted = audioTracks.every(track => !track.enabled);
+  audioTracks.forEach(track => {
+    track.enabled = nextMuted;
+  });
+  muteBtn.textContent = nextMuted ? "Mute" : "Unmute";
 });
 
-async function endCurrentCall() {
+async function endCurrentCall(updateStatus = true) {
+  if (outgoingCallTimeout) {
+    clearTimeout(outgoingCallTimeout);
+    outgoingCallTimeout = null;
+  }
+  pendingIceCandidates = [];
+
+  if (updateStatus && activeCall?.id) {
+    await supabaseClient
+      .from("call_sessions")
+      .update({
+        status: "ended",
+        ended_at: new Date().toISOString()
+      })
+      .eq("id", activeCall.id)
+      .or(
+        `caller_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
+      );
+  }
+
+  if (callSignalChannel) {
+    await supabaseClient.removeChannel(callSignalChannel);
+    callSignalChannel = null;
+  }
+
+  if (peerConnection) {
+    peerConnection.onicecandidate = null;
+    peerConnection.ontrack = null;
+    peerConnection.close();
+    peerConnection = null;
+  }
+
+  if (localMediaStream) {
+    localMediaStream.getTracks().forEach(track => track.stop());
+    localMediaStream = null;
+  }
+
   if (localVideo) localVideo.srcObject = null;
   if (remoteVideo) remoteVideo.srcObject = null;
+
+  activeCall = null;
+  incomingCallSession = null;
 }
 
 endCallBtn?.addEventListener("click", async () => {
@@ -1225,6 +2108,476 @@ endCallBtn?.addEventListener("click", async () => {
   }
 });
 
+$("start-audio-call-header")?.addEventListener("click", () => {
+  if (activeConversationFriendId) {
+    startCall(activeConversationFriendId, "audio");
+  } else {
+    showMessage("Open a conversation or select a friend first.");
+  }
+});
+
+$("start-video-call-header")?.addEventListener("click", () => {
+  if (activeConversationFriendId) {
+    startCall(activeConversationFriendId, "video");
+  } else {
+    showMessage("Open a conversation or select a friend first.");
+  }
+});
+
+$("camera-toggle-btn")?.addEventListener("click", () => {
+  if (!localMediaStream) {
+    showMessage("No active call.");
+    return;
+  }
+
+  const videoTracks = localMediaStream.getVideoTracks();
+  if (!videoTracks.length) {
+    showMessage("Camera is only available for video calls.");
+    return;
+  }
+
+  const nextEnabled = videoTracks.every(track => !track.enabled);
+  videoTracks.forEach(track => {
+    track.enabled = nextEnabled;
+  });
+  $("camera-toggle-btn").textContent =
+    nextEnabled ? "Camera Off" : "Camera On";
+});
+
+function createPeerConnection(callId) {
+  const rtc = new RTCPeerConnection({
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" }
+    ]
+  });
+
+  rtc.onicecandidate = async event => {
+    if (!event.candidate || !currentUser) return;
+
+    await supabaseClient
+      .from("call_signals")
+      .insert({
+        call_id: callId,
+        sender_id: currentUser.id,
+        receiver_id:
+          activeCall?.caller_id === currentUser.id
+            ? activeCall.receiver_id
+            : activeCall.caller_id,
+        signal_type: "ice",
+        payload: event.candidate.toJSON()
+      });
+  };
+
+  rtc.ontrack = event => {
+    if (remoteVideo) {
+      remoteVideo.srcObject = event.streams[0];
+    }
+  };
+
+  rtc.onconnectionstatechange = () => {
+    if (
+      ["failed", "disconnected", "closed"].includes(
+        rtc.connectionState
+      )
+    ) {
+      if (callStatus) {
+        callStatus.textContent =
+          rtc.connectionState === "failed"
+            ? "Connection failed."
+            : "Call ended.";
+      }
+    }
+  };
+
+  if (localMediaStream) {
+    localMediaStream.getTracks().forEach(track => {
+      rtc.addTrack(track, localMediaStream);
+    });
+  }
+
+  peerConnection = rtc;
+  return rtc;
+}
+
+async function getCallMedia(callType) {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    throw new Error("Calling requires HTTPS or localhost.");
+  }
+
+  if (callType === "video") {
+    return navigator.mediaDevices.getUserMedia({
+      audio: true,
+      video: true
+    });
+  }
+
+  return navigator.mediaDevices.getUserMedia({
+    audio: true,
+    video: false
+  });
+}
+
+async function startCall(friendId, callType) {
+  if (!currentUser) return;
+
+  const friend = currentFriends.find(item => item.id === friendId);
+  if (!friend) {
+    showMessage("You can only call accepted friends.");
+    return;
+  }
+
+  showCallSetupMessage(callType === "video" ? "Video" : "Audio");
+
+  try {
+    localMediaStream = await getCallMedia(callType);
+    if (localVideo) localVideo.srcObject = localMediaStream;
+
+    const { data: call, error } = await supabaseClient
+      .from("call_sessions")
+      .insert({
+        caller_id: currentUser.id,
+        receiver_id: friendId,
+        call_type: callType,
+        status: "ringing",
+        started_at: new Date().toISOString()
+      })
+      .select("*")
+      .single();
+
+    if (error) throw error;
+
+    activeCall = call;
+    if (callStatus) callStatus.textContent = "Ringing...";
+
+    outgoingCallTimeout = setTimeout(async () => {
+      if (!activeCall || activeCall.status === "answered") return;
+
+      await supabaseClient
+        .from("call_sessions")
+        .update({
+          status: "missed",
+          ended_at: new Date().toISOString()
+        })
+        .eq("id", call.id)
+        .eq("status", "ringing");
+
+      if (callStatus) callStatus.textContent = "No answer";
+      showMessage("Call was not answered.");
+    }, 60000);
+
+    const rtc = createPeerConnection(call.id);
+    const offer = await rtc.createOffer();
+    await rtc.setLocalDescription(offer);
+
+    const { error: signalError } = await supabaseClient
+      .from("call_signals")
+      .insert({
+        call_id: call.id,
+        sender_id: currentUser.id,
+        receiver_id: friendId,
+        signal_type: "offer",
+        payload: {
+          type: offer.type,
+          sdp: offer.sdp
+        }
+      });
+
+    if (signalError) throw signalError;
+
+    subscribeToCallSignals(call.id);
+  } catch (error) {
+    console.error("Call start failed:", error);
+    await endCurrentCall();
+    callModal?.classList.add("hidden");
+    showMessage(
+      error.message ||
+      "Could not start call. Check camera and microphone permissions."
+    );
+  }
+}
+
+async function subscribeToCallSignals(callId) {
+  if (callSignalChannel) {
+    await supabaseClient.removeChannel(callSignalChannel);
+  }
+
+  callSignalChannel = supabaseClient
+    .channel(`snap-in-call-signals-${callId}`)
+    .on(
+      "postgres_changes",
+      {
+        event: "*",
+        schema: "public",
+        table: "call_signals",
+        filter: `call_id=eq.${callId}`
+      },
+      async payload => {
+        const signal = payload.new;
+        if (!signal || signal.sender_id === currentUser?.id) return;
+
+        if (signal.signal_type === "answer" && peerConnection) {
+          await peerConnection.setRemoteDescription(
+            new RTCSessionDescription(signal.payload)
+          );
+          for (const candidate of pendingIceCandidates) {
+            await peerConnection.addIceCandidate(
+              new RTCIceCandidate(candidate)
+            );
+          }
+          pendingIceCandidates = [];
+          if (callStatus) callStatus.textContent = "Connected";
+        }
+
+        if (signal.signal_type === "ice" && peerConnection) {
+          if (
+            peerConnection.remoteDescription &&
+            peerConnection.remoteDescription.type
+          ) {
+            await peerConnection.addIceCandidate(
+              new RTCIceCandidate(signal.payload)
+            );
+          } else {
+            pendingIceCandidates.push(signal.payload);
+          }
+        }
+      }
+    )
+    .subscribe();
+
+  realtimeChannels.push(callSignalChannel);
+}
+
+async function handleCallSessionEvent(payload) {
+  if (!payload || !currentUser) return;
+
+  if (
+    payload.eventType === "INSERT" &&
+    payload.new?.receiver_id === currentUser.id &&
+    payload.new?.status === "ringing"
+  ) {
+    incomingCallSession = payload.new;
+
+    const { data: caller } = await supabaseClient
+      .from("public_profiles")
+      .select("*")
+      .eq("id", payload.new.caller_id)
+      .single();
+
+    const callerName = getDisplayName(caller, "Incoming caller");
+    if ($("incoming-call-name")) {
+      $("incoming-call-name").textContent = callerName;
+    }
+    if ($("incoming-call-type")) {
+      $("incoming-call-type").textContent =
+        payload.new.call_type === "video"
+          ? "Incoming video call"
+          : "Incoming audio call";
+    }
+
+    const avatar = $("incoming-call-avatar");
+    const picture = getProfilePicture(caller);
+    if (avatar) {
+      if (picture) {
+        avatar.src = picture;
+        avatar.style.display = "";
+      } else {
+        avatar.style.display = "none";
+      }
+    }
+
+    $("incoming-call-modal")?.classList.remove("hidden");
+  }
+
+  if (
+    payload.eventType === "UPDATE" &&
+    activeCall?.id === payload.new?.id
+  ) {
+    if (payload.new.status === "answered") {
+      if (activeCall) activeCall.status = "answered";
+      if (callStatus) callStatus.textContent = "Connected";
+    } else if (payload.new.status === "declined") {
+      if (callStatus) callStatus.textContent = "Call declined";
+      showMessage("Call declined.");
+      await endCurrentCall(false);
+      callModal?.classList.add("hidden");
+    } else if (payload.new.status === "missed") {
+      if (callStatus) callStatus.textContent = "No answer";
+      showMessage("Call was not answered.");
+      await endCurrentCall(false);
+      callModal?.classList.add("hidden");
+    } else if (payload.new.status === "ended") {
+      if (callStatus) callStatus.textContent = "Call ended";
+      await endCurrentCall();
+      callModal?.classList.add("hidden");
+    }
+  }
+
+  if (
+    payload.eventType === "UPDATE" &&
+    incomingCallSession?.id === payload.new?.id &&
+    ["declined", "missed", "ended", "failed"].includes(payload.new.status)
+  ) {
+    $("incoming-call-modal")?.classList.add("hidden");
+    incomingCallSession = null;
+  }
+}
+
+$("accept-call-btn")?.addEventListener("click", async () => {
+  if (!incomingCallSession) return;
+
+  const call = incomingCallSession;
+  activeCall = call;
+  activeCall.status = "answered";
+
+  try {
+    localMediaStream =
+      await getCallMedia(call.call_type);
+
+    if (localVideo) localVideo.srcObject = localMediaStream;
+
+    await supabaseClient
+      .from("call_sessions")
+      .update({
+        status: "answered",
+        answered_at: new Date().toISOString()
+      })
+      .eq("id", call.id);
+
+    $("incoming-call-modal")?.classList.add("hidden");
+    callModal?.classList.remove("hidden");
+    if (callStatus) callStatus.textContent = "Connecting...";
+
+    const rtc = createPeerConnection(call.id);
+    subscribeToCallSignals(call.id);
+
+    const { data: signals } = await supabaseClient
+      .from("call_signals")
+      .select("*")
+      .eq("call_id", call.id)
+      .eq("signal_type", "offer")
+      .order("created_at", { ascending: true })
+      .limit(1);
+
+    const offer = signals?.[0]?.payload;
+    if (offer) {
+      await rtc.setRemoteDescription(
+        new RTCSessionDescription(offer)
+      );
+      for (const candidate of pendingIceCandidates) {
+        await rtc.addIceCandidate(
+          new RTCIceCandidate(candidate)
+        );
+      }
+      pendingIceCandidates = [];
+      const answer = await rtc.createAnswer();
+      await rtc.setLocalDescription(answer);
+
+      await supabaseClient
+        .from("call_signals")
+        .insert({
+          call_id: call.id,
+          sender_id: currentUser.id,
+          receiver_id: call.caller_id,
+          signal_type: "answer",
+          payload: {
+            type: answer.type,
+            sdp: answer.sdp
+          }
+        });
+    }
+  } catch (error) {
+    console.error("Call accept failed:", error);
+    await endCurrentCall();
+    $("incoming-call-modal")?.classList.add("hidden");
+    showMessage(
+      error.message ||
+      "Could not accept call. Check media permissions."
+    );
+  }
+});
+
+$("decline-call-btn")?.addEventListener("click", async () => {
+  if (!incomingCallSession) return;
+
+  await supabaseClient
+    .from("call_sessions")
+    .update({
+      status: "declined",
+      ended_at: new Date().toISOString()
+    })
+    .eq("id", incomingCallSession.id)
+    .eq("receiver_id", currentUser.id);
+
+  $("incoming-call-modal")?.classList.add("hidden");
+  incomingCallSession = null;
+});
+
+async function loadCallHistory() {
+  const panel = $("calls-panel");
+  if (!panel || !currentUser) return;
+
+  panel.innerHTML =
+    '<div class="section-empty"><strong>Loading calls...</strong></div>';
+
+  const { data, error } = await supabaseClient
+    .from("call_sessions")
+    .select("*")
+    .or(
+      `caller_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
+    )
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    panel.innerHTML =
+      `<div class="section-empty"><strong>Could not load calls</strong><span>${escapeHTML(error.message)}</span></div>`;
+    return;
+  }
+
+  if (!data?.length) {
+    panel.innerHTML =
+      '<div class="section-empty"><strong>No calls yet</strong></div>';
+    return;
+  }
+
+  const participantIds = [
+    ...new Set(data.flatMap(call =>
+      [call.caller_id, call.receiver_id]
+    ))
+  ].filter(id => id !== currentUser.id);
+
+  let profileMap = {};
+  if (participantIds.length) {
+    const { data: profiles } = await supabaseClient
+      .from("public_profiles")
+      .select("*")
+      .in("id", participantIds);
+    profileMap = Object.fromEntries(
+      (profiles || []).map(profile => [profile.id, profile])
+    );
+  }
+
+  panel.innerHTML = data.map(call => {
+    const incoming = call.receiver_id === currentUser.id;
+    const participantId =
+      incoming ? call.caller_id : call.receiver_id;
+    const participant =
+      profileMap[participantId] || { username: "User" };
+
+    return `
+      <div class="call-history-card">
+        ${renderAvatar(participant, "avatar")}
+        <div class="call-history-content">
+          <strong>${escapeHTML(getDisplayName(participant))}</strong>
+          <span>${incoming ? "Incoming" : "Outgoing"} · ${escapeHTML(call.call_type || "audio")} · ${escapeHTML(call.status || "unknown")}</span>
+          <small>${escapeHTML(formatDate(call.created_at || call.started_at))}</small>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
 /* 27. THEMES AND BACKGROUND DECORATIONS */
 
 (() => {
@@ -1236,32 +2589,22 @@ endCallBtn?.addEventListener("click", async () => {
 
   if (!messenger) return;
 
-  const themes = ["whatsapp", "kids", "mens", "girls", "romance"];
+  const themes = ["male", "female", "kids"];
 
   const themeDecorations = {
-    whatsapp: [
-      "◌", "◇", "○", "✳", "⌁", "◈",
-      "○", "✧", "◇", "◌", "⌁", "✳"
-    ],
-
-    kids: [
-      "🧸", "⭐", "🌈", "🦋", "🎈", "🍭",
-      "🐻", "🌼", "🚀", "🐣", "💫", "🎨"
-    ],
-
-    mens: [
+    male: [
       "⚡", "⚽", "🎧", "🚀", "🎮", "🏀",
       "💻", "◇", "◆", "✦", "◈", "⬡"
     ],
 
-    girls: [
+    female: [
       "🌸", "♡", "✿", "🦋", "✨", "🌷",
       "💜", "🌙", "⭐", "🎀", "❀", "♥"
     ],
 
-    romance: [
-      "❤️", "💕", "💞", "💘", "🌹", "💌",
-      "💗", "✨", "🕊️", "🌷", "💓", "♥"
+    kids: [
+      "🧸", "⭐", "🌈", "🎈", "😊", "🧩",
+      "🐻", "🌟", "🚀", "🦄", "💛", "🎨"
     ]
   };
 
@@ -1302,13 +2645,13 @@ endCallBtn?.addEventListener("click", async () => {
     updateDecorations(theme);
   }
 
-  let savedTheme = "whatsapp";
+  let savedTheme = "male";
 
   try {
     const storedTheme = localStorage.getItem("snapin-theme");
 
     if (themes.includes(storedTheme)) {
-      savedTheme = storedTheme === "mens" ? "whatsapp" : storedTheme;
+      savedTheme = storedTheme;
     }
   } catch (error) {
     console.warn("Could not read saved theme.", error);
@@ -1328,11 +2671,9 @@ endCallBtn?.addEventListener("click", async () => {
       </label>
 
       <select id="snapin-theme-select">
-        <option value="whatsapp">WhatsApp-inspired Dark</option>
-        <option value="kids">🧸 Kids Theme</option>
-        <option value="mens">⚡ Men's Theme</option>
-        <option value="girls">🌸 Girls' Theme</option>
-        <option value="romance">❤️ Romance Theme</option>
+        <option value="male">Male</option>
+        <option value="female">Female</option>
+        <option value="kids">Kids</option>
       </select>
 
       <p class="theme-description">

@@ -988,256 +988,6 @@ h2 span {
    KIDS THEME
 ========================================= */
 
-body[data-theme="kids"] {
-  --wa-bg: #fff8e9;
-  --wa-sidebar: #fff0d8;
-  --wa-panel: #ffffff;
-  --wa-panel-soft: #ffebc7;
-  --wa-border: rgba(120,75,20,.13);
-  --wa-text: #44304f;
-  --wa-muted: #947d92;
-  --wa-green: #ff8a65;
-  --wa-green-dark: #e65b83;
-  --wa-bubble-in: #ffffff;
-  --wa-bubble-out: #ffe0d1;
-  --wa-input: #fff7eb;
-  --wa-accent-soft: rgba(255,138,101,.15);
-  --wa-shadow: 0 18px 60px rgba(135,85,40,.12);
-  --wallpaper-opacity: .075;
-  --wallpaper-pattern: "🧸     ⭐      🌈     ☁️\A     🎈     🦄      🍭\A ⭐      🌼      🧸     🎨\A     ☁️      🌈      🎈";
-}
-
-body[data-theme="kids"] .app-logo,
-body[data-theme="kids"] .brand-icon,
-body[data-theme="kids"] .welcome-logo {
-  background: linear-gradient(135deg,#ff8a65,#e65bba,#8d8cf8);
-  box-shadow: 0 8px 25px rgba(230,91,131,.22);
-}
-
-body[data-theme="kids"] .avatar {
-  background: linear-gradient(135deg,#ffb36b,#ff7eb3,#9b8cff);
-}
-
-body[data-theme="kids"] .primary-btn,
-body[data-theme="kids"] .send-btn {
-  color: #fff;
-  background: linear-gradient(135deg,#ff8a65,#e65b83);
-  box-shadow: 0 5px 15px rgba(230,91,131,.2);
-}
-
-body[data-theme="kids"] .chat-tab.active {
-  background: #ffe0d1;
-  color: #d95b70;
-}
-
-body[data-theme="kids"] .message-bubble {
-  border-radius: 17px;
-}
-
-body[data-theme="kids"] .outgoing .message-bubble {
-  background: #ffe0d1;
-  color: #633c51;
-}
-
-body[data-theme="kids"] .incoming .message-bubble {
-  background: #fff;
-  color: #44304f;
-}
-
-body[data-theme="kids"] .profile-strip,
-body[data-theme="kids"] .settings-menu,
-body[data-theme="kids"] .auth-container {
-  border-radius: 22px;
-}
-
-body[data-theme="kids"] .chat-item.selected {
-  background: #ffe9d5;
-}
-
-/* =========================================
-   MEN'S THEME
-========================================= */
-
-body[data-theme="mens"] {
-  --wa-bg: #0b1220;
-  --wa-sidebar: #111c2d;
-  --wa-panel: #19283a;
-  --wa-panel-soft: #223449;
-  --wa-border: rgba(180,210,240,.09);
-  --wa-text: #eaf2fa;
-  --wa-muted: #91a4b8;
-  --wa-green: #42c6c6;
-  --wa-green-dark: #168b9a;
-  --wa-bubble-in: #1d3042;
-  --wa-bubble-out: #125c62;
-  --wa-input: #192b3c;
-  --wa-accent-soft: rgba(66,198,198,.13);
-  --wallpaper-opacity: .075;
-  --wallpaper-pattern: "🎧       👑       ⚡      🎮\A     🚀       🎵       🏎️\A ⚡       🎯       🎧       👑\A     🎮       🚀       🎵";
-}
-
-body[data-theme="mens"] .app-logo,
-body[data-theme="mens"] .brand-icon,
-body[data-theme="mens"] .welcome-logo {
-  background: linear-gradient(135deg,#42c6c6,#168b9a);
-  box-shadow: 0 8px 25px rgba(66,198,198,.2);
-}
-
-body[data-theme="mens"] .avatar {
-  background: linear-gradient(135deg,#344f6b,#168b9a);
-}
-
-body[data-theme="mens"] .primary-btn,
-body[data-theme="mens"] .send-btn {
-  color: #071b22;
-  background: linear-gradient(135deg,#42c6c6,#168b9a);
-}
-
-body[data-theme="mens"] .chat-tab.active {
-  background: rgba(66,198,198,.14);
-  color: #42c6c6;
-}
-
-body[data-theme="mens"] .chat-item.selected {
-  background: #192b40;
-}
-
-body[data-theme="mens"] .message-bubble {
-  border: 1px solid rgba(180,210,240,.04);
-}
-
-/* =========================================
-   GIRLS THEME
-========================================= */
-
-body[data-theme="girls"] {
-  --wa-bg: #faf4fc;
-  --wa-sidebar: #f4eaf8;
-  --wa-panel: #fffaff;
-  --wa-panel-soft: #f1e3f5;
-  --wa-border: rgba(128,85,145,.13);
-  --wa-text: #49334f;
-  --wa-muted: #9b84a1;
-  --wa-green: #c17ad7;
-  --wa-green-dark: #a55bbd;
-  --wa-bubble-in: #ffffff;
-  --wa-bubble-out: #f0d9f6;
-  --wa-input: #fffaff;
-  --wa-accent-soft: rgba(193,122,215,.14);
-  --wa-shadow: 0 18px 60px rgba(130,75,145,.12);
-  --wallpaper-opacity: .075;
-  --wallpaper-pattern: "🌸       🎀       🦋      🌷\A     💕       ✨       🌼\A 🦋       🌺       🎀      🌸\A     🌷       💗       ✨";
-}
-
-body[data-theme="girls"] .app-logo,
-body[data-theme="girls"] .brand-icon,
-body[data-theme="girls"] .welcome-logo {
-  background: linear-gradient(135deg,#d99be9,#a98be8,#f3a6cb);
-  box-shadow: 0 8px 25px rgba(193,122,215,.2);
-}
-
-body[data-theme="girls"] .avatar {
-  background: linear-gradient(135deg,#d99be9,#f3a6cb,#a98be8);
-}
-
-body[data-theme="girls"] .primary-btn,
-body[data-theme="girls"] .send-btn {
-  color: #fff;
-  background: linear-gradient(135deg,#c17ad7,#a55bbd);
-}
-
-body[data-theme="girls"] .chat-tab.active {
-  background: #f0d9f6;
-  color: #a55bbd;
-}
-
-body[data-theme="girls"] .chat-item.selected {
-  background: #f0e1f5;
-}
-
-body[data-theme="girls"] .message-bubble {
-  border-radius: 17px;
-}
-
-body[data-theme="girls"] .outgoing .message-bubble {
-  background: #f0d9f6;
-  color: #49334f;
-}
-
-body[data-theme="girls"] .incoming .message-bubble {
-  background: #fff;
-  color: #49334f;
-}
-
-body[data-theme="girls"] .profile-strip,
-body[data-theme="girls"] .settings-menu,
-body[data-theme="girls"] .auth-container {
-  border-radius: 22px;
-}
-
-/* =========================================
-   ROMANCE THEME
-========================================= */
-
-body[data-theme="romance"] {
-  --wa-bg: #211522;
-  --wa-sidebar: #2d1b2d;
-  --wa-panel: #38233a;
-  --wa-panel-soft: #493047;
-  --wa-border: rgba(255,210,230,.12);
-  --wa-text: #fff0f5;
-  --wa-muted: #c3a2b7;
-  --wa-green: #ed8db5;
-  --wa-green-dark: #bd5d91;
-  --wa-bubble-in: #422b43;
-  --wa-bubble-out: #743b61;
-  --wa-input: #38243a;
-  --wa-accent-soft: rgba(237,141,181,.15);
-  --wa-shadow: 0 18px 60px rgba(0,0,0,.3);
-  --wallpaper-opacity: .075;
-  --wallpaper-pattern: "💗       🌹       ✨      💕\A     🌙       🦋       💞\A 🌹       💖       ✨      🌸\A     💕       🌷       💗";
-}
-
-body[data-theme="romance"] .app-logo,
-body[data-theme="romance"] .brand-icon,
-body[data-theme="romance"] .welcome-logo {
-  background: linear-gradient(135deg,#ed8db5,#bd5d91,#9d6ab8);
-  box-shadow: 0 8px 25px rgba(237,141,181,.2);
-}
-
-body[data-theme="romance"] .avatar {
-  background: linear-gradient(135deg,#ed8db5,#bd5d91,#9d6ab8);
-}
-
-body[data-theme="romance"] .primary-btn,
-body[data-theme="romance"] .send-btn {
-  color: #fff;
-  background: linear-gradient(135deg,#ed8db5,#bd5d91);
-}
-
-body[data-theme="romance"] .chat-tab.active {
-  background: rgba(237,141,181,.15);
-  color: #f3a3c5;
-}
-
-body[data-theme="romance"] .chat-item.selected {
-  background: #422b43;
-}
-
-body[data-theme="romance"] .outgoing .message-bubble {
-  background: #743b61;
-  color: #fff0f5;
-}
-
-body[data-theme="romance"] .incoming .message-bubble {
-  background: #422b43;
-  color: #fff0f5;
-}
-
-body[data-theme="romance"] .message-bubble {
-  border-radius: 17px;
-}
-
 /* =========================================
    THEME TRANSITIONS
 ========================================= */
@@ -1481,121 +1231,425 @@ input:focus-visible {
   }
 }
 
-/* WhatsApp-inspired default */
+/* =========================================
+   THREE-OPTION THEMES
+========================================= */
 
-body[data-theme="whatsapp"] {
-  --wallpaper-opacity: .045;
+body[data-theme="male"] {
+  --wa-bg: #09111b;
+  --wa-sidebar: #0d1724;
+  --wa-panel: #152232;
+  --wa-panel-soft: #1c2a3a;
+  --wa-border: rgba(184,203,220,.09);
+  --wa-text: #e8edf2;
+  --wa-muted: #91a0ad;
+  --wa-green: #6d879e;
+  --wa-green-dark: #526a7d;
+  --wa-bubble-in: #182634;
+  --wa-bubble-out: #26384a;
+  --wa-input: #1a2735;
+  --wa-accent-soft: rgba(109,135,158,.12);
+  --wallpaper-pattern: "◈       ⚡       🎧       ◇\A     🚀       🎮       ⚽\A 💻       ◆       ◌       🎵";
 }
 
-body[data-theme="whatsapp"] .chat-sidebar {
-  flex-basis: 31%;
-  min-width: 320px;
+body[data-theme="female"] {
+  --wa-bg: #fbf7fc;
+  --wa-sidebar: #f5edf8;
+  --wa-panel: #fffaff;
+  --wa-panel-soft: #efe3f4;
+  --wa-border: rgba(153,112,168,.13);
+  --wa-text: #4c3954;
+  --wa-muted: #977fa0;
+  --wa-green: #c58bcf;
+  --wa-green-dark: #a96ab8;
+  --wa-bubble-in: #ffffff;
+  --wa-bubble-out: #eedff3;
+  --wa-input: #fffaff;
+  --wa-accent-soft: rgba(197,139,207,.14);
+  --wallpaper-pattern: "🌸       ♡       ✿       ✨\A     🦋       🌷       🎀\A 💗       ★       🌼       ❀";
 }
 
-body[data-theme="whatsapp"] .sidebar-header,
-body[data-theme="whatsapp"] .conversation-header {
-  min-height: 64px;
-  padding: 0 16px;
+body[data-theme="kids"] {
+  --wa-bg: #fffaf0;
+  --wa-sidebar: #fff3db;
+  --wa-panel: #ffffff;
+  --wa-panel-soft: #ffe9c7;
+  --wa-border: rgba(128,86,35,.12);
+  --wa-text: #4b3b50;
+  --wa-muted: #927c91;
+  --wa-green: #ff8a65;
+  --wa-green-dark: #e85e89;
+  --wa-bubble-in: #ffffff;
+  --wa-bubble-out: #ffe2c9;
+  --wa-input: #fffaf2;
+  --wa-accent-soft: rgba(255,138,101,.15);
+  --wallpaper-pattern: "🧸       ⭐       🎈       😊\A     🌈       🧩       💛\A 🎨       🦄       🍭       🌟";
 }
 
-body[data-theme="whatsapp"] .brand-icon,
-body[data-theme="whatsapp"] .avatar,
-body[data-theme="whatsapp"] .app-logo,
-body[data-theme="whatsapp"] .welcome-logo {
-  background: var(--wa-green);
+body[data-theme="male"] .avatar,
+body[data-theme="male"] .app-logo,
+body[data-theme="male"] .brand-icon,
+body[data-theme="male"] .welcome-logo,
+body[data-theme="female"] .avatar,
+body[data-theme="female"] .app-logo,
+body[data-theme="female"] .brand-icon,
+body[data-theme="female"] .welcome-logo,
+body[data-theme="kids"] .avatar,
+body[data-theme="kids"] .app-logo,
+body[data-theme="kids"] .brand-icon,
+body[data-theme="kids"] .welcome-logo {
   box-shadow: none;
 }
 
-body[data-theme="whatsapp"] .profile-strip {
-  margin: 8px 16px 4px;
-  padding: 8px 0;
-  border: 0;
-  border-bottom: 1px solid var(--wa-border);
-  border-radius: 0;
-  background: transparent;
+#snapin-theme-decoration {
+  opacity: .035;
 }
 
-body[data-theme="whatsapp"] .search-wrap {
-  height: 38px;
-  margin: 8px 12px 10px;
-  border: 0;
-  border-radius: 8px;
-  background: var(--wa-panel-soft);
+body[data-theme="female"] #snapin-theme-decoration,
+body[data-theme="kids"] #snapin-theme-decoration {
+  opacity: .05;
 }
 
-body[data-theme="whatsapp"] .chat-tabs {
-  gap: 12px;
-  padding-bottom: 8px;
+/* =========================================
+   TAB PANELS AND NEW FEATURE UI
+========================================= */
+
+.tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 0;
 }
 
-body[data-theme="whatsapp"] .chat-tab {
-  height: 40px;
-  border: 0;
-  border-bottom: 2px solid transparent;
-  border-radius: 0;
-}
-
-body[data-theme="whatsapp"] .chat-tab.active {
-  border-bottom-color: var(--wa-green);
-  background: transparent;
-}
-
-body[data-theme="whatsapp"] .chat-item:hover,
-body[data-theme="whatsapp"] .chat-item.selected {
-  background: var(--wa-panel);
-  transform: none;
-}
-
-body[data-theme="whatsapp"] .welcome-panel {
-  background: var(--wa-bg);
-}
-
-body[data-theme="whatsapp"] .welcome-orbit {
+.tab-panel.hidden {
   display: none;
 }
 
-body[data-theme="whatsapp"] #snapin-theme-decoration {
-  opacity: .04;
+.section-empty {
+  margin: 55px 20px;
+  text-align: center;
+  color: var(--wa-muted);
 }
 
-body[data-theme="whatsapp"] .message-bubble {
-  border-radius: 8px;
-  box-shadow: none;
+.section-empty strong {
+  display: block;
+  margin-bottom: 8px;
+  color: var(--wa-text);
+  font-size: 14px;
 }
 
-body[data-theme="whatsapp"] .message-bubble p {
-  line-height: 1.45;
+.update-card,
+.call-history-card,
+.friend-card,
+.notification-card {
+  border-bottom: 1px solid var(--wa-border);
 }
 
-body[data-theme="whatsapp"] .composer {
-  min-height: 68px;
-  padding: 10px 16px;
-  background: var(--wa-bg);
+.update-card {
+  margin: 0 10px 10px;
+  padding: 13px;
+  border: 1px solid var(--wa-border);
+  border-radius: 12px;
+  background: var(--wa-panel);
 }
 
-body[data-theme="whatsapp"] .composer input {
-  border: 0;
+.update-card img {
+  width: 100%;
+  max-height: 260px;
+  margin-top: 10px;
+  border-radius: 9px;
+  object-fit: cover;
+}
+
+.call-history-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.call-history-card .avatar {
+  width: 40px;
+  height: 40px;
+}
+
+.call-history-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.call-history-content strong,
+.call-history-content span,
+.call-history-content small {
+  display: block;
+}
+
+.call-history-content span,
+.call-history-content small {
+  margin-top: 3px;
+  color: var(--wa-muted);
+  font-size: 10px;
+}
+
+.profile-search-form,
+.profile-edit-grid,
+.profile-full-field,
+.password-change-panel,
+.profile-custom-details {
+  margin-top: 14px;
+}
+
+.profile-modal-content,
+.incoming-call-content {
+  width: min(520px, calc(100vw - 28px));
+}
+
+.profile-modal-scroll {
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+}
+
+.profile-search-form {
+  display: flex;
+  gap: 8px;
+}
+
+.profile-search-form input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid var(--wa-border);
+  border-radius: 10px;
+  color: var(--wa-text);
+  background: var(--wa-input);
+}
+
+.profile-search-form .primary-btn {
+  width: 110px;
+  margin-top: 0;
+}
+
+.profile-list {
+  margin-top: 14px;
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.profile-search-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--wa-border);
+}
+
+.profile-search-card .avatar,
+.incoming-call-avatar {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.profile-search-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.profile-search-info strong,
+.profile-search-info span {
+  display: block;
+}
+
+.profile-search-info strong {
+  font-size: 13px;
+}
+
+.profile-search-info span {
+  margin-top: 4px;
+  color: var(--wa-muted);
+  font-size: 11px;
+}
+
+.profile-search-card button {
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1px solid var(--wa-border);
+  border-radius: 9px;
+  background: var(--wa-panel-soft);
+  font-size: 11px;
+}
+
+.profile-edit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.profile-edit-grid label,
+.profile-full-field,
+.password-change-panel label {
+  color: var(--wa-muted);
+  font-size: 11px;
+}
+
+.profile-edit-grid input,
+.profile-full-field textarea,
+.profile-full-field input,
+.password-change-panel input {
+  width: 100%;
+  margin-top: 7px;
+  border: 1px solid var(--wa-border);
+  border-radius: 9px;
+  color: var(--wa-text);
+  background: var(--wa-input);
+  outline: none;
+}
+
+.profile-edit-grid input,
+.password-change-panel input,
+.profile-full-field input {
+  height: 43px;
+  padding: 0 10px;
+}
+
+.profile-full-field textarea {
+  padding: 10px;
+  resize: vertical;
+}
+
+.profile-full-field {
+  display: block;
+}
+
+.profile-custom-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.profile-custom-header .secondary-btn,
+.password-change-panel .secondary-btn {
+  width: auto;
+  min-height: 38px;
+  margin-top: 0;
+  padding: 0 11px;
+  border: 1px solid var(--wa-border);
   border-radius: 9px;
   background: var(--wa-panel-soft);
 }
 
-body[data-theme="whatsapp"] .composer input:focus {
-  border: 0;
+.custom-detail-row {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr auto;
+  gap: 7px;
+  align-items: end;
+  margin-bottom: 8px;
 }
 
-body[data-theme="whatsapp"] .primary-btn,
-body[data-theme="whatsapp"] .send-btn {
-  color: #fff;
-  background: var(--wa-green-dark);
-  box-shadow: none;
+.custom-detail-row input {
+  width: 100%;
+  height: 40px;
+  padding: 0 8px;
+  border: 1px solid var(--wa-border);
+  border-radius: 8px;
+  color: var(--wa-text);
+  background: var(--wa-input);
+}
+
+.custom-detail-row button {
+  width: 38px;
+  height: 40px;
+  border: 1px solid var(--wa-border);
+  border-radius: 8px;
+  background: var(--wa-panel-soft);
+}
+
+.password-change-panel {
+  padding-top: 14px;
+  border-top: 1px solid var(--wa-border);
+}
+
+.password-change-panel h4 {
+  margin-bottom: 10px;
+  color: var(--wa-text);
+}
+
+.password-change-panel label,
+.password-change-panel button {
+  display: block;
+  margin-top: 10px;
+}
+
+.incoming-call-content {
+  text-align: center;
+}
+
+.incoming-call-avatar {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+}
+
+.incoming-call-content p {
+  margin-top: 7px;
+  color: var(--wa-muted);
+}
+
+.incoming-call-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.incoming-call-actions button {
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+}
+
+.chat-item-profile {
+  width: 44px;
+  height: 44px;
+  object-fit: cover;
+  border-radius: 50%;
+  background: var(--wa-green);
+}
+
+.message-image {
+  max-width: min(280px, 70vw);
+  max-height: 280px;
+  margin-top: 7px;
+  border-radius: 8px;
+  object-fit: cover;
+}
+
+.message-status {
+  color: var(--wa-muted);
+  font-size: 9px;
+}
+
+.message-status.failed {
+  color: #ff7d7d;
 }
 
 @media (max-width: 760px) {
-  body[data-theme="whatsapp"] .chat-sidebar {
-    min-width: 0;
+  .profile-edit-grid {
+    grid-template-columns: 1fr;
   }
 
-  body[data-theme="whatsapp"] .composer {
-    padding: 9px;
+  .custom-detail-row {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-search-form {
+    flex-direction: column;
+  }
+
+  .profile-search-form .primary-btn {
+    width: 100%;
   }
 }

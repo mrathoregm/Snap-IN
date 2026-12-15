@@ -97,10 +97,18 @@
           <div class="sidebar-actions">
 
             <button
+              id="friend-search-btn-new"
               class="icon-btn"
               type="button"
-              aria-label="New chat"
+              aria-label="Find friends"
             >＋</button>
+
+            <button
+              id="profile-btn"
+              class="icon-btn"
+              type="button"
+              aria-label="Edit profile"
+            >●</button>
 
             <button
               id="settings-btn"
@@ -162,15 +170,15 @@
         <!-- MAIN NAVIGATION -->
         <nav class="chat-tabs" aria-label="Main navigation">
 
-          <button class="chat-tab active" type="button">
+          <button class="chat-tab active" type="button" data-tab="chats">
             Chats
           </button>
 
-          <button class="chat-tab" type="button">
+          <button class="chat-tab" type="button" data-tab="updates">
             Updates
           </button>
 
-          <button class="chat-tab" type="button">
+          <button class="chat-tab" type="button" data-tab="calls">
             Calls
           </button>
 
@@ -187,11 +195,14 @@
 
           <div class="empty-chat-list">
             <div class="empty-chat-icon">✦</div>
-            <strong>No conversations yet</strong>
+            <strong>No chats yet</strong>
             <p>Your chats will appear here.</p>
           </div>
 
         </div>
+
+        <div class="tab-panel hidden" id="updates-panel"></div>
+        <div class="tab-panel hidden" id="calls-panel"></div>
 
         <!-- BOTTOM NAVIGATION REMOVED -->
 
@@ -242,12 +253,14 @@
             <div class="conversation-actions">
 
               <button
+                id="start-audio-call-header"
                 class="icon-btn"
                 type="button"
                 aria-label="Audio call"
               >☎</button>
 
               <button
+                id="start-video-call-header"
                 class="icon-btn"
                 type="button"
                 aria-label="Video call"
@@ -298,6 +311,20 @@
               type="text"
               placeholder="Type a message"
             >
+
+            <input
+              id="message-image-input"
+              class="hidden"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+            >
+
+            <button
+              id="attach-message-image-btn"
+              class="composer-icon"
+              type="button"
+              aria-label="Attach image"
+            >＋</button>
 
             <button
               class="composer-icon"
@@ -466,6 +493,14 @@
         </button>
 
         <button
+          id="camera-toggle-btn"
+          class="secondary-btn"
+          type="button"
+        >
+          Camera Off
+        </button>
+
+        <button
           id="end-call-btn"
           class="danger-btn"
           type="button"
@@ -475,6 +510,110 @@
 
       </div>
 
+    </div>
+
+    <div id="friend-search-modal" class="modal hidden">
+      <div class="modal-content profile-modal-content">
+        <div class="modal-header">
+          <h3>Find Friends</h3>
+          <button id="close-friend-search-btn" class="icon-btn" type="button">✕</button>
+        </div>
+        <div class="profile-search-form">
+          <input
+            id="friend-search-input-modal"
+            type="search"
+            placeholder="Search by username"
+            autocomplete="off"
+          >
+          <button id="friend-search-submit-btn" class="primary-btn" type="button">
+            Search
+          </button>
+        </div>
+        <div id="friend-search-modal-results" class="profile-list"></div>
+      </div>
+    </div>
+
+    <div id="profile-modal" class="modal hidden">
+      <div class="modal-content profile-modal-content profile-modal-scroll">
+        <div class="modal-header">
+          <h3>Edit Profile</h3>
+          <button id="close-profile-btn" class="icon-btn" type="button">✕</button>
+        </div>
+
+        <div class="profile-edit-grid">
+          <label>First Name
+            <input id="profile-first-name" type="text" maxlength="60">
+          </label>
+          <label>Last Name
+            <input id="profile-last-name" type="text" maxlength="60">
+          </label>
+          <label>Date of Birth
+            <input id="profile-dob" type="date">
+          </label>
+          <label>Status
+            <input id="profile-status" type="text" maxlength="120" placeholder="Available">
+          </label>
+        </div>
+
+        <label class="profile-full-field">Bio or About
+          <textarea id="profile-bio" maxlength="500" rows="4"></textarea>
+        </label>
+
+        <label class="profile-full-field">Profile Picture
+          <input id="profile-picture-input" type="file" accept="image/jpeg,image/png,image/webp">
+        </label>
+
+        <div class="profile-custom-details">
+          <div class="profile-custom-header">
+            <strong>Custom Details</strong>
+            <button id="add-custom-detail-btn" class="secondary-btn" type="button">+ Add Details</button>
+          </div>
+          <div id="custom-details-list"></div>
+        </div>
+
+        <button id="save-profile-btn" class="primary-btn" type="button">Save Profile</button>
+
+        <div class="password-change-panel">
+          <h4>Change Password</h4>
+          <label>Email
+            <input id="password-change-email" type="email" autocomplete="email">
+          </label>
+          <button id="request-password-otp-btn" class="secondary-btn" type="button">
+            Send verification code
+          </button>
+          <div id="password-otp-fields" class="hidden">
+            <label>Verification code
+              <input id="password-otp" type="text" inputmode="numeric" autocomplete="one-time-code">
+            </label>
+            <button id="verify-password-otp-btn" class="secondary-btn" type="button">
+              Verify code
+            </button>
+          </div>
+          <div id="password-new-fields" class="hidden">
+            <label>New password
+              <input id="new-password" type="password" autocomplete="new-password">
+            </label>
+            <label>Confirm new password
+              <input id="confirm-new-password" type="password" autocomplete="new-password">
+            </label>
+            <button id="update-password-btn" class="secondary-btn" type="button">
+              Update Password
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="incoming-call-modal" class="modal hidden">
+      <div class="modal-content incoming-call-content">
+        <img id="incoming-call-avatar" alt="" class="incoming-call-avatar">
+        <h3 id="incoming-call-name">Incoming call</h3>
+        <p id="incoming-call-type">Audio call</p>
+        <div class="incoming-call-actions">
+          <button id="decline-call-btn" class="danger-btn" type="button">Decline</button>
+          <button id="accept-call-btn" class="primary-btn" type="button">Accept</button>
+        </div>
+      </div>
     </div>
 
   </div>
