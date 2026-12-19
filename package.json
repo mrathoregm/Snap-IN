@@ -1,6 +1,9 @@
 {
   "name": "snap-in",
   "version": "1.0.0",
+  "scripts": {
+    "build": "echo 'build'"
+  },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "@google/generative-ai": "^0.21.0"
