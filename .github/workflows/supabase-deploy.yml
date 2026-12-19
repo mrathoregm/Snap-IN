@@ -26,7 +26,7 @@ jobs:
 
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-
+          PGPASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
           SUPABASE_PROJECT_ID: qxmrjwugyoqxnvtruznd
 
         run: |
