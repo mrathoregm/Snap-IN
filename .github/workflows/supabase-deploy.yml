@@ -18,5 +18,5 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
         run: |
-          supabase link --project-ref $PROJECT_ID
+          supabase link --project-ref ${{ secrets.SUPABASE_PROJECT_ID }}
           supabase db push --yes --remote
