@@ -134,7 +134,7 @@ alter table public.call_signals enable row level security;
 
 -- 4) Replace the public profile view without dropping it (avoids dependency breakage).
 create or replace view public.public_profiles
-with (security_barrier = true) as
+with (security_invoker = true) as
 select id, username, display_name, first_name, last_name, status,
        bio, profile_picture_url, is_private
 from public.profiles
@@ -155,11 +155,20 @@ drop policy if exists "Users can update own profile" on public.profiles;
 drop policy if exists snapin_profiles_update_own on public.profiles;
 drop policy if exists "Users can insert own profile" on public.profiles;
 
--- Direct table access is restricted to the owner. Other users use the
--- filtered public_profiles view, which exposes only non-sensitive columns.
+-- RLS permits only public profiles, accepted friends, and the user's own row.
+-- Column grants below prevent exposure of email, DOB, and custom private fields.
 create policy snapin_profiles_select on public.profiles
 for select to authenticated
-using ((select auth.uid()) = id);
+using (
+  (select auth.uid()) = id
+  or coalesce(is_private, true) = false
+  or exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = profiles.id)
+        or (fr.receiver_id = (select auth.uid()) and fr.sender_id = profiles.id))
+  )
+);
 create policy snapin_profiles_update on public.profiles
 for update to authenticated
 using ((select auth.uid()) = id)
@@ -465,7 +474,16 @@ as $$
   where p.id = (select auth.uid())
   limit 1;
 $$;
-revoke all on function public.get_my_profile() from public, anon;
+-- This narrowly-scoped SECURITY DEFINER RPC returns only the caller's own row.
+-- The empty search_path and explicit auth.uid() predicate prevent object shadowing
+-- and cross-user reads. Direct table reads remain limited by column grants.
+alter function public.get_my_profile() security definer;
+revoke all on function public.get_my_profile() from public, anon, authenticated;
 grant execute on function public.get_my_profile() to authenticated;
+
+revoke select on table public.profiles from anon, authenticated;
+grant select (id, username, display_name, first_name, last_name, status,
+              bio, profile_picture_url, avatar_url, is_private, created_at)
+on public.profiles to authenticated;
 
 commit;
