@@ -619,7 +619,7 @@ saveProfileBtn?.addEventListener("click", async () => {
           title: item.title.trim(),
           value: item.value.trim(),
           visibility: item.visibility === "private" ? "private" : "public",
-          visible: item.visibility !== "private"
+          visible: true
         })),
       updated_at: new Date().toISOString()
     };
@@ -1328,7 +1328,7 @@ async function openPublicProfile(userId) {
       .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${userId}),and(sender_id.eq.${userId},receiver_id.eq.${currentUser.id})`)
       .maybeSingle();
     if (relationshipError) throw relationshipError;
-    const visibleDetails = getCustomDetails(profile).filter(detail => detail && detail.visible !== false && detail.title && detail.value);
+    const visibleDetails = getCustomDetails(profile).filter(detail => detail && detail.title && detail.value);
     const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.display_name || "";
     const photo = getProfilePicture(profile);
     const row = (label, value) => value
