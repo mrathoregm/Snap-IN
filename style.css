@@ -1920,3 +1920,87 @@ img.my-avatar { object-fit: cover; }
   overflow-wrap: anywhere;
   color: var(--wa-text);
 }
+
+
+/* Incoming friend requests pinned above chats */
+.chat-friend-requests {
+  margin: 0 0 10px;
+  padding: 10px;
+  border-bottom: 1px solid var(--wa-border);
+  background: rgba(80, 145, 210, 0.055);
+}
+.chat-request-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--wa-text);
+  font-size: 11px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+.chat-request-heading span {
+  color: var(--wa-accent, #6aa9ff);
+  font-size: 9px;
+}
+.friend-request-chat-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 7px;
+  border: 1px solid var(--wa-border);
+  border-radius: 10px;
+  background: var(--wa-panel, rgba(255,255,255,.03));
+}
+.friend-request-chat-item + .friend-request-chat-item {
+  margin-top: 7px;
+}
+.friend-request-chat-avatar {
+  display: grid;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(80,145,210,.18);
+  color: var(--wa-accent, #6aa9ff);
+  font-size: 22px;
+  font-weight: 700;
+}
+.friend-request-chat-content {
+  flex: 1;
+  min-width: 0;
+}
+.friend-request-chat-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.friend-request-chat-top strong {
+  color: var(--wa-text);
+  font-size: 12px;
+}
+.friend-request-chat-top time,
+.friend-request-chat-content > span,
+.friend-request-chat-content > small {
+  color: var(--wa-muted);
+  font-size: 9px;
+}
+.friend-request-chat-content > span,
+.friend-request-chat-content > small {
+  display: block;
+  margin-top: 3px;
+}
+.friend-request-chat-actions {
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+}
+.friend-request-chat-actions button {
+  min-height: 28px;
+  padding: 4px 10px;
+  font-size: 10px;
+}
