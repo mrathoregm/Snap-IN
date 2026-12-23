@@ -36,6 +36,8 @@ const privacySelect = $("privacy-select");
 const toggleDeviceMode = $("toggle-device-mode");
 const enableNotifBtn = $("enable-notif-btn");
 const logoutBtn = $("logout-btn");
+const appUpdateBtn = $("app-update-btn");
+const appUpdateStatus = $("app-update-status");
 
 const postContentInput = $("post-content-input");
 const postImageInput = $("post-image-input");
@@ -394,6 +396,8 @@ function openProfileEditor() {
   $("profile-last-name").value = currentProfile?.last_name || "";
   $("profile-dob").value = currentProfile?.date_of_birth || "";
   $("profile-status").value = currentProfile?.status || "";
+  $("profile-location").value = currentProfile?.location || "";
+  $("profile-phone-number").value = currentProfile?.phone_number || "";
   $("profile-bio").value = currentProfile?.bio || "";
   $("profile-picture-input").value = "";
   $("profile-emoji-input").value = getProfileEmoji(currentProfile);
@@ -476,10 +480,16 @@ saveProfileBtn?.addEventListener("click", async () => {
       last_name: $("profile-last-name")?.value.trim() || null,
       date_of_birth: $("profile-dob")?.value || null,
       status: $("profile-status")?.value.trim() || null,
+      location: $("profile-location")?.value.trim() || null,
+      phone_number: $("profile-phone-number")?.value.trim() || null,
       bio: $("profile-bio")?.value.trim() || null,
       custom_details: customProfileDetails.filter(item => item.title.trim() && item.value.trim()),
       updated_at: new Date().toISOString()
     };
+    const mobileNumber = updates.phone_number || "";
+    if (mobileNumber && !/^\+?[0-9\s()-]{7,20}$/.test(mobileNumber)) {
+      throw new Error("Enter a valid mobile number (7–15 digits, with optional + country code).");
+    }
     const file = $("profile-picture-input")?.files?.[0];
     const selectedEmoji = $("profile-emoji-input")?.value.trim() || "";
     if (file) {
@@ -676,6 +686,43 @@ document.addEventListener("click", event => {
   }
 });
 
+
+/* APP UPDATE CHECK */
+
+appUpdateBtn?.addEventListener("click", async () => {
+  const oldLabel = appUpdateBtn.textContent;
+  appUpdateBtn.disabled = true;
+  appUpdateBtn.textContent = "Checking...";
+  if (appUpdateStatus) appUpdateStatus.textContent = "Checking for a newer version...";
+  try {
+    const response = await fetch("./index.html?update-check=" + Date.now(), { cache: "no-store" });
+    if (!response.ok) throw new Error("Could not check the latest app version.");
+    const latestHtml = await response.text();
+    const parsed = new DOMParser().parseFromString(latestHtml, "text/html");
+    const latestScript = parsed.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
+    const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
+    if (!latestScript) throw new Error("Latest app version information is unavailable.");
+    if (latestScript !== currentScript) {
+      if (appUpdateStatus) appUpdateStatus.textContent = "A new version is available.";
+      if (confirm("A new Snap IN update is available. Update now?")) {
+        const version = latestScript.split("?")[1] || Date.now();
+        window.location.replace("./index.html?app-update=" + encodeURIComponent(version));
+        return;
+      }
+    } else {
+      if (appUpdateStatus) appUpdateStatus.textContent = "You are using the latest version.";
+      showMessage("Snap IN is already up to date.");
+    }
+  } catch (error) {
+    console.error("App update check failed:", error);
+    if (appUpdateStatus) appUpdateStatus.textContent = "Update check failed. Please try again.";
+    showMessage(error.message || "Could not check for updates.");
+  } finally {
+    appUpdateBtn.disabled = false;
+    appUpdateBtn.textContent = oldLabel;
+  }
+});
+
 /* 12. DEVICE MODE */
 
 toggleDeviceMode?.addEventListener("click", () => {
@@ -769,7 +816,7 @@ async function searchFriends() {
     // It is available to signed-in users, including accounts set to private.
     const { data, error } = await supabaseClient
       .from("user_directory")
-      .select("id, username, display_name")
+      .select("id, username, display_name, first_name, last_name, location, created_at")
       .ilike("username", `%${term}%`)
       .neq("id", currentUser.id)
       .order("username", { ascending: true })
@@ -803,24 +850,26 @@ async function searchFriends() {
       if (relationship?.status === "accepted") {
         actionMarkup = '<button type="button" disabled>Friends</button>';
       } else if (relationship?.status === "pending" && relationship.sender_id === currentUser.id) {
-        actionMarkup = '<button type="button" disabled>Request Sent</button>';
+        actionMarkup = `<button type="button" class="danger-btn" data-cancel-request="${escapeHTML(relationship.id)}">Cancel Request</button>`;
       } else if (relationship?.status === "pending" && relationship.receiver_id === currentUser.id) {
         actionMarkup = `
           <div class="friend-request-actions">
             <button type="button" data-accept-request="${escapeHTML(relationship.id)}">Accept</button>
             <button type="button" class="danger-btn" data-reject-request="${escapeHTML(relationship.id)}">Decline</button>
           </div>`;
-      } else if (relationship?.status === "rejected") {
-        actionMarkup = '<button type="button" disabled>Request Declined</button>';
+      } else if (relationship?.status === "rejected" && relationship.sender_id === currentUser.id) {
+        actionMarkup = `<button type="button" data-resend-request="${escapeHTML(relationship.id)}" data-resend-user="${escapeHTML(profile.id)}">Resend Request</button>`;
       }
 
+      const joined = profile.created_at ? new Date(profile.created_at).toLocaleDateString() : "Not available";
       return `
         <div class="profile-search-card">
           ${renderAvatar(profile, "avatar")}
           <div class="profile-search-info">
             <strong>${escapeHTML(getDisplayName(profile))}</strong>
             <span>@${escapeHTML(profile.username || "user")}</span>
-            <small class="profile-user-id">User ID: ${escapeHTML(profile.id)}</small>
+            <small>${profile.location ? "📍 " + escapeHTML(profile.location) : "Location not added"} · Joined ${escapeHTML(joined)}</small>
+            <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(profile.id)}">View Profile</button>
           </div>
           ${actionMarkup}
         </div>`;
@@ -848,22 +897,52 @@ async function handleFriendSearchResultClick(event) {
   const sendButton = event.target.closest("[data-send-request]");
   const acceptButton = event.target.closest("[data-accept-request]");
   const rejectButton = event.target.closest("[data-reject-request]");
-  if ((!sendButton && !acceptButton && !rejectButton) || !currentUser) return;
+  const cancelButton = event.target.closest("[data-cancel-request]");
+  const resendButton = event.target.closest("[data-resend-request]");
+  const viewButton = event.target.closest("[data-view-profile]");
+  if (viewButton) {
+    await openPublicProfile(viewButton.dataset.viewProfile);
+    return;
+  }
+  if ((!sendButton && !acceptButton && !rejectButton && !cancelButton && !resendButton) || !currentUser) return;
 
-  const clickedButton = sendButton || acceptButton || rejectButton;
+  const clickedButton = sendButton || acceptButton || rejectButton || cancelButton || resendButton;
   clickedButton.disabled = true;
 
   try {
-    if (sendButton) {
+    if (sendButton || resendButton) {
+      if (resendButton) {
+        const { error: deleteError } = await supabaseClient
+          .from("friend_requests")
+          .delete()
+          .eq("id", resendButton.dataset.resendRequest)
+          .eq("sender_id", currentUser.id)
+          .eq("status", "rejected");
+        if (deleteError) throw deleteError;
+      }
+      const receiverId = sendButton
+        ? sendButton.dataset.sendRequest
+        : resendButton.dataset.resendUser;
       const { error } = await supabaseClient
         .from("friend_requests")
         .insert({
           sender_id: currentUser.id,
-          receiver_id: sendButton.dataset.sendRequest,
+          receiver_id: receiverId,
           status: "pending"
         });
       if (error) throw error;
-      showMessage("Friend request sent.");
+      showMessage(resendButton ? "A new friend request has been sent." : "Friend request sent.");
+    }
+
+    if (cancelButton) {
+      const { error } = await supabaseClient
+        .from("friend_requests")
+        .delete()
+        .eq("id", cancelButton.dataset.cancelRequest)
+        .eq("sender_id", currentUser.id)
+        .eq("status", "pending");
+      if (error) throw error;
+      showMessage("Friend request cancelled.");
     }
 
     if (acceptButton || rejectButton) {
@@ -895,59 +974,128 @@ friendSearchModalResults?.addEventListener("click", handleFriendSearchResultClic
 friendRequestsModalContainer?.addEventListener("click", handleFriendSearchResultClick);
 friendRequestsContainer?.addEventListener("click", handleFriendSearchResultClick);
 
+
+/* PUBLIC PROFILE DETAILS */
+
+const publicProfileModal = $("public-profile-modal");
+const publicProfileDetails = $("public-profile-details");
+$("close-public-profile-btn")?.addEventListener("click", () => publicProfileModal?.classList.add("hidden"));
+publicProfileModal?.addEventListener("click", event => {
+  if (event.target === publicProfileModal) publicProfileModal.classList.add("hidden");
+});
+
+async function openPublicProfile(userId) {
+  if (!userId || !currentUser || !publicProfileModal || !publicProfileDetails) return;
+  publicProfileDetails.innerHTML = '<p class="empty-message">Loading profile...</p>';
+  publicProfileModal.classList.remove("hidden");
+  try {
+    const { data: profile, error } = await supabaseClient
+      .from("user_directory")
+      .select("id, username, display_name, first_name, last_name, location, created_at")
+      .eq("id", userId)
+      .maybeSingle();
+    if (error) throw error;
+    if (!profile) throw new Error("Profile details are not available.");
+    const joined = profile.created_at
+      ? new Date(profile.created_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })
+      : "Not available";
+    publicProfileDetails.innerHTML = `
+      <div class="public-profile-name">${escapeHTML(getDisplayName(profile))}</div>
+      <div class="public-profile-row"><span>Username</span><strong>@${escapeHTML(profile.username || "user")}</strong></div>
+      <div class="public-profile-row"><span>Full Name</span><strong>${escapeHTML([profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.display_name || "Not added")}</strong></div>
+      <div class="public-profile-row"><span>Location</span><strong>${escapeHTML(profile.location || "Not added")}</strong></div>
+      <div class="public-profile-row"><span>Member Since</span><strong>${escapeHTML(joined)}</strong></div>
+    `;
+  } catch (error) {
+    console.error("Public profile loading failed:", error);
+    publicProfileDetails.innerHTML = `<p class="empty-message">${escapeHTML(error.message || "Could not load profile.")}</p>`;
+  }
+}
+
 /* 16. FRIEND REQUESTS */
 
 async function loadFriendRequests() {
   if (!currentUser) return;
 
-  const { data, error } = await supabaseClient
-    .from("friend_requests")
-    .select("id, sender_id, created_at")
-    .eq("receiver_id", currentUser.id)
-    .eq("status", "pending")
-    .order("created_at", { ascending: false });
-
-  if (error) throw error;
+  const [{ data: incoming, error: incomingError }, { data: outgoing, error: outgoingError }] = await Promise.all([
+    supabaseClient.from("friend_requests")
+      .select("id, sender_id, created_at")
+      .eq("receiver_id", currentUser.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false }),
+    supabaseClient.from("friend_requests")
+      .select("id, receiver_id, created_at")
+      .eq("sender_id", currentUser.id)
+      .eq("status", "pending")
+      .order("created_at", { ascending: false })
+  ]);
+  if (incomingError) throw incomingError;
+  if (outgoingError) throw outgoingError;
 
   const target = friendRequestsModalContainer || friendRequestsContainer;
-  if (!data?.length) {
+  const incomingIds = (incoming || []).map(item => item.sender_id);
+  if (!incomingIds.length) {
     showEmpty(target, "No pending friend requests.");
-    if (friendRequestsContainer && friendRequestsContainer !== target) {
-      showEmpty(friendRequestsContainer, "No pending friend requests.");
-    }
-    return;
+    if (friendRequestsContainer && friendRequestsContainer !== target) showEmpty(friendRequestsContainer, "No pending friend requests.");
+  } else {
+    const { data: profiles, error: profileError } = await supabaseClient
+      .from("user_directory")
+      .select("id, username, display_name, first_name, last_name, location, created_at")
+      .in("id", incomingIds);
+    if (profileError) throw profileError;
+    const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
+    const markup = incoming.map(request => {
+      const profile = profileMap[request.sender_id];
+      const displayName = profile ? getDisplayName(profile) : "Snap IN user";
+      const location = profile?.location ? "📍 " + escapeHTML(profile.location) : "Location not added";
+      const joined = profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : "Not available";
+      return `
+        <div class="friend-card incoming-friend-card">
+          <div class="incoming-friend-info">
+            <strong>${escapeHTML(displayName)}</strong>
+            <span>@${escapeHTML(profile?.username || "unknown")}</span>
+            <small>${location} · Joined ${escapeHTML(joined)}</small>
+            <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(request.sender_id)}">View Profile</button>
+          </div>
+          <div class="friend-request-actions">
+            <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
+            <button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button>
+          </div>
+        </div>`;
+    }).join("");
+    if (target) target.innerHTML = markup;
+    if (friendRequestsContainer && friendRequestsContainer !== target) friendRequestsContainer.innerHTML = markup;
   }
 
-  const senderIds = data.map(item => item.sender_id);
-  const { data: profiles, error: profileError } = await supabaseClient
-    .from("user_directory")
-    .select("id, username, display_name")
-    .in("id", senderIds);
-
-  if (profileError) throw profileError;
-
-  const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
-  const markup = data.map(request => {
-    const profile = profileMap[request.sender_id];
-    const username = profile?.username || "unknown";
-    const displayName = profile ? getDisplayName(profile) : "Snap IN user";
-    return `
-      <div class="friend-card incoming-friend-card">
-        <div class="incoming-friend-info">
-          <strong>${escapeHTML(displayName)}</strong>
-          <span>@${escapeHTML(username)}</span>
-          <small class="profile-user-id">User ID: ${escapeHTML(request.sender_id)}</small>
-        </div>
-        <div class="friend-request-actions">
-          <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
-          <button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button>
-        </div>
-      </div>`;
-  }).join("");
-
-  if (target) target.innerHTML = markup;
-  if (friendRequestsContainer && friendRequestsContainer !== target) {
-    friendRequestsContainer.innerHTML = markup;
+  const sentContainer = $("sent-friend-requests-container");
+  const receiverIds = (outgoing || []).map(item => item.receiver_id);
+  if (!receiverIds.length) {
+    showEmpty(sentContainer, "You have no pending sent requests.");
+  } else {
+    const { data: profiles, error: profileError } = await supabaseClient
+      .from("user_directory")
+      .select("id, username, display_name, first_name, last_name, location, created_at")
+      .in("id", receiverIds);
+    if (profileError) throw profileError;
+    const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
+    sentContainer.innerHTML = outgoing.map(request => {
+      const profile = profileMap[request.receiver_id];
+      const displayName = profile ? getDisplayName(profile) : "Snap IN user";
+      const location = profile?.location ? "📍 " + escapeHTML(profile.location) : "Location not added";
+      const joined = profile?.created_at ? new Date(profile.created_at).toLocaleDateString() : "Not available";
+      return `
+        <div class="friend-card incoming-friend-card">
+          <div class="incoming-friend-info">
+            <strong>${escapeHTML(displayName)}</strong>
+            <span>@${escapeHTML(profile?.username || "unknown")}</span>
+            <small>${location} · Joined ${escapeHTML(joined)}</small>
+            <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(request.receiver_id)}">View Profile</button>
+          </div>
+          <div class="friend-request-actions">
+            <button type="button" class="danger-btn" data-cancel-request="${escapeHTML(request.id)}">Cancel Request</button>
+          </div>
+        </div>`;
+    }).join("");
   }
 }
 
