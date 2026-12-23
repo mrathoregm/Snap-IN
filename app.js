@@ -773,6 +773,109 @@ toggleDeviceMode?.addEventListener("click", () => {
   );
 });
 
+/* 12A. NOTIFICATION AND RINGTONE SOUNDS */
+
+let snapAudioContext = null;
+let callRingtoneTimer = null;
+let lastLiveNotificationAt = 0;
+
+function unlockSnapAudio() {
+  try {
+    const AudioCtor = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtor) return;
+    if (!snapAudioContext) snapAudioContext = new AudioCtor();
+    if (snapAudioContext.state === "suspended") snapAudioContext.resume();
+  } catch (error) {
+    console.warn("Snap IN audio could not be unlocked:", error);
+  }
+}
+
+document.addEventListener("pointerdown", unlockSnapAudio, { passive: true });
+document.addEventListener("keydown", unlockSnapAudio);
+
+function playSnapMelody(kind = "notification") {
+  try {
+    unlockSnapAudio();
+    if (!snapAudioContext || snapAudioContext.state !== "running") return;
+    const ctx = snapAudioContext;
+    const now = ctx.currentTime;
+    // Original warm, bell-like melodic chimes (not a single beep).
+    const notes = kind === "call"
+      ? [659.25, 783.99, 987.77, 783.99, 880.00, 1046.50, 987.77]
+      : [783.99, 987.77, 1174.66, 987.77, 1318.51];
+    const spacing = kind === "call" ? 0.19 : 0.15;
+    notes.forEach((frequency, index) => {
+      const start = now + index * spacing;
+      const duration = kind === "call" ? 0.24 : 0.20;
+      const oscillator = ctx.createOscillator();
+      const gain = ctx.createGain();
+      oscillator.type = "sine";
+      oscillator.frequency.setValueAtTime(frequency, start);
+      gain.gain.setValueAtTime(0.0001, start);
+      gain.gain.exponentialRampToValueAtTime(kind === "call" ? 0.105 : 0.075, start + 0.025);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + duration);
+      oscillator.connect(gain);
+      gain.connect(ctx.destination);
+      oscillator.start(start);
+      oscillator.stop(start + duration + 0.015);
+    });
+  } catch (error) {
+    console.warn("Snap IN melody playback failed:", error);
+  }
+}
+
+function startCallRingtone() {
+  stopCallRingtone();
+  playSnapMelody("call");
+  callRingtoneTimer = setInterval(() => {
+    if (!incomingCallSession) {
+      stopCallRingtone();
+      return;
+    }
+    playSnapMelody("call");
+  }, 2600);
+}
+
+function stopCallRingtone() {
+  if (callRingtoneTimer) clearInterval(callRingtoneTimer);
+  callRingtoneTimer = null;
+}
+
+function showSnapSystemNotification(title, body, tag) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  // The OS/browser chooses its configured default notification sound.
+  try {
+    const notification = new Notification(title, {
+      body,
+      tag,
+      icon: "app-icon.png",
+      renotify: false
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  } catch (error) {
+    console.warn("System notification could not be displayed:", error);
+  }
+}
+
+async function handleLiveNotification(payload) {
+  if (!payload || payload.eventType !== "INSERT" || !currentUser) return;
+  const item = payload.new;
+  if (!item || item.recipient_id !== currentUser.id) return;
+  const now = Date.now();
+  if (now - lastLiveNotificationAt < 350) return;
+  lastLiveNotificationAt = now;
+  const title = item.title || "Snap IN";
+  const body = item.message || "You have a new notification.";
+  playSnapMelody("notification");
+  if (document.visibilityState !== "visible") {
+    showSnapSystemNotification(title, body, `snapin-notification-${item.id}`);
+  }
+  await loadNotifications();
+}
+
 /* 13. BROWSER NOTIFICATION PERMISSION */
 
 enableNotifBtn?.addEventListener("click", async () => {
@@ -783,10 +886,14 @@ enableNotifBtn?.addEventListener("click", async () => {
 
   try {
     const permission = await Notification.requestPermission();
-
+    unlockSnapAudio();
+    if (permission === "granted") {
+      showSnapSystemNotification("Snap IN", "Notifications are enabled.", "snapin-permission-test");
+      playSnapMelody("notification");
+    }
     showMessage(
       permission === "granted"
-        ? "Browser notification permission enabled."
+        ? "Notifications enabled. Your phone/computer will use its default system notification sound."
         : "Notification permission was not granted."
     );
 
@@ -2931,7 +3038,7 @@ function subscribeToUpdates() {
       await loadFriends();
     }],
 
-    ["notifications", loadNotifications],
+    ["notifications", handleLiveNotification],
     ["call_sessions", async payload => {
       await handleCallSessionEvent(payload);
     }]
@@ -3010,6 +3117,7 @@ muteBtn?.addEventListener("click", () => {
 });
 
 async function endCurrentCall(updateStatus = true) {
+  stopCallRingtone();
   if (outgoingCallTimeout) {
     clearTimeout(outgoingCallTimeout);
     outgoingCallTimeout = null;
@@ -3401,6 +3509,12 @@ async function handleCallSessionEvent(payload) {
     payload.new?.status === "ringing"
   ) {
     incomingCallSession = payload.new;
+    startCallRingtone();
+    showSnapSystemNotification(
+      "Incoming " + (payload.new.call_type === "video" ? "video call" : "audio call"),
+      "Someone is calling you on Snap IN.",
+      `snapin-call-${payload.new.id}`
+    );
 
     const { data: caller } = await supabaseClient
       .from("public_profiles")
@@ -3429,6 +3543,14 @@ async function handleCallSessionEvent(payload) {
     }
 
     $("incoming-call-modal")?.classList.remove("hidden");
+  }
+
+  if (
+    payload.eventType === "UPDATE" &&
+    incomingCallSession?.id === payload.new?.id &&
+    ["declined", "missed", "ended", "failed", "answered"].includes(payload.new.status)
+  ) {
+    stopCallRingtone();
   }
 
   if (
@@ -3468,6 +3590,7 @@ async function handleCallSessionEvent(payload) {
 $("accept-call-btn")?.addEventListener("click", async () => {
   if (!incomingCallSession) return;
 
+  stopCallRingtone();
   const call = incomingCallSession;
   activeCall = call;
   activeCall.status = "answered";
@@ -3531,6 +3654,7 @@ $("accept-call-btn")?.addEventListener("click", async () => {
 
 $("decline-call-btn")?.addEventListener("click", async () => {
   if (!incomingCallSession) return;
+  stopCallRingtone();
 
   await supabaseClient
     .from("call_sessions")
