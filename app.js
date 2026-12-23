@@ -704,7 +704,8 @@ appUpdateBtn?.addEventListener("click", async () => {
     const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     if (!latestScript) throw new Error("Latest app version information is unavailable.");
     if (latestScript !== currentScript) {
-      if (appUpdateStatus) appUpdateStatus.textContent = "A new version is available.";
+      if (appUpdateStatus) appUpdateStatus.textContent = "🟢 New update available — tap the button again to install.";
+      appUpdateBtn.textContent = "⬆ Update Available";
       if (confirm("A new Snap IN update is available. Update now?")) {
         const version = latestScript.split("?")[1] || Date.now();
         window.location.replace("./index.html?app-update=" + encodeURIComponent(version));
@@ -986,6 +987,37 @@ publicProfileModal?.addEventListener("click", event => {
   if (event.target === publicProfileModal) publicProfileModal.classList.add("hidden");
 });
 
+publicProfileDetails?.addEventListener("click", async event => {
+  const removeButton = event.target.closest("[data-remove-friend]");
+  if (!removeButton || !currentUser) return;
+  const friendId = removeButton.dataset.removeFriend;
+  const relationshipId = removeButton.dataset.relationshipId;
+  if (!friendId || !relationshipId) return;
+  if (!confirm("Remove this friend? They will also be removed from your friend list and chats.")) return;
+  removeButton.disabled = true;
+  try {
+    const { error } = await supabaseClient.from("friend_requests")
+      .delete()
+      .eq("id", relationshipId)
+      .eq("status", "accepted");
+    if (error) throw error;
+    if (activeConversationFriendId === friendId) {
+      activeConversationFriendId = null;
+      conversationView?.classList.remove("active");
+      document.querySelector(".messenger-app")?.classList.remove("chat-open");
+      if (welcomePanel) welcomePanel.style.display = "";
+    }
+    publicProfileModal?.classList.add("hidden");
+    await loadFriends();
+    await loadFriendRequests();
+    showMessage("Friend removed. The connection is removed for both accounts.");
+  } catch (error) {
+    console.error("Remove friend failed:", error);
+    showMessage(error.message || "Could not remove friend.");
+    removeButton.disabled = false;
+  }
+});
+
 async function openPublicProfile(userId) {
   if (!userId || !currentUser || !publicProfileModal || !publicProfileDetails) return;
   publicProfileDetails.innerHTML = '<p class="empty-message">Loading profile...</p>';
@@ -1001,12 +1033,20 @@ async function openPublicProfile(userId) {
     const joined = profile.created_at
       ? new Date(profile.created_at).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })
       : "Not available";
+    const { data: relationship, error: relationshipError } = await supabaseClient
+      .from("friend_requests")
+      .select("id")
+      .eq("status", "accepted")
+      .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${userId}),and(sender_id.eq.${userId},receiver_id.eq.${currentUser.id})`)
+      .maybeSingle();
+    if (relationshipError) throw relationshipError;
     publicProfileDetails.innerHTML = `
       <div class="public-profile-name">${escapeHTML(getDisplayName(profile))}</div>
       <div class="public-profile-row"><span>Username</span><strong>@${escapeHTML(profile.username || "user")}</strong></div>
       <div class="public-profile-row"><span>Full Name</span><strong>${escapeHTML([profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.display_name || "Not added")}</strong></div>
       <div class="public-profile-row"><span>Location</span><strong>${escapeHTML(profile.location || "Not added")}</strong></div>
       <div class="public-profile-row"><span>Member Since</span><strong>${escapeHTML(joined)}</strong></div>
+      ${relationship ? `<button type="button" class="danger-btn remove-friend-profile-btn" data-remove-friend="${escapeHTML(userId)}" data-relationship-id="${escapeHTML(relationship.id)}">Remove Friend</button>` : ""}
     `;
   } catch (error) {
     console.error("Public profile loading failed:", error);
@@ -1147,6 +1187,23 @@ async function loadFriends() {
 
   currentFriends = profiles || [];
 
+  const { data: recentMessages, error: messagesError } = await supabaseClient
+    .from("messages")
+    .select("sender_id, receiver_id, content, created_at")
+    .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (messagesError) console.warn("Recent chat previews could not be loaded:", messagesError);
+  const latestByFriend = new Map();
+  (recentMessages || []).forEach(message => {
+    const otherId = message.sender_id === currentUser.id ? message.receiver_id : message.sender_id;
+    if (friendIds.includes(otherId) && !latestByFriend.has(otherId)) latestByFriend.set(otherId, message);
+  });
+  currentFriends.sort((left, right) =>
+    new Date(latestByFriend.get(right.id)?.created_at || 0) -
+    new Date(latestByFriend.get(left.id)?.created_at || 0)
+  );
+
   if (friendsContainer) {
     friendsContainer.innerHTML = currentFriends.map(friend => `
       <div class="friend-card">
@@ -1213,20 +1270,23 @@ function renderChatList() {
       }).join("")}
     </section>` : "";
 
-  const friendsMarkup = currentFriends.map(friend => `
-    <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
-      ${renderAvatar(friend, "chat-item-profile")}
-      <div class="chat-item-content">
-        <div class="chat-item-top">
-          <strong>${escapeHTML(getDisplayName(friend))}</strong>
-          <time>Now</time>
-        </div>
-        <div class="chat-item-bottom">
-          <span>Tap to open chat</span>
+  const friendsMarkup = currentFriends.map(friend => {
+    const lastMessage = friend.id ? null : null;
+    return `
+      <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
+        ${renderAvatar(friend, "chat-item-profile")}
+        <div class="chat-item-content">
+          <div class="chat-item-top">
+            <strong>${escapeHTML(getDisplayName(friend))}</strong>
+            <time>Friend</time>
+          </div>
+          <div class="chat-item-bottom">
+            <span>Tap to open chat</span>
+          </div>
         </div>
       </div>
-    </div>
-  `).join("");
+    `;
+  }).join("");
 
   if (!friendsMarkup && !requestMarkup) {
     chatList.innerHTML = `
@@ -2833,7 +2893,7 @@ async function loadCallHistory() {
 
       #snapin-theme-decoration {
         position: absolute;
-        inset: 76px 0 0;
+        inset: 0;
         overflow: hidden;
         pointer-events: none;
         z-index: 0;
