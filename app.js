@@ -2116,7 +2116,7 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
       addBackGuard();
     }
   });
-});
+})();
 
 $("chat-search")?.addEventListener("input", event => {
   const term = event.target.value.toLowerCase();
