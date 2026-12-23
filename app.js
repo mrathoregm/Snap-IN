@@ -122,6 +122,7 @@ let callCameraFacing = 'user';
 let callMicMuted = false;
 let callCameraEnabled = true;
 let callSpeakerEnabled = true;
+let callOfferProcessing = false;
 let remoteAudioElement = null;
 
 /* 4. GENERAL HELPERS */
@@ -2433,6 +2434,7 @@ async function endCurrentCall(updateStatus = true) {
     outgoingCallTimeout = null;
   }
   pendingIceCandidates = [];
+  callOfferProcessing = false;
 
   if (updateStatus && activeCall?.id) {
     await supabaseClient
@@ -2763,7 +2765,8 @@ async function subscribeToCallSignals(callId) {
         const signal = payload.new;
         if (!signal || signal.sender_id === currentUser?.id || activeCall?.id !== callId) return;
         try {
-          if (signal.signal_type === "offer" && activeCall?.receiver_id === currentUser?.id && peerConnection && !peerConnection.remoteDescription) {
+          if (signal.signal_type === "offer" && activeCall?.receiver_id === currentUser?.id && peerConnection && !peerConnection.remoteDescription && !callOfferProcessing) {
+            callOfferProcessing = true;
             await peerConnection.setRemoteDescription(new RTCSessionDescription(signal.payload));
             for (const candidate of pendingIceCandidates.splice(0)) {
               await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
@@ -2894,13 +2897,14 @@ $("accept-call-btn")?.addEventListener("click", async () => {
 
     if (localVideo) localVideo.srcObject = localMediaStream;
 
-    await supabaseClient
+    const { error: answerStatusError } = await supabaseClient
       .from("call_sessions")
       .update({
         status: "answered",
         answered_at: new Date().toISOString()
       })
       .eq("id", call.id);
+    if (answerStatusError) throw answerStatusError;
 
     $("incoming-call-modal")?.classList.add("hidden");
     callModal?.classList.remove("hidden");
