@@ -1995,12 +1995,33 @@ img.my-avatar { object-fit: cover; }
   margin-top: 3px;
 }
 .friend-request-chat-actions {
-  display: flex;
-  gap: 7px;
-  margin-top: 8px;
+  display: grid !important;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  width: 100%;
+  margin-top: 10px;
 }
 .friend-request-chat-actions button {
-  min-height: 28px;
-  padding: 4px 10px;
-  font-size: 10px;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  min-height: 38px !important;
+  padding: 7px 10px !important;
+  border: 1px solid var(--wa-green, #20c997) !important;
+  border-radius: 9px !important;
+  background: var(--wa-green, #20c997) !important;
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 700;
+  line-height: 1.2;
+  opacity: 1 !important;
+  visibility: visible !important;
+  white-space: nowrap;
+}
+.friend-request-chat-actions button.danger-btn {
+  border-color: #dc3545 !important;
+  background: #dc3545 !important;
+  color: #ffffff !important;
 }
