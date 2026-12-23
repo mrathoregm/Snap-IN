@@ -983,8 +983,10 @@ $("sent-friend-requests-container")?.addEventListener("click", handleFriendSearc
 
 const publicProfileModal = $("public-profile-modal");
 const publicProfileDetails = $("public-profile-details");
-$("active-chat-avatar")?.addEventListener("click", () => {
-  if (activeConversationFriendId) openPublicProfile(activeConversationFriendId);
+$("conversation-view")?.addEventListener("click", event => {
+  if (event.target.closest("#active-chat-avatar") && activeConversationFriendId) {
+    openPublicProfile(activeConversationFriendId);
+  }
 });
 $("close-public-profile-btn")?.addEventListener("click", () => publicProfileModal?.classList.add("hidden"));
 publicProfileModal?.addEventListener("click", event => {
@@ -1644,6 +1646,18 @@ function subscribeToMessages() {
           loadMessages(activeConversationFriendId);
           loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
         }
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "DELETE",
+        schema: "public",
+        table: "messages"
+      },
+      () => {
+        if (activeConversationFriendId) loadMessages(activeConversationFriendId);
+        loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
       }
     )
     .subscribe();
