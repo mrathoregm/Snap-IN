@@ -1999,68 +1999,29 @@ function renderMessages(messages) {
 async function hydrateMessageExtras(messages) {
   const messageArea = $("message-area");
   if (!messageArea || !messages?.length) return;
-  const rows = new Map([...messageArea.querySelectorAll(".message-row[data-message-id]")]
-    .map(row => [row.dataset.messageId, row]));
-
-  const mediaJobs = [];
-  for (const message of messages) {
-    const row = rows.get(message.id);
-    if (!row) continue;
-    for (const [field, selector] of [["image_url", "img[data-media-kind='image'],video[data-media-kind='video']"], ["audio_url", "audio[data-media-kind='audio']"]]) {
-      const path = message[field];
-      const element = row.querySelector(selector);
-      if (!path || !element) continue;
-      if (/^https?:\/\//i.test(path)) {
-        element.src = path;
-      } else {
-        mediaJobs.push((async () => {
-          const { data, error } = await supabaseClient.storage.from("snappin-media").createSignedUrl(path, 3600);
-          if (error) throw error;
-          if (element.isConnected && data?.signedUrl) element.src = data.signedUrl;
-        })());
-      }
-    }
-  }
-
-  const messageIds = messages.map(message => message.id);
-  const reactionsJob = supabaseClient.from("message_reactions")
-    .select("message_id,user_id,emoji").in("message_id", messageIds)
-    .then(({ data, error }) => {
-      if (error) throw error;
-      const grouped = new Map();
-      (data || []).forEach(reaction => {
-        if (!grouped.has(reaction.message_id)) grouped.set(reaction.message_id, []);
-        grouped.get(reaction.message_id).push(reaction);
-      });
-      grouped.forEach((items, messageId) => {
-        const container = messageArea.querySelector(`[data-reactions-for="${CSS.escape(messageId)}"]`);
-        if (!container) return;
-        const counts = new Map();
-        items.forEach(item => counts.set(item.emoji, (counts.get(item.emoji) || 0) + 1));
-        container.innerHTML = [...counts.entries()].map(([emoji, count]) =>
-          `<button type="button" class="message-reaction ${items.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(messageId)}" data-emoji="${emoji}">${emoji} ${count}</button>`
-        ).join("");
-      });
-    });
-  await Promise.allSettled([...mediaJobs, reactionsJob]);
+  const ids = messages.map(message => message.id);
+  const { data, error } = await supabaseClient.from("message_reactions")
+    .select("message_id,user_id,emoji").in("message_id", ids);
+  if (error) throw error;
+  const grouped = new Map();
+  (data || []).forEach(reaction => {
+    if (!grouped.has(reaction.message_id)) grouped.set(reaction.message_id, []);
+    grouped.get(reaction.message_id).push(reaction);
+  });
+  grouped.forEach((items, id) => {
+    const container = messageArea.querySelector(`[data-reactions-for="${CSS.escape(id)}"]`);
+    if (!container) return;
+    const counts = new Map();
+    items.forEach(item => counts.set(item.emoji, (counts.get(item.emoji) || 0) + 1));
+    container.innerHTML = [...counts.entries()].map(([emoji, count]) =>
+      `<button type="button" class="message-reaction ${items.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(id)}" data-emoji="${emoji}">${emoji} ${count}</button>`
+    ).join("");
+  });
 }
 
-$("message-area")?.addEventListener("click", async event => {
+$("message-area")?.addEventListener("click", event => {
   if (event.target.closest("[data-retry-messages]") && activeConversationFriendId) {
-    loadMessages(activeConversationFriendId); return;
-  }
-  const saveButton = event.target.closest("[data-save-media]");
-  if (saveButton) {
-    const message = activeMessages.find(item => item.id === saveButton.dataset.saveMedia);
-    if (!message || message.allow_download === false || !message.image_url) return;
-    try {
-      const { data, error } = await supabaseClient.storage.from("snappin-media")
-        .createSignedUrl(message.image_url, 300, { download: true });
-      if (error) throw error;
-      const link = document.createElement("a");
-      link.href = data.signedUrl; link.download = "snapin-media"; link.target = "_blank";
-      document.body.appendChild(link); link.click(); link.remove();
-    } catch (error) { showMessage(error.message || "Could not save this media."); }
+    loadMessages(activeConversationFriendId);
   }
 });
 
