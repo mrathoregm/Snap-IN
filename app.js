@@ -104,7 +104,8 @@ let peerConnection = null;
 let localMediaStream = null;
 let callSignalChannel = null;
 let messageChannel = null;
-let presenceChannel = null;
+let presenceChannels = new Map();
+let profileStatusChannel = null;
 let typingChannel = null;
 let presenceUserIds = new Set();
 let typingTimer = null;
@@ -584,7 +585,6 @@ async function updateUserInterface(user) {
 
   try {
     await loadProfile();
-    await startPresenceTracking();
     showScreen(mainScreen);
 
     await Promise.allSettled([
@@ -594,6 +594,7 @@ async function updateUserInterface(user) {
       loadNotifications()
     ]);
 
+    await startPresenceTracking();
     subscribeToUpdates();
 
   } catch (error) {
@@ -655,7 +656,8 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
 
     realtimeChannels = [];
     if (onlineHeartbeat) clearInterval(onlineHeartbeat);
-    presenceChannel = null;
+    presenceChannels.clear();
+    profileStatusChannel = null;
     typingChannel = null;
     presenceUserIds.clear();
     showScreen(authScreen);
@@ -1386,7 +1388,7 @@ async function openConversation(friendId) {
 
   await loadMessages(friendId);
   subscribeToMessages();
-  subscribeToTyping(friendId);
+  await subscribeToTyping(friendId);
 
   const sendButton = $("send-message-btn");
   const input = $("message-input");
@@ -2030,63 +2032,79 @@ async function setOwnOnlineStatus(online) {
 
 async function startPresenceTracking() {
   if (!currentUser) return;
+  await supabaseClient.realtime.setAuth();
   await setOwnOnlineStatus(true);
   if (onlineHeartbeat) clearInterval(onlineHeartbeat);
   onlineHeartbeat = setInterval(() => {
     if (currentUser && document.visibilityState === "visible") setOwnOnlineStatus(true);
   }, 45000);
 
-  if (presenceChannel) await supabaseClient.removeChannel(presenceChannel);
-  presenceChannel = supabaseClient.channel("snapin-global-presence", {
-    config: { presence: { key: currentUser.id } }
-  });
-  realtimeChannels.push(presenceChannel);
-  presenceChannel
-    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
-      const profile = payload.new;
-      const friend = currentFriends.find(item => item.id === profile.id);
-      if (!friend) return;
-      friend.is_online = presenceUserIds.has(friend.id);
-      friend.last_seen_at = profile.last_seen_at || friend.last_seen_at;
-      renderChatList();
-      updateConversationStatus();
-    })
-    .on("presence", { event: "sync" }, () => {
-      const state = presenceChannel.presenceState();
-      const nextOnlineIds = new Set(Object.values(state).flat().map(item => item.user_id).filter(Boolean));
-      const justWentOffline = [...presenceUserIds].filter(id => !nextOnlineIds.has(id));
-      justWentOffline.forEach(id => {
-        const friend = currentFriends.find(item => item.id === id);
+  for (const channel of presenceChannels.values()) {
+    await supabaseClient.removeChannel(channel);
+  }
+  presenceChannels.clear();
+  if (profileStatusChannel) await supabaseClient.removeChannel(profileStatusChannel);
+
+  profileStatusChannel = supabaseClient.channel("snapin-profile-status");
+  profileStatusChannel.on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
+    const profile = payload.new;
+    const friend = currentFriends.find(item => item.id === profile.id);
+    if (!friend) return;
+    friend.last_seen_at = profile.last_seen_at || friend.last_seen_at;
+    renderChatList();
+    updateConversationStatus();
+  }).subscribe();
+  realtimeChannels.push(profileStatusChannel);
+
+  const targetIds = [...new Set([currentUser.id, ...currentFriends.map(friend => friend.id)])];
+  for (const targetId of targetIds) {
+    const channel = supabaseClient.channel(`snapin-presence:${targetId}`, {
+      config: { private: true, presence: { key: currentUser.id } }
+    });
+    channel.on("presence", { event: "sync" }, () => {
+      const state = channel.presenceState();
+      const online = Object.values(state).flat().some(item => item.user_id === targetId);
+      if (online) {
+        presenceUserIds.add(targetId);
+      } else {
+        presenceUserIds.delete(targetId);
+        const friend = currentFriends.find(item => item.id === targetId);
         if (friend) friend.last_seen_at = new Date().toISOString();
-      });
-      presenceUserIds = nextOnlineIds;
-      currentFriends.forEach(friend => { friend.is_online = presenceUserIds.has(friend.id); });
+      }
+      const friend = currentFriends.find(item => item.id === targetId);
+      if (friend) friend.is_online = online;
       renderChatList();
       updateConversationStatus();
-    })
-    .subscribe(async status => {
-      if (status === "SUBSCRIBED" && currentUser) {
-        await presenceChannel.track({
+    });
+    presenceChannels.set(targetId, channel);
+    realtimeChannels.push(channel);
+    channel.subscribe(async status => {
+      if (status === "SUBSCRIBED" && targetId === currentUser.id && currentUser) {
+        await channel.track({
           user_id: currentUser.id,
-          username: getUsername(currentUser),
           online_at: new Date().toISOString()
         });
       }
     });
+  }
 }
 
-function subscribeToTyping(friendId) {
+async function subscribeToTyping(friendId) {
   if (!currentUser || !friendId) return;
-  if (typingChannel) supabaseClient.removeChannel(typingChannel);
+  if (typingChannel) await supabaseClient.removeChannel(typingChannel);
   const ids = [currentUser.id, friendId].sort();
-  typingChannel = supabaseClient.channel(`snapin-typing-${ids[0]}-${ids[1]}`);
+  await supabaseClient.realtime.setAuth();
+  typingChannel = supabaseClient.channel(`snapin-typing:${ids[0]}:${ids[1]}`, {
+    config: { private: true }
+  });
   realtimeChannels.push(typingChannel);
   typingChannel.on("broadcast", { event: "typing" }, payload => {
     if (payload.payload?.user_id !== friendId) return;
     updateConversationStatus(!!payload.payload.is_typing);
     if (typingTimer) clearTimeout(typingTimer);
     if (payload.payload.is_typing) typingTimer = setTimeout(() => updateConversationStatus(false), 3000);
-  }).subscribe();
+  });
+  await new Promise(resolve => typingChannel.subscribe(() => resolve()));
 }
 
 function sendTypingState(isTyping) {
