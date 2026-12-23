@@ -2501,3 +2501,6 @@ body[data-theme="christmas"] .auth-container{background:rgba(255,255,255,.88)!im
   line-height:1.35;
   opacity:.72;
 }
+
+/* Message-retention status label */
+.message-retention-label{display:block;margin-top:6px;font-size:10px;line-height:1.35;opacity:.72}
