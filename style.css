@@ -2739,3 +2739,32 @@ body[data-theme="christmas"] .message-area>*:not(#christmas-chat-effects){
 @media(prefers-reduced-motion:reduce){
   .christmas-santa-run,.christmas-gift,.christmas-snow-layer span{animation:none!important}
 }
+
+
+/* Modern message composer attachment and voice icons */
+.composer-svg-btn {
+  display: inline-grid;
+  place-items: center;
+  color: var(--wa-muted);
+}
+.composer-svg-btn svg {
+  width: 23px;
+  height: 23px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.composer-svg-btn:hover {
+  color: var(--wa-green);
+  background: var(--wa-accent-soft);
+}
+.composer-svg-btn:focus-visible {
+  outline: 2px solid var(--wa-green);
+  outline-offset: 2px;
+}
+.voice-record-btn.recording svg {
+  stroke: #ff5c67;
+}
