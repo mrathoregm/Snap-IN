@@ -1790,6 +1790,8 @@ function messageRowMarkup(message, messageMap) {
     ? `<video class="message-media" data-media-kind="video" data-media-path="${escapeHTML(message.image_url)}" controls playsinline preload="metadata"></video>`
     : `<img class="message-media message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Shared image" loading="lazy">`) : "";
   const saveHTML = message.image_url && message.allow_download !== false ? `<button type="button" class="message-media-download" data-save-media="${escapeHTML(message.id)}">⬇ Save media</button>` : "";
+  const privacyHTML = message.image_url && message.allow_screenshot === false
+    ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
   const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
   const version = JSON.stringify([message.content, message.image_url, message.audio_url, message.media_type, message.allow_download, message.allow_screenshot, message.reply_to_id, message.edited_at, message.pinned_at]);
   return `
@@ -1800,6 +1802,7 @@ function messageRowMarkup(message, messageMap) {
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
         ${mediaHTML}
         ${saveHTML}
+        ${privacyHTML}
         ${audioHTML}
         <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
         <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
@@ -2247,15 +2250,15 @@ $("attach-message-image-btn")?.addEventListener("click", () => {
 $("message-image-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
   if (!file) return;
-  const isImage = file.type.startsWith("image/");
-  const isVideo = file.type.startsWith("video/");
+  const isImage = ["image/jpeg","image/png","image/webp"].includes(file.type);
+  const isVideo = ["video/mp4","video/webm","video/quicktime"].includes(file.type);
   if (!isImage && !isVideo) {
     showMessage("Choose an image or video file.");
     event.target.value = "";
     return;
   }
-  if (file.size > 100 * 1024 * 1024) {
-    showMessage("Media must be 100 MB or smaller.");
+  if (file.size > 50 * 1024 * 1024) {
+    showMessage("Media must be 50 MB or smaller.");
     event.target.value = "";
     return;
   }
