@@ -2237,9 +2237,18 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
     const messenger = document.querySelector(".messenger-app");
     const conversation = document.getElementById("conversation-view");
     const welcome = document.getElementById("welcome-panel");
-
     if (!messenger?.classList.contains("chat-open")) return false;
 
+    messageLoadToken++;
+    activeMessages = [];
+    activeConversationFriendId = null;
+    pendingReplyTo = null;
+    const area = document.getElementById("message-area");
+    if (area) area.replaceChildren();
+    document.getElementById("message-reply-preview")?.remove();
+    closeMessageActionMenu();
+    if (messageChannel) { supabaseClient.removeChannel(messageChannel); messageChannel = null; }
+    if (typingChannel) { supabaseClient.removeChannel(typingChannel); typingChannel = null; }
     messenger.classList.remove("chat-open");
     conversation?.classList.remove("active");
     if (welcome) welcome.style.display = "";
@@ -2970,19 +2979,8 @@ async function sendMessage() {
   }
 }
 
-function updateLatestChatPreview(message) {
-  if (!message || !currentUser) return;
-  const otherId = message.sender_id === currentUser.id ? message.receiver_id : message.sender_id;
-  if (!currentFriends.some(friend => friend.id === otherId)) return;
-  const previous = latestChatMessages.get(otherId);
-  if (!previous || new Date(message.created_at) >= new Date(previous.created_at)) {
-    latestChatMessages.set(otherId, message);
-    currentFriends.sort((left, right) =>
-      new Date(latestChatMessages.get(right.id)?.created_at || 0) -
-      new Date(latestChatMessages.get(left.id)?.created_at || 0)
-    );
-    renderChatList();
-  }
+function updateLatestChatPreview(_message) {
+  // Message bodies are never cached in the chat list.
 }
 
 function upsertLiveMessage(message) {
