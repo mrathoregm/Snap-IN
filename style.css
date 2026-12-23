@@ -2070,3 +2070,7 @@ img.my-avatar { object-fit: cover; }
   .call-control-btn { min-width:56px; min-height:50px; padding:7px; font-size:10px; }
   #local-video { right:12px; bottom:120px; }
 }
+
+.voice-record-status:empty { display:none; }
+.audio-call-placeholder { position:absolute; inset:0; display:none; place-content:center; justify-items:center; gap:14px; color:#fff; font-size:58px; background:radial-gradient(circle at center,#273548,#080b10 65%); }
+.audio-call-placeholder span { font-size:16px; letter-spacing:.04em; }
