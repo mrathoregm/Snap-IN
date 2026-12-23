@@ -2858,3 +2858,143 @@ body[data-theme="christmas"] .message-area>*:not(#christmas-chat-effects){
 @media(prefers-reduced-motion:reduce){
   body[data-theme="christmas"] .message-area::after{animation-duration:26s}
 }
+
+
+/* Christmas theme repair v3: preserve chat scrolling + continuous snowfall + Santa gift scene */
+body[data-theme="christmas"] .conversation-view{
+  position:relative!important;
+  min-height:0!important;
+  overflow:hidden!important;
+}
+body[data-theme="christmas"] .message-area{
+  position:relative!important;
+  z-index:2!important;
+  min-height:0!important;
+  overflow-x:hidden!important;
+  overflow-y:auto!important;
+  -webkit-overflow-scrolling:touch!important;
+  overscroll-behavior-y:contain!important;
+  touch-action:pan-y!important;
+  scrollbar-width:thin;
+}
+/* The decoration scene is anchored to the conversation viewport, never to the scrolling message list. */
+body[data-theme="christmas"] #christmas-chat-effects{
+  display:block!important;
+  position:absolute!important;
+  inset:0!important;
+  z-index:3!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+  contain:layout paint style;
+}
+body[data-theme="christmas"] .conversation-header,
+body[data-theme="christmas"] .composer{
+  position:relative!important;
+  z-index:4!important;
+}
+body[data-theme="christmas"] .christmas-tree{
+  top:7px!important;
+  right:12%!important;
+  z-index:4!important;
+  font-size:42px!important;
+  opacity:1!important;
+  filter:drop-shadow(0 3px 10px rgba(255,220,130,.55));
+}
+body[data-theme="christmas"] .christmas-santa-run{
+  top:10px!important;
+  left:-210px!important;
+  z-index:5!important;
+  font-size:32px!important;
+  animation:christmas-santa-flight-v3 16s linear infinite!important;
+  will-change:transform;
+}
+body[data-theme="christmas"] .christmas-gift-layer{
+  top:53px!important;
+  right:calc(12% - 42px)!important;
+  width:145px!important;
+  height:calc(100% - 53px)!important;
+  z-index:4!important;
+}
+body[data-theme="christmas"] .christmas-gift{
+  top:-18px!important;
+  font-size:23px!important;
+  opacity:0!important;
+  animation:christmas-gift-drop-v3 7.2s ease-in infinite!important;
+  will-change:transform,opacity;
+}
+body[data-theme="christmas"] .christmas-gift:nth-child(1){right:42px!important;animation-delay:0s!important}
+body[data-theme="christmas"] .christmas-gift:nth-child(2){right:18px!important;animation-delay:1.2s!important}
+body[data-theme="christmas"] .christmas-gift:nth-child(3){right:65px!important;animation-delay:2.4s!important}
+body[data-theme="christmas"] .christmas-gift:nth-child(4){right:31px!important;animation-delay:3.6s!important}
+body[data-theme="christmas"] .christmas-gift:nth-child(5){right:78px!important;animation-delay:4.8s!important}
+body[data-theme="christmas"] .christmas-gift:nth-child(6){right:8px!important;animation-delay:6s!important}
+/* Hide the old text-based flakes; use two continuously tiled snow fields instead. */
+body[data-theme="christmas"] .christmas-snow-layer{
+  position:absolute!important;
+  inset:0!important;
+  z-index:2!important;
+  overflow:hidden!important;
+  opacity:1!important;
+  pointer-events:none!important;
+}
+body[data-theme="christmas"] .christmas-snow-layer span{display:none!important}
+body[data-theme="christmas"] .christmas-snow-layer::before,
+body[data-theme="christmas"] .christmas-snow-layer::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  display:block;
+  pointer-events:none;
+  background-repeat:repeat;
+  will-change:background-position;
+}
+body[data-theme="christmas"] .christmas-snow-layer::before{
+  opacity:.78;
+  background-image:
+    radial-gradient(2px 2px at 24px 35px,#fff 96%,transparent),
+    radial-gradient(3px 3px at 118px 145px,rgba(225,241,255,.96) 96%,transparent),
+    radial-gradient(1.5px 1.5px at 218px 75px,#fff 96%,transparent),
+    radial-gradient(2px 2px at 278px 238px,rgba(205,229,255,.95) 96%,transparent);
+  background-size:300px 300px;
+  animation:christmas-snow-continuous-a 9s linear infinite!important;
+}
+body[data-theme="christmas"] .christmas-snow-layer::after{
+  opacity:.52;
+  background-image:
+    radial-gradient(1px 1px at 45px 80px,#fff 96%,transparent),
+    radial-gradient(2px 2px at 165px 210px,rgba(220,239,255,.95) 96%,transparent),
+    radial-gradient(1.5px 1.5px at 265px 35px,#fff 96%,transparent);
+  background-size:300px 300px;
+  animation:christmas-snow-continuous-b 15s linear infinite!important;
+}
+@keyframes christmas-santa-flight-v3{
+  0%{transform:translate3d(0,0,0)}
+  20%{transform:translate3d(35vw,-5px,0)}
+  50%{transform:translate3d(70vw,3px,0)}
+  100%{transform:translate3d(calc(100vw + 260px),-2px,0)}
+}
+@keyframes christmas-gift-drop-v3{
+  0%{transform:translate3d(0,-8px,0) rotate(-12deg);opacity:0}
+  10%{opacity:1}
+  85%{opacity:.95}
+  100%{transform:translate3d(-28px, min(62vh,520px),0) rotate(260deg);opacity:0}
+}
+@keyframes christmas-snow-continuous-a{
+  from{background-position:0 0}
+  to{background-position:30px 900px}
+}
+@keyframes christmas-snow-continuous-b{
+  from{background-position:0 0}
+  to{background-position:-45px 1200px}
+}
+@media(max-width:600px){
+  body[data-theme="christmas"] .christmas-tree{right:10%!important;font-size:36px!important}
+  body[data-theme="christmas"] .christmas-gift-layer{right:calc(10% - 38px)!important}
+  body[data-theme="christmas"] .christmas-santa-run{font-size:28px!important}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-theme="christmas"] .christmas-snow-layer::before,
+  body[data-theme="christmas"] .christmas-snow-layer::after,
+  body[data-theme="christmas"] .christmas-santa-run,
+  body[data-theme="christmas"] .christmas-gift{animation-duration:30s!important}
+}
