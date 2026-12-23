@@ -2607,7 +2607,7 @@ async function toggleVoiceRecording() {
     if (voiceTimerInterval) clearInterval(voiceTimerInterval);
     voiceTimerInterval = null;
     if (button) {
-      button.textContent = "🎙";
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>';
       button.classList.remove("recording");
       button.setAttribute("aria-label", "Record voice message");
     }
