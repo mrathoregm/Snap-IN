@@ -1863,3 +1863,60 @@ img.my-avatar { object-fit: cover; }
     flex-direction: column;
   }
 }
+
+
+/* Friend profile details and app updater */
+.profile-details-link {
+  display: inline-block;
+  width: auto !important;
+  min-height: 28px !important;
+  margin: 5px 0 0 !important;
+  padding: 0 8px !important;
+  color: var(--wa-accent, #6aa9ff) !important;
+  background: transparent !important;
+  border: 1px solid var(--wa-border) !important;
+  border-radius: 7px !important;
+  font-size: 10px !important;
+}
+.profile-search-info small,
+.incoming-friend-info small {
+  display: block;
+  margin-top: 4px;
+  color: var(--wa-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.app-update-status {
+  display: block;
+  margin: 8px 3px 0;
+  color: var(--wa-muted);
+  font-size: 10px;
+  line-height: 1.4;
+}
+.public-profile-details {
+  padding: 8px 2px 4px;
+}
+.public-profile-name {
+  margin-bottom: 14px;
+  font-size: 19px;
+  font-weight: 800;
+  color: var(--wa-text);
+}
+.public-profile-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 11px 0;
+  border-bottom: 1px solid var(--wa-border);
+  font-size: 12px;
+}
+.public-profile-row span {
+  color: var(--wa-muted);
+}
+.public-profile-row strong {
+  max-width: 65%;
+  text-align: right;
+  overflow-wrap: anywhere;
+  color: var(--wa-text);
+}
