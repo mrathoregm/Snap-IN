@@ -843,12 +843,31 @@ appUpdateBtn?.addEventListener("click", async () => {
     const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     if (!latestVersion || !latestScript) throw new Error("Latest app version information is unavailable.");
 
-    if (latestVersion !== currentVersion || latestScript !== currentScript) {
+    const versionParts = value => String(value || "").split(".").map(part => Number.parseInt(part, 10));
+    const isVersionNewer = (latest, current) => {
+      const latestParts = versionParts(latest);
+      const currentParts = versionParts(current);
+      if (!latestParts.length || !currentParts.length ||
+          latestParts.some(Number.isNaN) || currentParts.some(Number.isNaN)) return false;
+      const count = Math.max(latestParts.length, currentParts.length);
+      for (let i = 0; i < count; i++) {
+        const latestPart = latestParts[i] || 0;
+        const currentPart = currentParts[i] || 0;
+        if (latestPart > currentPart) return true;
+        if (latestPart < currentPart) return false;
+      }
+      return false;
+    };
+
+    // Only a strictly higher published app-version is an update.
+    // Script query-string/cache-buster changes are NOT app updates.
+    if (isVersionNewer(latestVersion, currentVersion)) {
       availableAppUpdateVersion = latestVersion;
       if (appUpdateStatus) appUpdateStatus.textContent = "🟢 App update available. Tap the button again to install.";
       appUpdateBtn.textContent = "⬆ Update Available";
       showMessage("App update available. Tap 'Update Available' to install.");
     } else {
+      availableAppUpdateVersion = null;
       if (appUpdateStatus) appUpdateStatus.textContent = "✓ App is already updated.";
       showMessage("Snap IN is already up to date.");
     }
@@ -2050,6 +2069,52 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
 
     if (type === "updates") openUpdatesPanel();
     if (type === "calls") loadCallHistory();
+  });
+});
+
+/* ANDROID / BROWSER BACK-BUTTON NAVIGATION */
+(function installSnapInBackNavigation() {
+  if (window.__snapInBackNavigationInstalled) return;
+  window.__snapInBackNavigationInstalled = true;
+
+  const addBackGuard = () => {
+    try {
+      history.pushState({ snapInBackGuard: true }, "", location.href);
+    } catch (error) {
+      console.warn("Could not prepare app back navigation:", error);
+    }
+  };
+
+  const showChatsTab = () => {
+    const chatsTab = document.querySelector('.chat-tab[data-tab="chats"]');
+    if (chatsTab && !chatsTab.classList.contains("active")) chatsTab.click();
+  };
+
+  addBackGuard();
+  window.addEventListener("popstate", () => {
+    const messenger = document.querySelector(".messenger-app");
+    const conversation = document.querySelector(".conversation-view");
+    const welcome = document.querySelector(".welcome-panel");
+
+    if (messenger?.classList.contains("chat-open")) {
+      messenger.classList.remove("chat-open");
+      conversation?.classList.remove("active");
+      if (welcome) welcome.style.display = "";
+      document.querySelectorAll(".chat-item").forEach(item => item.classList.remove("selected"));
+      addBackGuard();
+      return;
+    }
+
+    const activeTab = document.querySelector(".chat-tab.active")?.dataset.tab;
+    if (activeTab && activeTab !== "chats") {
+      showChatsTab();
+      addBackGuard();
+      return;
+    }
+
+    if (!window.confirm("Do you want to exit Snap IN?")) {
+      addBackGuard();
+    }
   });
 });
 
