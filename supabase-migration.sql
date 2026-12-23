@@ -611,9 +611,6 @@ create policy snapin_messages_update_sender on public.messages
 for update to authenticated using ((select auth.uid()) = sender_id)
 with check ((select auth.uid()) = sender_id);
 drop policy if exists snapin_messages_pin_participant on public.messages;
-create policy snapin_messages_pin_participant on public.messages
-for update to authenticated using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id)
-with check ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
 create table if not exists public.hidden_messages (
   user_id uuid not null references auth.users(id) on delete cascade,
   message_id uuid not null references public.messages(id) on delete cascade,
