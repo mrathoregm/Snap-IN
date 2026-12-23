@@ -5,7 +5,7 @@
   "name": "Snap IN",
   "short_name": "Snap IN",
   "description": "Snap IN - Share moments with your private circle.",
-  "start_url": "./index.html?v=20261223-friends-v5",
+  "start_url": "./index.html?v=20261223-friends-v6",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
