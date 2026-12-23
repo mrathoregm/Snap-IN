@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.17";
+const APP_BUILD_VERSION = "2026.12.23.18";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -2284,122 +2284,141 @@ emojiPicker?.addEventListener("click", event => {
     }) }
   };
   let selectedStyle = "normal", activeTab = "keys", shiftOn = false;
-  let glideActive = false, glideLast = "", suppressNextClick = false, backspaceHold = null;
-  try { const saved = localStorage.getItem("snapin-keyboard-style"); if (styles[saved]) selectedStyle = saved; } catch (_) {}
-  window.snapInApplyTypingStyle = value => styles[selectedStyle].convert(value);
-  const isMobileKeyboardDevice = () => !document.body.classList.contains("desktop-mode") &&
-    window.matchMedia("(max-width: 700px) and (pointer: coarse)").matches;
-  const panel = document.createElement("section");
-  panel.id = "snapin-keyboard"; panel.className = "snapin-keyboard hidden";
-  panel.setAttribute("aria-label", "Snap IN mobile keyboard");
-  panel.innerHTML = `
-    <div class="snapin-kb-toolbar">
-      <div class="snapin-kb-tabs">
-        <button type="button" data-kb-tab="keys" class="active">⌨ Keys</button>
-        <button type="button" data-kb-tab="emoji">😊 Emoji</button>
-        <button type="button" data-kb-tab="stickers">✦ Stickers</button>
-        <button type="button" data-kb-tab="gifs">GIF</button>
-      </div>
-      <button type="button" data-kb-paste title="Paste from clipboard">Paste</button>
-      <button type="button" data-kb-dictate title="Voice typing">🎤</button>
-      <button type="button" data-kb-hide aria-label="Hide keyboard">⌄</button>
-    </div>
-    <div class="snapin-kb-content" id="snapin-kb-content"></div>
-  `;
-  composer.insertAdjacentElement("afterend", panel);
-  const content = panel.querySelector("#snapin-kb-content");
+  let glideActive = false, glidePoints = [], suppressNextClick = false, backspaceHold = null;
+  let lastGlideRange = null;
+  const glideDictionary = (`the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us hello world this is are was were been being am have has had does did doing done hello hi hey good morning afternoon evening night today tomorrow yesterday thanks thank please sorry yes yeah okay ok cool great love happy friend friends message messages typing type keyboard glide swipe word words text chat send receive mobile desktop laptop phone home hello help test testing app snap snapin quick fast slow right write writing wrong correct correction select selection delete remove copy paste cut open close go going gone get got make made making take took taking give gave giving see saw look looking want wanted need needed try tried using use used user name names people person thing things something anything nothing everything where when why how who whose what which this that these those here there their them they them we us our me my mine you your yours he his she her it its is are was were be been being do does did done can could will would should must may might please thanks thank you welcome sorry excuse morning goodnight good bye goodbye later soon always never sometimes usually often again already still just really very much more most less little big small best better bad worse nice beautiful amazing awesome perfect today tomorrow yesterday now then before after during while until since about above across around away back behind below between beyond down inside near off on out over through under up with without within yes no maybe sure okay fine ready start stop wait go come run walk talk speak listen hear see watch read write learn study work play build create fix update change save send share call video audio photo image picture file link web internet online offline public private secure safe free paid account login logout sign in sign up password email phone number code verify settings profile theme color dark light search find ask answer question problem solution idea feature button click tap press hold long press release finger touch screen swipe glide space enter shift backspace delete return comma period dot english hindi india india's bharat good morning how are you what are you doing i am fine i love you i miss you see you later have a nice day thank you so much good job well done happy birthday happy new year good luck no problem all right of course let me know call me text me message me please help me i need help can you help me i will be there i am coming i am going i want to go i want this i like it i don't know i do not know what happened how much how many where are you where is it what is this what do you mean see you soon talk to you later take care good night good evening good afternoon have fun enjoy your day have a good one nice to meet you congratulations welcome back good work great work keep going never give up be happy stay safe love you miss you thank you brother thank you friend my friend best friend family brother sister mother father child children school college office laptop computer internet website application software code coding developer development database server client message chat group call meeting tomorrow morning tonight yesterday evening please wait one minute two minutes five minutes ten minutes one hour two hours monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december `).toLowerCase().split(/\\s+/).filter(Boolean);
+  const glideFrequency = new Map(glideDictionary.map((word, index) => [word, 1 / (1 + index * 0.018)]));
+  let glideKeyCenters = null;
+  const glideSuggestions = document.createElement("div");
+  glideSuggestions.id = "snapin-kb-suggestions";
+  glideSuggestions.className = "snapin-kb-suggestions";
+  glideSuggestions.setAttribute("aria-live", "polite");
+  panel.insertBefore(glideSuggestions, content);
 
-  function updateInputMode() {
-    const mobile = isMobileKeyboardDevice();
-    input.readOnly = mobile;
-    if (mobile) { input.setAttribute("inputmode", "none"); input.setAttribute("autocomplete", "off"); }
-    else { input.removeAttribute("inputmode"); input.removeAttribute("autocomplete"); }
-    panel.classList.toggle("hidden", !mobile || !document.activeElement || document.activeElement !== input);
-    if (!mobile) input.blur();
+  function getGlideKeyCenters() {
+    const panelRect = panel.getBoundingClientRect();
+    const map = {};
+    panel.querySelectorAll("[data-kb-letter]").forEach(key => {
+      const r = key.getBoundingClientRect();
+      map[key.dataset.kbLetter] = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    return { map, width: Math.max(1, panelRect.width), height: Math.max(1, panelRect.height) };
   }
-  function placeText(value) {
-    const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
-    input.setRangeText(value, start, end, "end");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-  }
-  function eraseOne() {
-    const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
-    if (start !== end) input.setRangeText("", start, end, "end");
-    else if (start > 0) {
-      const chars = Array.from(input.value.slice(0, start)), last = chars.pop() || "";
-      input.setRangeText("", start - last.length, start, "end");
+  function resampleStroke(points, count = 32) {
+    if (!points.length) return [];
+    const clean = points.filter((p, i) => !i || Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y)>1);
+    if (clean.length === 1) return Array.from({length:count}, () => ({x:clean[0].x,y:clean[0].y}));
+    const lengths=[0];
+    for(let i=1;i<clean.length;i++) lengths.push(lengths[i-1]+Math.hypot(clean[i].x-clean[i-1].x,clean[i].y-clean[i-1].y));
+    const total=lengths[lengths.length-1]; if(total<18) return [];
+    const out=[]; let seg=1;
+    for(let n=0;n<count;n++){
+      const target=total*n/(count-1);
+      while(seg<lengths.length-1 && lengths[seg]<target) seg++;
+      const a=clean[seg-1],b=clean[seg],span=lengths[seg]-lengths[seg-1]||1,t=(target-lengths[seg-1])/span;
+      out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
     }
-    input.dispatchEvent(new Event("input", { bubbles: true }));
+    return out;
   }
-  function renderKeys() {
-    const rows = ["qwertyuiop","asdfghjkl","zxcvbnm"];
-    content.innerHTML = `<div class="snapin-kb-keyrows">
-      ${rows.map((row, index) => `<div class="snapin-kb-keyrow">
-        ${index === 2 ? '<button type="button" data-kb-action="shift" class="snapin-kb-special">⇧</button>' : ""}
-        ${[...row].map(letter => `<button type="button" class="snapin-kb-key" data-kb-letter="${letter}">${shiftOn ? letter.toUpperCase() : letter}</button>`).join("")}
-        ${index === 2 ? '<button type="button" data-kb-action="backspace" class="snapin-kb-special">⌫</button>' : ""}
-      </div>`).join("")}
-      <div class="snapin-kb-keyrow snapin-kb-bottomrow">
-        <button type="button" data-kb-action="numbers" class="snapin-kb-special">?123</button>
-        <button type="button" data-kb-action="comma" class="snapin-kb-special">,</button>
-        <button type="button" data-kb-action="space" class="snapin-kb-space">English · Space</button>
-        <button type="button" data-kb-action="period" class="snapin-kb-special">.</button>
-        <button type="button" data-kb-action="enter" class="snapin-kb-special">↵</button>
-      </div></div>`;
-  }
-  function renderEmoji() {
-    const list = ["😀","😃","😄","😁","😆","😅","😂","🤣","😊","😉","😍","🥰","😘","😎","🤩","🥳","😭","😢","😡","👍","🙏","❤️","💙","💚","🔥","✨","🎉","🤝","💯","🌹","🌟","🤔","🙌","💪","🤗","😴","🐱","🐶","🌈","☀️","🌙","🦋","🚀","💎","🐼","🦄","🎧","🍀"];
-    content.innerHTML = '<div class="snapin-kb-emoji-grid">' + list.map(v => `<button type="button" data-kb-insert="${v}">${v}</button>`).join("") + '</div>';
-  }
-  function renderStickers() {
-    const packs = ["🥹💖","😂🤣","😎🔥","🫶✨","🐼💗","🐻🌸","🐸🍀","🦄🌈","🐱💕","🎉🥳","🤝💯","🌙⭐","💎👑","🧸🎀","🚀🌌","🌹❤️"];
-    content.innerHTML = '<div class="snapin-kb-sticker-grid">' + packs.map(v => `<button type="button" data-kb-insert="${v}">${v}</button>`).join("") + '</div>';
-  }
-  function renderGifs() {
-    content.innerHTML = '<div class="snapin-kb-gif-info"><strong>GIF search</strong><p>GIF search needs a connected GIF provider; this tab is not yet a live GIF search.</p></div>';
-  }
-  function showTab(tab) {
-    activeTab = tab;
-    panel.querySelectorAll("[data-kb-tab]").forEach(b => b.classList.toggle("active", b.dataset.kbTab === tab));
-    if (tab === "keys") renderKeys(); else if (tab === "emoji") renderEmoji(); else if (tab === "stickers") renderStickers(); else renderGifs();
-  }
-  function showKeyboard() {
-    if (!isMobileKeyboardDevice()) return;
-    input.readOnly = true; input.setAttribute("inputmode", "none");
-    panel.classList.remove("hidden"); panel.setAttribute("aria-hidden", "false");
-  }
-  function hideKeyboard() { panel.classList.add("hidden"); panel.setAttribute("aria-hidden", "true"); input.blur(); }
-  input.addEventListener("click", showKeyboard);
-  input.addEventListener("focus", showKeyboard);
-  input.addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); sendMessage(); } });
-
-  panel.addEventListener("pointerdown", event => {
-    const key = event.target.closest("[data-kb-letter]");
-    if (key && event.pointerType !== "mouse") {
-      glideActive = true; glideLast = key.dataset.kbLetter;
-      placeText(styles[selectedStyle].convert(shiftOn ? glideLast.toUpperCase() : glideLast));
-      suppressNextClick = true;
-      event.preventDefault();
+  function dtwDistance(a,b) {
+    const n=a.length,m=b.length,band=7,inf=1e9;
+    let prev=new Float64Array(m+1),curr=new Float64Array(m+1); prev.fill(inf); prev[0]=0;
+    for(let i=1;i<=n;i++){
+      curr.fill(inf);
+      for(let j=Math.max(1,i-band);j<=Math.min(m,i+band);j++){
+        const d=Math.hypot(a[i-1].x-b[j-1].x,a[i-1].y-b[j-1].y);
+        curr[j]=d+Math.min(prev[j],curr[j-1],prev[j-1]);
+      }
+      const swap=prev;prev=curr;curr=swap;
     }
-    if (event.target.closest('[data-kb-action="backspace"]')) {
-      suppressNextClick = true;
-      eraseOne(); clearInterval(backspaceHold);
-      backspaceHold = setInterval(eraseOne, 75);
-      event.preventDefault();
+    return prev[m]/(n+m);
+  }
+  function decodeGlide(points) {
+    const centers=getGlideKeyCenters(), path=resampleStroke(points,32);
+    if(path.length<12) return [];
+    const first=points[0],last=points[points.length-1];
+    const keyAt=(p)=>Object.entries(centers.map).map(([letter,pos])=>({letter,d:Math.hypot(pos.x-p.x,pos.y-p.y)})).sort((a,b)=>a.d-b.d)[0];
+    const startKey=keyAt(first),endKey=keyAt(last);
+    if(!startKey||!endKey||startKey.d>centers.width*.16||endKey.d>centers.width*.16) return [];
+    const candidates=[];
+    for(const word of glideFrequency.keys()){
+      if(word.length<2||word.length>18||word[0]!==startKey.letter||word[word.length-1]!==endKey.letter) continue;
+      const ideal=word.split("").map(ch=>centers.map[ch]).filter(Boolean);
+      if(ideal.length!==word.length) continue;
+      const normalized=ideal.map(p=>({x:p.x/centers.width,y:p.y/centers.height}));
+      const actual=path.map(p=>({x:p.x/centers.width,y:p.y/centers.height}));
+      const shape=dtwDistance(actual,resampleStroke(normalized,32));
+      const startPenalty=startKey.d/centers.width, endPenalty=endKey.d/centers.width;
+      const freq=glideFrequency.get(word)||0.01;
+      const score=shape+startPenalty*.30+endPenalty*.30-Math.log(1+freq)*.006;
+      candidates.push({word,score});
     }
-  });
-  panel.addEventListener("pointermove", event => {
-    if (!glideActive) return;
-    const el = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-kb-letter]");
-    if (!el || el.dataset.kbLetter === glideLast) return;
-    glideLast = el.dataset.kbLetter;
-    placeText(styles[selectedStyle].convert(shiftOn ? glideLast.toUpperCase() : glideLast));
+    return candidates.sort((a,b)=>a.score-b.score).slice(0,5);
+  }
+  function commitGlideWord(word) {
+    if(!word) return;
+    const start=input.selectionStart??input.value.length;
+    const output=styles[selectedStyle].convert(word)+" ";
+    placeText(output);
+    lastGlideRange={start,end:start+output.length-1};
+    input.focus({preventScroll:true});
+    renderGlideSuggestions([word]);
+  }
+  function renderGlideSuggestions(words) {
+    glideSuggestions.innerHTML="";
+    if(!words.length){glideSuggestions.classList.add("hidden");return;}
+    glideSuggestions.classList.remove("hidden");
+    words.slice(0,5).forEach((word,index)=>{
+      const button=document.createElement("button");button.type="button";button.className="snapin-kb-suggestion"+(index===0?" selected":"");button.textContent=word;
+      button.addEventListener("click",()=>{
+        if(lastGlideRange){
+          const replacement=styles[selectedStyle].convert(word);
+          input.setRangeText(replacement,lastGlideRange.start,lastGlideRange.end,"end");
+          lastGlideRange={start:lastGlideRange.start,end:lastGlideRange.start+replacement.length};
+          input.dispatchEvent(new Event("input",{bubbles:true}));
+        }
+        glideSuggestions.classList.add("hidden");input.focus({preventScroll:true});
+      });
+      glideSuggestions.appendChild(button);
+    });
+  }
+  function beginGlide(event) {
+    const key=event.target.closest("[data-kb-letter]");
+    if(!key||event.pointerType==="mouse") return;
+    glideActive=true;glidePoints=[{x:event.clientX,y:event.clientY}];suppressNextClick=true;
+    try{key.setPointerCapture(event.pointerId);}catch(_){}
     event.preventDefault();
+  }
+  function moveGlide(event) {
+    if(!glideActive) return;
+    const last=glidePoints[glidePoints.length-1];
+    if(!last||Math.hypot(event.clientX-last.x,event.clientY-last.y)>3) glidePoints.push({x:event.clientX,y:event.clientY});
+    event.preventDefault();
+  }
+  function finishGlide(event) {
+    if(!glideActive) return;
+    glidePoints.push({x:event.clientX,y:event.clientY});
+    const points=glidePoints.slice();glideActive=false;glidePoints=[];
+    if(points.length<4){setTimeout(()=>{suppressNextClick=false;},0);return;}
+    const ranked=decodeGlide(points);
+    if(ranked.length && ranked[0].score<0.115) commitGlideWord(ranked[0].word);
+    else showMessage("Word not recognized. Try a clearer swipe or tap the letters.");
+    renderGlideSuggestions(ranked.map(x=>x.word));
+    setTimeout(()=>{suppressNextClick=false;},0);
+    event.preventDefault();
+  }
+  panel.addEventListener("pointerdown", beginGlide);
+  panel.addEventListener("pointermove", moveGlide);
+  panel.addEventListener("pointerup", finishGlide);
+  panel.addEventListener("pointercancel",()=>{glideActive=false;glidePoints=[];suppressNextClick=false;});
+  panel.addEventListener("pointerdown", event => {
+    if (event.target.closest('[data-kb-action="backspace"]')) {
+      suppressNextClick = true; eraseOne(); clearInterval(backspaceHold);
+      backspaceHold = setInterval(eraseOne, 75); event.preventDefault();
+    }
   });
-  ["pointerup","pointercancel","lostpointercapture"].forEach(name => panel.addEventListener(name, () => {
-    glideActive = false; glideLast = ""; clearInterval(backspaceHold); backspaceHold = null;
-    if (suppressNextClick) setTimeout(() => { suppressNextClick = false; }, 0);
-  }));
+  panel.addEventListener("pointerup", () => { clearInterval(backspaceHold); backspaceHold = null; });
+
   panel.addEventListener("contextmenu", event => event.preventDefault());
   panel.addEventListener("click", async event => {
     if (suppressNextClick && (event.target.closest("[data-kb-letter]") || event.target.closest('[data-kb-action="backspace"]'))) { event.preventDefault(); return; }
