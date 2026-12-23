@@ -648,3 +648,101 @@ for select to authenticated using (
       and (m.sender_id = (select auth.uid()) or m.receiver_id = (select auth.uid()))
   )
 );
+
+
+-- 22) WhatsApp-style replies, reactions, delivery/read receipts and presence.
+alter table public.messages
+  add column if not exists reply_to_id uuid references public.messages(id) on delete set null,
+  add column if not exists delivered_at timestamptz,
+  add column if not exists read_at timestamptz;
+
+alter table public.profiles
+  add column if not exists is_online boolean not null default false,
+  add column if not exists last_seen_at timestamptz;
+
+grant select (is_online, last_seen_at) on public.profiles to authenticated;
+grant update (is_online, last_seen_at) on public.profiles to authenticated;
+
+create table if not exists public.message_reactions (
+  message_id uuid not null references public.messages(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  emoji text not null check (emoji in ('❤️','😂','👍','😮','😢','🙏')),
+  created_at timestamptz not null default now(),
+  primary key (message_id, user_id)
+);
+alter table public.message_reactions enable row level security;
+revoke all on public.message_reactions from public, anon;
+grant select, insert, delete on public.message_reactions to authenticated;
+
+drop policy if exists snapin_reactions_select_participant on public.message_reactions;
+create policy snapin_reactions_select_participant on public.message_reactions
+for select to authenticated using (
+  exists (select 1 from public.messages m where m.id = message_id
+    and ((select auth.uid()) = m.sender_id or (select auth.uid()) = m.receiver_id))
+);
+drop policy if exists snapin_reactions_insert_own on public.message_reactions;
+create policy snapin_reactions_insert_own on public.message_reactions
+for insert to authenticated with check (
+  (select auth.uid()) = user_id and exists (
+    select 1 from public.messages m where m.id = message_id
+      and ((select auth.uid()) = m.sender_id or (select auth.uid()) = m.receiver_id))
+);
+drop policy if exists snapin_reactions_delete_own on public.message_reactions;
+create policy snapin_reactions_delete_own on public.message_reactions
+for delete to authenticated using ((select auth.uid()) = user_id);
+
+create or replace function public.snapin_mark_chat_delivered(p_sender_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null or p_sender_id = auth.uid() then raise exception 'Not authorized'; end if;
+  update public.messages set delivered_at = coalesce(delivered_at, now())
+  where sender_id = p_sender_id and receiver_id = auth.uid() and delivered_at is null;
+end;
+$$;
+
+create or replace function public.snapin_mark_chat_read(p_sender_id uuid)
+returns void language plpgsql security definer set search_path = ''
+as $$
+begin
+  if auth.uid() is null or p_sender_id = auth.uid() then raise exception 'Not authorized'; end if;
+  update public.messages set delivered_at = coalesce(delivered_at, now()), read_at = coalesce(read_at, now())
+  where sender_id = p_sender_id and receiver_id = auth.uid() and read_at is null;
+end;
+$$;
+
+revoke all on function public.snapin_mark_chat_delivered(uuid) from public, anon;
+revoke all on function public.snapin_mark_chat_read(uuid) from public, anon;
+grant execute on function public.snapin_mark_chat_delivered(uuid) to authenticated;
+grant execute on function public.snapin_mark_chat_read(uuid) to authenticated;
+
+create or replace view public.public_profiles
+with (security_barrier = true, security_invoker = true)
+as
+select p.id, p.username, p.display_name, p.first_name, p.last_name,
+       p.status, p.bio, p.profile_picture_url, p.is_private,
+       p.avatar_url, p.location, p.created_at, p.custom_details,
+       p.is_online, p.last_seen_at
+from public.profiles p
+where (
+  p.id = (select auth.uid())
+  or coalesce(p.is_private, true) = false
+  or exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = p.id)
+        or (fr.receiver_id = (select auth.uid()) and fr.sender_id = p.id))
+  )
+);
+revoke all on public.public_profiles from public, anon;
+grant select on public.public_profiles to authenticated;
+
+do $$
+begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='message_reactions') then
+    alter publication supabase_realtime add table public.message_reactions;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='profiles') then
+    alter publication supabase_realtime add table public.profiles;
+  end if;
+end $$;
