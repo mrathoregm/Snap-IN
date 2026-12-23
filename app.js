@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.16";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.17";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.16", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.17", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1661,7 +1661,7 @@ function renderChatList() {
   const friendsMarkup = currentFriends.map(friend => {
     const lastMessage = latestChatMessages.get(friend.id);
     const preview = lastMessage
-      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || (lastMessage.audio_url ? "🎤 Voice message" : "📎 Attachment"))
+      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || "Message")
       : "Tap to start chatting";
     const time = lastMessage?.created_at
       ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -1742,6 +1742,7 @@ async function openConversation(friendId) {
 
   subscribeToMessages();
   await loadMessages(friendId);
+  await refreshChatRetentionButton(friendId);
   await subscribeToTyping(friendId);
 
   const sendButton = $("send-message-btn");
@@ -1750,6 +1751,52 @@ async function openConversation(friendId) {
   input?.focus();
 }
 
+async function refreshChatRetentionButton(friendId) {
+  const button = $("chat-retention-btn");
+  if (!button || !currentUser || !friendId) return;
+  button.disabled = true;
+  try {
+    const { data, error } = await supabaseClient.from("chat_retention_saves")
+      .select("user_id,friend_id")
+      .or("and(user_id.eq." + currentUser.id + ",friend_id.eq." + friendId + "),and(user_id.eq." + friendId + ",friend_id.eq." + currentUser.id + ")");
+    if (error) throw error;
+    if (activeConversationFriendId !== friendId) return;
+    const rows = data || [];
+    const mine = rows.some(row => row.user_id === currentUser.id);
+    const theirs = rows.some(row => row.user_id === friendId);
+    button.dataset.keptByMe = String(mine);
+    button.textContent = mine ? "🔒 Chat Kept" : "Keep Chat";
+    button.title = theirs ? (mine ? "You and your friend have kept this chat." : "Your friend has kept this chat.") : (mine ? "Saved on the server until you unkeep or delete it." : "Auto-delete when messages reach day 31 unless kept.");
+  } catch (error) {
+    console.warn("Chat retention status could not be loaded:", error);
+    button.title = "Could not load chat retention status. Reopen the chat to retry.";
+  } finally {
+    if (activeConversationFriendId === friendId) button.disabled = false;
+  }
+}
+
+$("chat-retention-btn")?.addEventListener("click", async () => {
+  const button = $("chat-retention-btn");
+  const friendId = activeConversationFriendId;
+  if (!button || !currentUser || !friendId || button.disabled) return;
+  button.disabled = true;
+  try {
+    if (button.dataset.keptByMe === "true") {
+      const { error } = await supabaseClient.from("chat_retention_saves").delete().eq("user_id", currentUser.id).eq("friend_id", friendId);
+      if (error) throw error;
+      showMessage("Your Keep setting is off. Your friend can still keep the conversation.");
+    } else {
+      const { error } = await supabaseClient.from("chat_retention_saves").insert({ user_id: currentUser.id, friend_id: friendId });
+      if (error && error.code !== "23505") throw error;
+      showMessage("Chat saved on the server. Auto-delete is paused for this conversation.");
+    }
+    await refreshChatRetentionButton(friendId);
+  } catch (error) {
+    console.error("Chat retention update failed:", error);
+    showMessage(error.message || "Could not update chat retention.");
+    button.disabled = false;
+  }
+});
 function withMessageTimeout(promise, ms, label) {
   let timer;
   return Promise.race([
@@ -1845,7 +1892,7 @@ function updatePinnedMessageBanner(messages) {
   }
   banner.classList.remove("hidden");
   banner.dataset.messageId = pinned.id;
-  preview.textContent = pinned.content || (pinned.media_type === "video" ? "Video" : pinned.image_url ? "Photo" : pinned.audio_url ? "Voice message" : "Attachment");
+  preview.textContent = pinned.content || "Message";
 }
 $("pinned-message-banner")?.addEventListener("click", () => {
   const id = $("pinned-message-banner")?.dataset.messageId;
@@ -1861,14 +1908,6 @@ function messageRowMarkup(message, messageMap) {
   const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
   const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
   const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
-  const mediaType = message.media_type || "image";
-  const mediaHTML = message.image_url ? (mediaType === "video"
-    ? `<video class="message-media" data-media-kind="video" data-media-path="${escapeHTML(message.image_url)}" controls playsinline preload="metadata"></video>`
-    : `<img class="message-media message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Shared image" loading="lazy">`) : "";
-  const saveHTML = message.image_url && message.allow_download !== false ? `<button type="button" class="message-media-download" data-save-media="${escapeHTML(message.id)}">⬇ Save media</button>` : "";
-  const privacyHTML = message.image_url && message.allow_screenshot === false
-    ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
-  const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
   const retentionHTML = message.kept_by_me
     ? '<small class="message-retention-label">🔒 Kept on server · auto-delete paused</small>'
     : message.kept_by_other
@@ -1877,7 +1916,7 @@ function messageRowMarkup(message, messageMap) {
   const version = JSON.stringify([message.content, message.reply_to_id, message.edited_at, message.pinned_at, message.kept_by_me, message.kept_by_other]);
   return `
     <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
-      <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
+      <div class="message-bubble">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
