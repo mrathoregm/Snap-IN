@@ -2482,3 +2482,22 @@ body[data-theme="christmas"] .auth-container{background:rgba(255,255,255,.88)!im
   body[data-theme="christmas"] #snapin-theme-decoration .theme-deco{animation:snapin-snow-drift 11s ease-in-out infinite alternate}
 }
 @keyframes snapin-snow-drift{0%{transform:translate3d(0,-10px,0) rotate(-8deg)}100%{transform:translate3d(8px,18px,0) rotate(9deg)}}
+
+
+/* Server-retained text chat: remove client media composer and preview surfaces. */
+#voice-recording-panel,
+#attach-message-image-btn,
+#voice-record-btn,
+#message-upload-status,
+#media-permission-panel,
+.message-media,
+.message-audio,
+.message-media-download,
+.media-privacy-note { display:none !important; }
+.message-retention-label {
+  display:block;
+  margin-top:6px;
+  font-size:10px;
+  line-height:1.35;
+  opacity:.72;
+}
