@@ -722,7 +722,18 @@ as
 select p.id, p.username, p.display_name, p.first_name, p.last_name,
        p.status, p.bio, p.profile_picture_url, p.is_private,
        p.avatar_url, p.location, p.created_at, p.custom_details,
-       p.is_online, p.last_seen_at
+       case when p.id = (select auth.uid()) or exists (
+         select 1 from public.friend_requests fr
+         where fr.status='accepted'
+           and ((fr.sender_id=(select auth.uid()) and fr.receiver_id=p.id)
+             or (fr.receiver_id=(select auth.uid()) and fr.sender_id=p.id))
+       ) then p.is_online else null end as is_online,
+       case when p.id = (select auth.uid()) or exists (
+         select 1 from public.friend_requests fr
+         where fr.status='accepted'
+           and ((fr.sender_id=(select auth.uid()) and fr.receiver_id=p.id)
+             or (fr.receiver_id=(select auth.uid()) and fr.sender_id=p.id))
+       ) then p.last_seen_at else null end as last_seen_at
 from public.profiles p
 where (
   p.id = (select auth.uid())
@@ -736,6 +747,21 @@ where (
 );
 revoke all on public.public_profiles from public, anon;
 grant select on public.public_profiles to authenticated;
+
+create or replace view public.friend_presence
+with (security_barrier = true, security_invoker = true)
+as
+select p.id, p.is_online, p.last_seen_at
+from public.profiles p
+where p.id = (select auth.uid())
+   or exists (
+     select 1 from public.friend_requests fr
+     where fr.status = 'accepted'
+       and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = p.id)
+         or (fr.receiver_id = (select auth.uid()) and fr.sender_id = p.id))
+   );
+revoke all on public.friend_presence from public, anon;
+grant select on public.friend_presence to authenticated;
 
 do $$
 begin
