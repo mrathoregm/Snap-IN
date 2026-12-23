@@ -106,6 +106,7 @@ let callSignalChannel = null;
 let messageChannel = null;
 let presenceChannels = new Map();
 let profileStatusChannel = null;
+let deliveryChannel = null;
 let typingChannel = null;
 let presenceUserIds = new Set();
 let typingTimer = null;
@@ -2033,6 +2034,24 @@ async function setOwnOnlineStatus(online) {
 async function startPresenceTracking() {
   if (!currentUser) return;
   await supabaseClient.realtime.setAuth();
+  if (deliveryChannel) await supabaseClient.removeChannel(deliveryChannel);
+  deliveryChannel = supabaseClient.channel(`snapin-delivery-${currentUser.id}`);
+  deliveryChannel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, payload => {
+    const message = payload.new;
+    if (message.receiver_id === currentUser.id) {
+      supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: message.sender_id })
+        .then(({ error }) => { if (error) console.warn("Delivery receipt update failed:", error); });
+      loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
+    }
+  }).subscribe();
+  realtimeChannels.push(deliveryChannel);
+  const { data: pendingDeliveryRows, error: pendingDeliveryError } = await supabaseClient
+    .from("messages").select("sender_id").eq("receiver_id", currentUser.id).is("delivered_at", null);
+  if (!pendingDeliveryError) {
+    for (const senderId of new Set((pendingDeliveryRows || []).map(row => row.sender_id))) {
+      await supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: senderId });
+    }
+  }
   await setOwnOnlineStatus(true);
   if (onlineHeartbeat) clearInterval(onlineHeartbeat);
   onlineHeartbeat = setInterval(() => {
