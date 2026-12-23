@@ -3,7 +3,7 @@
   "name": "Snap IN",
   "short_name": "Snap IN",
   "description": "Snap IN - Share moments with your private circle.",
-  "start_url": "./index.html?v=2026122412",
+  "start_url": "./index.html?v=2026122413",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
@@ -14,6 +14,12 @@
     "communication"
   ],
   "icons": [
+    {
+      "src": "./app-icon.png?v=2026122413",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
     {
       "src": "./snapin-icon.svg",
       "sizes": "any",
