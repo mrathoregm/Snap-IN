@@ -93,6 +93,7 @@ let currentProfile = null;
 let currentStream = null;
 let currentCamera = "environment";
 let currentFriends = [];
+let currentIncomingRequests = [];
 let realtimeChannels = [];
 let selectedPostImage = null;
 let interfaceLoadingUserId = null;
@@ -1035,9 +1036,11 @@ async function loadFriendRequests() {
 
   const target = friendRequestsModalContainer || friendRequestsContainer;
   const incomingIds = (incoming || []).map(item => item.sender_id);
+  currentIncomingRequests = [];
   if (!incomingIds.length) {
     showEmpty(target, "No pending friend requests.");
     if (friendRequestsContainer && friendRequestsContainer !== target) showEmpty(friendRequestsContainer, "No pending friend requests.");
+    renderChatList();
   } else {
     const { data: profiles, error: profileError } = await supabaseClient
       .from("user_directory")
@@ -1045,6 +1048,11 @@ async function loadFriendRequests() {
       .in("id", incomingIds);
     if (profileError) throw profileError;
     const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
+    currentIncomingRequests = incoming.map(request => ({
+      request,
+      profile: profileMap[request.sender_id] || null
+    }));
+    renderChatList();
     const markup = incoming.map(request => {
       const profile = profileMap[request.sender_id];
       const displayName = profile ? getDisplayName(profile) : "Snap IN user";
@@ -1176,17 +1184,37 @@ function updateFriendDropdowns() {
 function renderChatList() {
   if (!chatList) return;
 
-  if (!currentFriends.length) {
-    chatList.innerHTML = `
-      <div class="empty-chat-list">
-        <strong>No chats yet</strong>
-        <p>Add a friend to start a conversation.</p>
+  const requestMarkup = currentIncomingRequests.length ? `
+    <section class="chat-friend-requests">
+      <div class="chat-request-heading">
+        <strong>Friend Requests</strong>
+        <span>${currentIncomingRequests.length} NEW</span>
       </div>
-    `;
-    return;
-  }
+      ${currentIncomingRequests.map(({ request, profile }) => {
+        const displayName = profile ? getDisplayName(profile) : "Snap IN user";
+        const username = profile?.username || "unknown";
+        const location = profile?.location ? "📍 " + escapeHTML(profile.location) : "New friend request";
+        return `
+          <div class="friend-request-chat-item">
+            <div class="friend-request-chat-avatar">＋</div>
+            <div class="friend-request-chat-content">
+              <div class="friend-request-chat-top">
+                <strong>${escapeHTML(displayName)}</strong>
+                <time>${escapeHTML(formatDate(request.created_at))}</time>
+              </div>
+              <span>@${escapeHTML(username)}</span>
+              <small>${location}</small>
+              <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(request.sender_id)}">View Profile</button>
+              <div class="friend-request-chat-actions">
+                <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
+                <button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button>
+              </div>
+            </div>
+          </div>`;
+      }).join("")}
+    </section>` : "";
 
-  chatList.innerHTML = currentFriends.map(friend => `
+  const friendsMarkup = currentFriends.map(friend => `
     <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
       ${renderAvatar(friend, "chat-item-profile")}
       <div class="chat-item-content">
@@ -1200,8 +1228,21 @@ function renderChatList() {
       </div>
     </div>
   `).join("");
+
+  if (!friendsMarkup && !requestMarkup) {
+    chatList.innerHTML = `
+      <div class="empty-chat-list">
+        <strong>No chats yet</strong>
+        <p>Add a friend to start a conversation.</p>
+      </div>
+    `;
+    return;
+  }
+
+  chatList.innerHTML = requestMarkup + friendsMarkup;
 }
 
+chatList?.addEventListener("click", handleFriendSearchResultClick);
 chatList?.addEventListener("click", event => {
   const chatItem = event.target.closest("[data-chat-user-id]");
   if (!chatItem) return;
