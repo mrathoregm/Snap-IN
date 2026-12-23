@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.24.10";
+const APP_BUILD_VERSION = "2026.12.24.11";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -42,35 +42,82 @@ const logoutBtn = $("logout-btn");
 const appUpdateBtn = $("app-update-btn");
 const appUpdateStatus = $("app-update-status");
 
-// Reliable manual update check: compare the published HTML version and bypass stale asset cache.
-async function checkSnapInAppUpdate() {
-  if (!appUpdateBtn) return;
-  if (appUpdateStatus) appUpdateStatus.textContent = "Checking for updates…";
-  appUpdateBtn.disabled = true;
+// Forward-only update system: never replace a newer build with an older cached page.
+function compareSnapInVersions(left, right) {
+  const a = String(left).split(".").map(part => Number(part) || 0);
+  const b = String(right).split(".").map(part => Number(part) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const difference = (a[i] || 0) - (b[i] || 0);
+    if (difference) return difference > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+let snapInUpdateCheckRunning = false;
+let snapInReloadingForVersion = false;
+
+function reloadForSnapInVersion(latest) {
+  if (snapInReloadingForVersion) return;
+  const attemptKey = "snapin-update-attempt-" + latest;
   try {
-    const response = await fetch("./index.html?update-check=" + Date.now(), { cache: "no-store" });
+    const previousAttempt = Number(sessionStorage.getItem(attemptKey) || 0);
+    if (Date.now() - previousAttempt < 120000) return;
+    sessionStorage.setItem(attemptKey, String(Date.now()));
+  } catch (_) {}
+  snapInReloadingForVersion = true;
+  if (appUpdateStatus) appUpdateStatus.textContent = "New update found · Updating…";
+  const target = new URL("./index.html", location.href);
+  target.searchParams.set("snapin-update", latest);
+  target.searchParams.set("refresh", String(Date.now()));
+  location.replace(target.toString());
+}
+
+async function checkSnapInAppUpdate(showStatus = false) {
+  if (snapInUpdateCheckRunning) return;
+  snapInUpdateCheckRunning = true;
+  if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "Checking for updates…";
+  if (appUpdateBtn) appUpdateBtn.disabled = true;
+  try {
+    const response = await fetch("./index.html?snapin-version-check=" + Date.now(), {
+      cache: "no-store",
+      headers: { "Cache-Control": "no-cache" }
+    });
     if (!response.ok) throw new Error("Could not reach the latest app version.");
     const source = await response.text();
-    const match = source.match(/<meta\\s+name=["']app-version["']\\s+content=["']([^"']+)["']/i);
+    const match = source.match(/<meta\s+name=["']app-version["']\s+content=["']([^"']+)["']/i);
     const latest = match?.[1];
     if (!latest) throw new Error("Latest app version could not be read.");
-    if (latest !== APP_BUILD_VERSION) {
-      if (appUpdateStatus) appUpdateStatus.textContent = "Update found · Refreshing…";
-      const target = new URL("./index.html", location.href);
-      target.searchParams.set("snapin-update", latest);
-      location.replace(target.toString());
+
+    // Ignore stale CDN/browser responses that report an older version.
+    if (compareSnapInVersions(latest, APP_BUILD_VERSION) > 0) {
+      reloadForSnapInVersion(latest);
       return;
     }
-    if (appUpdateStatus) appUpdateStatus.textContent = "App is up to date · " + APP_BUILD_VERSION;
-    if (appUpdateBtn) appUpdateBtn.textContent = "✓ App is up to date";
+    if (compareSnapInVersions(latest, APP_BUILD_VERSION) < 0) {
+      if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "Using newer installed build · " + APP_BUILD_VERSION;
+      return;
+    }
+    if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "App is up to date · " + APP_BUILD_VERSION;
+    if (showStatus && appUpdateBtn) appUpdateBtn.textContent = "✓ App is up to date";
   } catch (error) {
     console.error("Snap IN update check failed:", error);
-    if (appUpdateStatus) appUpdateStatus.textContent = "Update check failed · " + (error.message || "Try again");
+    if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "Update check failed · " + (error.message || "Try again");
   } finally {
-    appUpdateBtn.disabled = false;
+    snapInUpdateCheckRunning = false;
+    if (appUpdateBtn) appUpdateBtn.disabled = false;
   }
 }
-appUpdateBtn?.addEventListener("click", checkSnapInAppUpdate);
+appUpdateBtn?.addEventListener("click", () => checkSnapInAppUpdate(true));
+
+// Check automatically at startup, when the app returns to foreground, and periodically.
+window.addEventListener("online", () => checkSnapInAppUpdate(false));
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") checkSnapInAppUpdate(false);
+});
+window.setInterval(() => {
+  if (document.visibilityState === "visible") checkSnapInAppUpdate(false);
+}, 45000);
+window.setTimeout(() => checkSnapInAppUpdate(false), 1800);
 
 
 const postContentInput = $("post-content-input");
