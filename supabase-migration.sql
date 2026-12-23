@@ -487,3 +487,15 @@ grant select (id, username, display_name, first_name, last_name, status,
 on public.profiles to authenticated;
 
 commit;
+
+
+-- Minimal signed-in user directory: exposes identity fields only for username search.
+create or replace view public.user_directory
+with (security_barrier = true)
+as
+select p.id, p.username, p.display_name
+from public.profiles p
+where (select auth.uid()) is not null;
+
+revoke all on public.user_directory from public, anon;
+grant select on public.user_directory to authenticated;
