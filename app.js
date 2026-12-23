@@ -2929,7 +2929,8 @@ $("accept-call-btn")?.addEventListener("click", async () => {
       .limit(1);
 
     const offer = signals?.[0]?.payload;
-    if (offer && !rtc.remoteDescription) {
+    if (offer && !rtc.remoteDescription && !callOfferProcessing) {
+      callOfferProcessing = true;
       await rtc.setRemoteDescription(new RTCSessionDescription(offer));
       for (const candidate of pendingIceCandidates.splice(0)) {
         await rtc.addIceCandidate(new RTCIceCandidate(candidate));
