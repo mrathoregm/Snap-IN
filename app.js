@@ -2374,7 +2374,6 @@ const emojiPicker = $("emoji-picker");
 if (emojiPicker) emojiPicker.innerHTML = CHAT_EMOJIS.map(emoji => `<button type="button" data-insert-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`).join("");
 $("emoji-picker-btn")?.addEventListener("click", () => {
   const willOpen = !!emojiPicker?.classList.contains("hidden");
-  document.getElementById("snapin-keyboard-panel")?.classList.add("hidden");
   if (willOpen) $("message-input")?.blur();
   emojiPicker?.classList.toggle("hidden", !willOpen);
 });
