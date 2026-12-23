@@ -226,6 +226,7 @@ function renderAvatarLightbox(profile, className = "avatar") {
 }
 
 const PROFILE_PRIVACY_FIELDS = [
+  { key: "username", label: "Username / Searchability" },
   { key: "full_name", label: "Full Name" },
   { key: "date_of_birth", label: "Date of Birth" },
   { key: "status", label: "Status" },
@@ -238,6 +239,7 @@ const PROFILE_PRIVACY_FIELDS = [
 
 function defaultProfilePrivacy() {
   return {
+    username: "private",
     full_name: "private",
     date_of_birth: "private",
     status: "private",
