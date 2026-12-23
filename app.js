@@ -619,7 +619,7 @@ saveProfileBtn?.addEventListener("click", async () => {
           title: item.title.trim(),
           value: item.value.trim(),
           visibility: item.visibility === "private" ? "private" : "public",
-          visible: true
+          visible: item.visible !== false
         })),
       updated_at: new Date().toISOString()
     };
