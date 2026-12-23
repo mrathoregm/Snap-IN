@@ -322,7 +322,7 @@ async function loadProfile() {
 }
 
 /* PROFILE EDITOR + ACCOUNT DETAILS */
-const profileBtn = $("profile-btn");
+const profileBtn = $("edit-profile-settings-btn");
 const profileModal = $("profile-modal");
 const closeProfileBtn = $("close-profile-btn");
 const saveProfileBtn = $("save-profile-btn");
@@ -403,7 +403,10 @@ function openProfileEditor() {
   settingsMenu?.classList.add("hidden");
 }
 
-profileBtn?.addEventListener("click", openProfileEditor);
+profileBtn?.addEventListener("click", event => {
+  event.stopPropagation();
+  openProfileEditor();
+});
 
 $("emoji-avatar-grid")?.addEventListener("click", event => {
   const button = event.target.closest("[data-avatar-emoji]");
