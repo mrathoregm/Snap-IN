@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.16";
+const APP_BUILD_VERSION = "2026.12.23.17";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -2382,6 +2382,7 @@ emojiPicker?.addEventListener("click", event => {
       event.preventDefault();
     }
     if (event.target.closest('[data-kb-action="backspace"]')) {
+      suppressNextClick = true;
       eraseOne(); clearInterval(backspaceHold);
       backspaceHold = setInterval(eraseOne, 75);
       event.preventDefault();
@@ -2401,7 +2402,7 @@ emojiPicker?.addEventListener("click", event => {
   }));
   panel.addEventListener("contextmenu", event => event.preventDefault());
   panel.addEventListener("click", async event => {
-    if (suppressNextClick && event.target.closest("[data-kb-letter]")) { event.preventDefault(); return; }
+    if (suppressNextClick && (event.target.closest("[data-kb-letter]") || event.target.closest('[data-kb-action="backspace"]'))) { event.preventDefault(); return; }
     const tab = event.target.closest("[data-kb-tab]");
     if (tab) { showTab(tab.dataset.kbTab); return; }
     if (event.target.closest("[data-kb-hide]")) { hideKeyboard(); return; }
