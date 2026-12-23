@@ -2513,9 +2513,11 @@ body[data-theme="christmas"] .auth-container{background:rgba(255,255,255,.88)!im
 .chat-camera-topbar button,.chat-camera-topbar select,.chat-camera-controls button{border:0;border-radius:22px;padding:11px 15px;background:#ffffffdb;color:#202020;font-weight:700}
 .chat-camera-controls{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 26px);left:0;right:0;display:flex;justify-content:space-around;align-items:center;gap:10px;padding:12px}.chat-camera-controls .chat-camera-shutter{width:76px;height:76px;border:5px solid #fff;background:#fff4;color:#fff;font-size:32px}
 .chat-camera-record-status{position:absolute;top:80px;left:50%;transform:translateX(-50%);padding:7px 12px;border-radius:20px;background:#a60022;color:white;font-weight:700}
-.christmas-chat-effects{display:none;position:absolute;inset:0;z-index:5;pointer-events:none;overflow:hidden}body[data-theme="christmas"] #christmas-chat-effects{display:block}
+.conversation-view{position:relative}.christmas-chat-effects{display:none;position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden}body[data-theme="christmas"] #christmas-chat-effects{display:block}
 .christmas-tree{position:absolute;top:0;right:14%;font-size:27px;opacity:.75}.christmas-santa-run{position:absolute;top:0;left:-180px;font-size:27px;white-space:nowrap;animation:christmas-santa-flight 19s linear infinite}
 .christmas-falling-items{position:absolute;inset:0;top:-40px;word-spacing:26px;letter-spacing:12px;font-size:19px;line-height:95px;opacity:.5;animation:christmas-gift-fall 14s linear infinite}
 .christmas-snow-layer{position:absolute;inset:-100px 0 0;word-spacing:36px;letter-spacing:16px;line-height:65px;font-size:17px;color:#8fb8d5;opacity:.48;animation:christmas-snow-fall 11s linear infinite}
 @keyframes christmas-santa-flight{from{transform:translateX(-20vw)}to{transform:translateX(125vw)}}@keyframes christmas-gift-fall{from{transform:translateY(-80px)}to{transform:translateY(115vh)}}@keyframes christmas-snow-fall{from{transform:translateY(-80px) translateX(0)}to{transform:translateY(115vh) translateX(22px)}}
 @media(prefers-reduced-motion:reduce){.christmas-santa-run,.christmas-falling-items,.christmas-snow-layer{animation:none}}
+
+body[data-theme="christmas"] .conversation-header,body[data-theme="christmas"] .message-area,body[data-theme="christmas"] .composer{position:relative;z-index:2}
