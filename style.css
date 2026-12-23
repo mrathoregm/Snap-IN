@@ -2309,3 +2309,33 @@ body[data-theme="male"] .app-logo,body[data-theme="male"] .brand-icon,body[data-
 body[data-theme="kids"] #snapin-theme-decoration{opacity:.96!important}
 body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!important;font-size:clamp(27px,4.4vw,52px)!important;filter:drop-shadow(0 0 14px #ffd447) drop-shadow(0 0 24px #ff66c4)!important}
 @media(max-width:600px){#snapin-theme-decoration{opacity:.68!important}#snapin-theme-decoration .theme-deco{opacity:.48!important}body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.68!important}}
+
+
+/* Snap IN Keyboard v1 — theme-aware neutral keys */
+.snapin-keyboard{flex-shrink:0;padding:8px 7px calc(8px + env(safe-area-inset-bottom));border-top:1px solid var(--wa-border);background:var(--wa-sidebar);color:var(--wa-text);box-shadow:0 -8px 24px rgba(0,0,0,.12);z-index:20}
+.snapin-keyboard.hidden{display:none!important}
+.snapin-kb-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.snapin-kb-tabs{display:flex;gap:5px;min-width:0;overflow-x:auto}
+.snapin-kb-tabs button,.snapin-kb-toolbar>[data-kb-hide]{border:1px solid var(--wa-border);border-radius:9px;padding:7px 9px;background:var(--wa-panel);color:var(--wa-muted);font-size:11px;white-space:nowrap}
+.snapin-kb-tabs button.active{color:var(--wa-text);background:var(--wa-panel-soft);border-color:var(--wa-green)}
+.snapin-kb-style-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 2px 8px;color:var(--wa-muted);font-size:11px}
+.snapin-kb-style-row select{min-width:120px;padding:6px 9px;border:1px solid var(--wa-border);border-radius:8px;color:var(--wa-text);background:var(--wa-input)}
+.snapin-kb-keyrows{display:grid;gap:6px}
+.snapin-kb-keyrow{display:flex;justify-content:center;gap:4px}
+.snapin-kb-key,.snapin-kb-special,.snapin-kb-space{min-width:0;height:42px;flex:1;border:1px solid var(--wa-border);border-radius:8px;background:var(--wa-panel);color:var(--wa-text);font-size:17px;box-shadow:0 1px 1px rgba(0,0,0,.15)}
+.snapin-kb-key:active,.snapin-kb-special:active,.snapin-kb-space:active{background:var(--wa-panel-soft);transform:translateY(1px)}
+.snapin-kb-special{max-width:54px;font-size:13px;background:var(--wa-panel-soft)}
+.snapin-kb-space{flex:5;font-size:11px;color:var(--wa-muted)}
+.snapin-kb-bottomrow .snapin-kb-special{max-width:48px}
+.snapin-kb-emoji-grid,.snapin-kb-sticker-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-height:176px;overflow:auto}
+.snapin-kb-emoji-grid button{min-height:38px;border:0;border-radius:8px;background:var(--wa-panel);font-size:23px}
+.snapin-kb-sticker-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.snapin-kb-sticker-grid button{min-height:58px;border:1px solid var(--wa-border);border-radius:12px;background:var(--wa-panel);font-size:27px}
+.snapin-kb-note,.snapin-kb-gif-info p{margin:8px 2px 2px;color:var(--wa-muted);font-size:10px;line-height:1.45}
+.snapin-kb-gif-info{padding:18px 12px;text-align:center;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-panel)}
+.snapin-kb-gif-info strong{font-size:13px}
+.snapin-kb-settings{display:grid;gap:8px;padding:12px 0;border-bottom:1px solid var(--wa-border);color:var(--wa-text)}
+.snapin-kb-settings label{display:flex;align-items:center;gap:8px;font-size:12px}
+.snapin-kb-settings small{color:var(--wa-muted);font-size:10px;line-height:1.4}
+.snapin-kb-settings input{accent-color:var(--wa-green)}
+@media(max-width:520px){.snapin-kb-key{height:39px;font-size:16px}.snapin-kb-keyrow{gap:3px}.snapin-kb-emoji-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
