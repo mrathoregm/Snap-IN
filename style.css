@@ -2147,3 +2147,118 @@ img.my-avatar { object-fit: cover; }
 .presence-online-text { color:#22c55e; }
 
 .presence-check { display:inline-block; color:#22c55e; font-size:12px; font-weight:900; line-height:1; }
+
+
+/* FIELD-BY-FIELD PROFILE PRIVACY */
+.privacy-settings-help {
+  margin: 4px 0 14px;
+  color: var(--wa-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.privacy-settings-list {
+  display: grid;
+  gap: 9px;
+  margin-bottom: 16px;
+}
+.privacy-setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--wa-border);
+  border-radius: 10px;
+  color: var(--wa-text);
+  background: var(--wa-panel-soft);
+  font-size: 13px;
+}
+.privacy-setting-row select,
+.custom-detail-privacy select {
+  min-width: 105px;
+  height: 36px;
+  padding: 0 8px;
+  border: 1px solid var(--wa-border);
+  border-radius: 8px;
+  color: var(--wa-text);
+  background: var(--wa-input);
+}
+.custom-detail-row {
+  grid-template-columns: 1fr 1.4fr minmax(95px, auto) 38px;
+}
+.custom-detail-privacy {
+  display: grid;
+  gap: 4px;
+  color: var(--wa-muted);
+  font-size: 10px;
+}
+.avatar-lightbox-trigger {
+  display: inline-flex;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: zoom-in;
+}
+.public-profile-photo-button {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  color: var(--wa-muted);
+  background: transparent;
+  cursor: zoom-in;
+  font-size: 11px;
+}
+.avatar-lightbox-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0,0,0,.94);
+}
+.avatar-lightbox-modal.hidden {
+  display: none;
+}
+.avatar-lightbox-modal img {
+  display: block;
+  max-width: min(96vw, 1100px);
+  max-height: 88dvh;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 10px;
+}
+.avatar-lightbox-close {
+  position: absolute;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  border: 1px solid rgba(255,255,255,.3);
+  border-radius: 50%;
+  color: #fff;
+  background: rgba(30,30,30,.8);
+  font-size: 22px;
+}
+.public-profile-avatar {
+  cursor: zoom-in;
+}
+@media (max-width: 560px) {
+  .custom-detail-row {
+    grid-template-columns: 1fr 1fr;
+  }
+  .custom-detail-row .custom-detail-privacy {
+    grid-column: 1;
+  }
+  .custom-detail-row button {
+    grid-column: 2;
+    justify-self: end;
+  }
+}
