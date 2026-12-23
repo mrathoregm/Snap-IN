@@ -1172,6 +1172,7 @@ async function loadFriends() {
 
   if (!friendIds.length) {
     currentFriends = [];
+    latestChatMessages = new Map();
     showEmpty(friendsContainer, "No friends added yet.");
     updateFriendDropdowns();
     renderChatList();
