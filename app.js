@@ -122,9 +122,13 @@ let messageActionTarget = null;
 let messageActionMenu = null;
 let messageLongPressTimer = null;
 let messageLoadToken = 0;
+let activeMessages = [];
 let voiceRecorder = null;
 let voiceChunks = [];
 let voiceRecording = false;
+let voiceRecordingStartedAt = 0;
+let voiceTimerInterval = null;
+let pendingVoiceObjectUrl = null;
 let callScreenStream = null;
 let callCameraFacing = 'user';
 let callMicMuted = false;
@@ -1372,6 +1376,7 @@ async function openConversation(friendId) {
   if (!friend) return;
 
   activeConversationFriendId = friendId;
+  activeMessages = [];
   pendingReplyTo = null;
   $("message-reply-preview")?.remove();
 
@@ -1396,8 +1401,8 @@ async function openConversation(friendId) {
   if (welcomePanel) welcomePanel.style.display = "none";
   document.querySelector(".messenger-app")?.classList.add("chat-open");
 
-  await loadMessages(friendId);
   subscribeToMessages();
+  await loadMessages(friendId);
   await subscribeToTyping(friendId);
 
   const sendButton = $("send-message-btn");
@@ -1449,6 +1454,7 @@ async function loadMessages(friendId) {
     if (requestToken !== messageLoadToken || activeConversationFriendId !== friendId) return;
 
     const visibleMessages = (data || []).filter(message => !hiddenIds.has(message.id));
+    activeMessages = visibleMessages.slice();
 
     // Receipts must never block the chat UI.
     supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: friendId })
@@ -1801,8 +1807,53 @@ $("message-image-input")?.addEventListener("change", event => {
   showMessage("Image ready. Add text if needed, then send.");
 });
 
+function formatVoiceDuration(milliseconds) {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+}
+function updateVoiceTimer() {
+  const status = $("voice-record-status");
+  if (status && voiceRecordingStartedAt) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
+}
+function resetVoiceComposer() {
+  if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+  voiceTimerInterval = null;
+  voiceRecordingStartedAt = 0;
+  voiceRecording = false;
+  voiceChunks = [];
+  if (pendingVoiceObjectUrl) URL.revokeObjectURL(pendingVoiceObjectUrl);
+  pendingVoiceObjectUrl = null;
+  window.pendingVoiceMessage = null;
+  const panel = $("voice-recording-panel");
+  const status = $("voice-record-status");
+  const preview = $("voice-preview-audio");
+  const button = $("voice-record-btn");
+  panel?.classList.add("hidden");
+  if (status) status.textContent = "";
+  if (preview) { preview.pause(); preview.removeAttribute("src"); preview.load(); }
+  if (button) {
+    button.textContent = "🎙";
+    button.classList.remove("recording");
+    button.setAttribute("aria-label", "Record voice message");
+    button.title = "Record voice message";
+  }
+}
+function cancelVoiceRecording() {
+  if (voiceRecorder && voiceRecorder.state !== "inactive") {
+    const recorder = voiceRecorder;
+    recorder.onstop = () => {
+      recorder.stream.getTracks().forEach(track => track.stop());
+      if (voiceRecorder === recorder) voiceRecorder = null;
+    };
+    recorder.stop();
+  }
+  resetVoiceComposer();
+  const send = $("send-message-btn");
+  if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload);
+}
 async function toggleVoiceRecording() {
   const button = $("voice-record-btn");
+  const panel = $("voice-recording-panel");
   const status = $("voice-record-status");
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
     showMessage("Voice recording is not supported in this browser. Use the latest Chrome over HTTPS.");
@@ -1811,8 +1862,14 @@ async function toggleVoiceRecording() {
   if (voiceRecording && voiceRecorder) {
     voiceRecorder.stop();
     voiceRecording = false;
-    if (button) { button.textContent = "🎙"; button.classList.remove("recording"); }
-    if (status) status.textContent = "Preparing voice message…";
+    if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+    voiceTimerInterval = null;
+    if (button) {
+      button.textContent = "🎙";
+      button.classList.remove("recording");
+      button.setAttribute("aria-label", "Record voice message");
+    }
+    if (status) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
     return;
   }
   try {
@@ -1822,36 +1879,51 @@ async function toggleVoiceRecording() {
       : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
     voiceChunks = [];
     voiceRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-    voiceRecorder.ondataavailable = event => {
-      if (event.data?.size) voiceChunks.push(event.data);
-    };
+    voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceChunks.push(event.data); };
     voiceRecorder.onerror = event => {
       console.error("Voice recorder error:", event.error);
+      stream.getTracks().forEach(track => track.stop());
+      resetVoiceComposer();
       showMessage("Voice recording failed. Check microphone permission.");
     };
     voiceRecorder.onstop = () => {
-      const type = voiceRecorder?.mimeType || "audio/webm";
+      const type = voiceRecorder?.mimeType || mimeType || "audio/webm";
       const blob = new Blob(voiceChunks, { type });
       stream.getTracks().forEach(track => track.stop());
       voiceChunks = [];
       voiceRecorder = null;
-      if (blob.size) {
-        window.pendingVoiceMessage = new File([blob], `voice-${Date.now()}.webm`, { type });
-        if (status) status.textContent = "Voice ready — press Send.";
-        const send = $("send-message-btn");
-        if (send) send.disabled = false;
-      } else if (status) status.textContent = "";
+      if (!blob.size) { resetVoiceComposer(); return; }
+      const extension = type.includes("mp4") ? "m4a" : "webm";
+      window.pendingVoiceMessage = new File([blob], `voice-${Date.now()}.${extension}`, { type });
+      if (pendingVoiceObjectUrl) URL.revokeObjectURL(pendingVoiceObjectUrl);
+      pendingVoiceObjectUrl = URL.createObjectURL(blob);
+      const preview = $("voice-preview-audio");
+      if (preview) preview.src = pendingVoiceObjectUrl;
+      if (panel) panel.classList.remove("hidden");
+      if (status) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
+      const send = $("send-message-btn");
+      if (send) send.disabled = false;
     };
-    voiceRecorder.start();
+    voiceRecordingStartedAt = Date.now();
+    voiceRecorder.start(250);
     voiceRecording = true;
-    if (button) { button.textContent = "■"; button.classList.add("recording"); }
-    if (status) status.textContent = "Recording… tap ■ to stop";
+    if (panel) panel.classList.remove("hidden");
+    if (status) status.textContent = "00:00";
+    if (button) {
+      button.textContent = "■";
+      button.classList.add("recording");
+      button.setAttribute("aria-label", "Stop recording");
+      button.title = "Stop recording";
+    }
+    voiceTimerInterval = setInterval(updateVoiceTimer, 250);
   } catch (error) {
     console.error("Microphone permission failed:", error);
     showMessage("Could not access microphone. Allow microphone permission for Snap IN.");
   }
 }
 $("voice-record-btn")?.addEventListener("click", toggleVoiceRecording);
+$("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
+
 
 async function sendMessage() {
   if (!currentUser || !activeConversationFriendId) {
@@ -1905,7 +1977,7 @@ async function sendMessage() {
       if (audioUploadError) throw audioUploadError;
     }
 
-    const { error } = await supabaseClient
+    const { data: insertedMessage, error } = await supabaseClient
       .from("messages")
       .insert({
         sender_id: currentUser.id,
@@ -1914,13 +1986,19 @@ async function sendMessage() {
         image_url: imagePath,
         audio_url: audioPath,
         reply_to_id: pendingReplyTo?.id || null
-      });
+      })
+      .select("*")
+      .single();
 
     if (error) throw error;
+    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) {
+      upsertLiveMessage(insertedMessage);
+    }
 
     if (input) input.value = "";
     messageImageUpload = null;
     window.pendingVoiceMessage = null;
+    resetVoiceComposer();
     pendingReplyTo = null;
     const replyPreview = $("message-reply-preview");
     if (replyPreview) replyPreview.remove();
@@ -1940,81 +2018,68 @@ async function sendMessage() {
   }
 }
 
+function upsertLiveMessage(message) {
+  if (!message || !currentUser || !activeConversationFriendId) return;
+  const belongsToOpenChat =
+    (message.sender_id === currentUser.id && message.receiver_id === activeConversationFriendId) ||
+    (message.sender_id === activeConversationFriendId && message.receiver_id === currentUser.id);
+  if (!belongsToOpenChat) return;
+  const index = activeMessages.findIndex(item => item.id === message.id);
+  if (index >= 0) activeMessages[index] = { ...activeMessages[index], ...message };
+  else activeMessages.push(message);
+  activeMessages.sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
+  renderMessages(activeMessages);
+  if (message.sender_id !== currentUser.id && document.visibilityState === "visible") {
+    supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: message.sender_id })
+      .then(({ error }) => { if (error) console.warn("Live delivery receipt failed:", error); })
+      .catch(error => console.warn("Live delivery receipt failed:", error));
+    supabaseClient.rpc("snapin_mark_chat_read", { p_sender_id: message.sender_id })
+      .then(({ error }) => { if (error) console.warn("Live read receipt failed:", error); })
+      .catch(error => console.warn("Live read receipt failed:", error));
+  }
+}
+
 function subscribeToMessages() {
   if (!currentUser || !activeConversationFriendId) return;
-
   if (messageChannel) {
     supabaseClient.removeChannel(messageChannel);
+    messageChannel = null;
   }
-
   const channel = supabaseClient
     .channel(`snap-in-messages-${currentUser.id}`)
-    .on(
-      "postgres_changes",
-      {
-        event: "INSERT",
-        schema: "public",
-        table: "messages"
-      },
-      payload => {
-        const message = payload.new;
-        if (
-          (message.sender_id === currentUser.id &&
-           message.receiver_id === activeConversationFriendId) ||
-          (message.sender_id === activeConversationFriendId &&
-           message.receiver_id === currentUser.id)
-        ) {
-          loadMessages(activeConversationFriendId);
-          loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
-        }
-      }
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "UPDATE",
-        schema: "public",
-        table: "messages"
-      },
-      payload => {
-        const message = payload.new;
-        if ([message.sender_id, message.receiver_id].includes(activeConversationFriendId) && [message.sender_id, message.receiver_id].includes(currentUser.id)) {
-          loadMessages(activeConversationFriendId);
-        }
-      }
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "INSERT",
-        schema: "public",
-        table: "message_reactions"
-      },
-      () => { if (activeConversationFriendId) loadMessages(activeConversationFriendId); }
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "DELETE",
-        schema: "public",
-        table: "message_reactions"
-      },
-      () => { if (activeConversationFriendId) loadMessages(activeConversationFriendId); }
-    )
-    .on(
-      "postgres_changes",
-      {
-        event: "DELETE",
-        schema: "public",
-        table: "messages"
-      },
-      () => {
-        if (activeConversationFriendId) loadMessages(activeConversationFriendId);
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, payload => {
+      const message = payload.new;
+      if (
+        (message.sender_id === currentUser.id && message.receiver_id === activeConversationFriendId) ||
+        (message.sender_id === activeConversationFriendId && message.receiver_id === currentUser.id)
+      ) {
+        upsertLiveMessage(message);
         loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
       }
-    )
-    .subscribe();
-
+    })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, payload => {
+      upsertLiveMessage(payload.new);
+    })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "message_reactions" }, () => {
+      if (activeConversationFriendId) hydrateMessageExtras(activeMessages).catch(error => console.warn("Reaction refresh failed:", error));
+    })
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "message_reactions" }, () => {
+      if (activeConversationFriendId) hydrateMessageExtras(activeMessages).catch(error => console.warn("Reaction refresh failed:", error));
+    })
+    .on("postgres_changes", { event: "DELETE", schema: "public", table: "messages" }, payload => {
+      const deletedId = payload.old?.id;
+      if (deletedId) {
+        activeMessages = activeMessages.filter(item => item.id !== deletedId);
+        renderMessages(activeMessages);
+      }
+      loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
+    })
+    .subscribe(status => {
+      console.info("Snap IN live chat channel:", status);
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        console.warn("Live chat connection is not active:", status);
+      }
+    });
   messageChannel = channel;
   realtimeChannels.push(channel);
 }
