@@ -1239,11 +1239,10 @@ async function loadFriends() {
   currentFriends = (profiles || []).map(profile => {
     const presence = presenceMap.get(profile.id);
     const lastSeen = presence?.last_seen_at || profile.last_seen_at || null;
-    const freshHeartbeat = lastSeen && (Date.now() - new Date(lastSeen).getTime()) < 90000;
-    const dbOnline = presence?.is_online === true && freshHeartbeat;
-    if (presenceUserIds.has(profile.id) || dbOnline) presenceUserIds.add(profile.id);
-    else presenceUserIds.delete(profile.id);
-    return { ...profile, is_online: presenceUserIds.has(profile.id), last_seen_at: lastSeen };
+    // Realtime Presence is the only source of truth for Online.
+    // Database is_online can remain stale after a force-close/background kill.
+    const isOnline = presenceUserIds.has(profile.id);
+    return { ...profile, is_online: isOnline, last_seen_at: lastSeen };
   });
 
   const { data: recentMessages, error: messagesError } = await supabaseClient
@@ -1337,7 +1336,7 @@ function renderChatList() {
     const time = lastMessage?.created_at
       ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       : "New chat";
-    const online = presenceUserIds.has(friend.id) || friend.is_online === true;
+    const online = presenceUserIds.has(friend.id);
     const statusMarkup = online
       ? '<small class="chat-presence-label is-online"><span class="presence-check">✓</span>Online</small>'
       : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
@@ -2231,7 +2230,7 @@ function updateConversationStatus(typing = false) {
   const friend = currentFriends.find(item => item.id === activeConversationFriendId);
   if (typing) {
     status.textContent = "typing…";
-  } else if (presenceUserIds.has(activeConversationFriendId) || friend?.is_online === true) {
+  } else if (presenceUserIds.has(activeConversationFriendId)) {
     status.innerHTML = '<span class="presence-check">✓</span><span class="presence-online-text">Online</span>';
     status.classList.add("is-online");
   } else {
@@ -2298,8 +2297,9 @@ async function startPresenceTracking() {
       const friend = currentFriends.find(item => item.id === row.id);
       if (!friend) continue;
       const lastSeen = row.last_seen_at || friend.last_seen_at;
-      const fresh = lastSeen && (Date.now() - new Date(lastSeen).getTime()) < 90000;
-      const online = presenceUserIds.has(row.id) || (row.is_online === true && fresh);
+      // Do not infer Online from a fresh DB heartbeat; only an active
+      // Realtime Presence connection may mark a friend Online.
+      const online = presenceUserIds.has(row.id);
       if (friend.is_online !== online || friend.last_seen_at !== lastSeen) changed = true;
       friend.is_online = online;
       friend.last_seen_at = lastSeen || null;
@@ -2323,8 +2323,7 @@ async function startPresenceTracking() {
       const state = channel.presenceState();
       const presenceOnline = Object.values(state).flat().some(item => item.user_id === targetId);
       const friend = currentFriends.find(item => item.id === targetId);
-      const heartbeatFresh = friend?.last_seen_at && (Date.now() - new Date(friend.last_seen_at).getTime()) < 90000;
-      const online = presenceOnline || (friend?.is_online === true && heartbeatFresh);
+      const online = presenceOnline;
       if (online) presenceUserIds.add(targetId);
       else presenceUserIds.delete(targetId);
       if (friend) friend.is_online = online;
@@ -2346,7 +2345,7 @@ async function startPresenceTracking() {
         const friend = currentFriends.find(item => item.id === targetId);
         if (friend) {
           friend.is_online = false;
-          friend.last_seen_at = friend.last_seen_at || new Date().toISOString();
+          friend.last_seen_at = new Date().toISOString();
         }
         renderChatList();
         updateConversationStatus();
