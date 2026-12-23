@@ -599,3 +599,41 @@ drop policy if exists snapin_messages_delete on public.messages;
 create policy snapin_messages_delete
 on public.messages for delete to authenticated
 using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
+
+
+// 20) Message actions: edit, pin, and per-user delete.
+alter table public.messages
+  add column if not exists edited_at timestamptz,
+  add column if not exists pinned_at timestamptz,
+  add column if not exists pinned_by uuid references auth.users(id) on delete set null;
+drop policy if exists snapin_messages_update_sender on public.messages;
+create policy snapin_messages_update_sender on public.messages
+for update to authenticated using ((select auth.uid()) = sender_id)
+with check ((select auth.uid()) = sender_id);
+drop policy if exists snapin_messages_pin_participant on public.messages;
+create policy snapin_messages_pin_participant on public.messages
+for update to authenticated using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id)
+with check ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
+create table if not exists public.hidden_messages (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  message_id uuid not null references public.messages(id) on delete cascade,
+  hidden_at timestamptz not null default now(),
+  primary key (user_id, message_id)
+);
+alter table public.hidden_messages enable row level security;
+revoke all on public.hidden_messages from public, anon;
+grant select, insert, delete on public.hidden_messages to authenticated;
+drop policy if exists snapin_hidden_messages_select_own on public.hidden_messages;
+create policy snapin_hidden_messages_select_own on public.hidden_messages
+for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists snapin_hidden_messages_insert_own on public.hidden_messages;
+create policy snapin_hidden_messages_insert_own on public.hidden_messages
+for insert to authenticated with check (
+  (select auth.uid()) = user_id and exists (
+    select 1 from public.messages m where m.id = message_id
+    and (m.sender_id = (select auth.uid()) or m.receiver_id = (select auth.uid()))
+  )
+);
+drop policy if exists snapin_hidden_messages_delete_own on public.hidden_messages;
+create policy snapin_hidden_messages_delete_own on public.hidden_messages
+for delete to authenticated using ((select auth.uid()) = user_id);
