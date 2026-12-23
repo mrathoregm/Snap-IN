@@ -2025,3 +2025,13 @@ img.my-avatar { object-fit: cover; }
   background: #dc3545 !important;
   color: #ffffff !important;
 }
+
+
+/* Chat avatar opens the profile; clicking the rest of the row opens chat. */
+.chat-avatar-open { flex:0 0 44px; width:44px; height:44px; padding:0; border:0; border-radius:50%; background:transparent; cursor:pointer; }
+.chat-avatar-open .chat-item-profile { display:block; }
+#active-chat-avatar { cursor:pointer; }
+.public-profile-avatar-wrap { display:flex; justify-content:center; margin:8px 0 12px; }
+.public-profile-avatar { width:88px; height:88px; border-radius:50%; object-fit:cover; display:grid; place-items:center; font-size:42px; background:var(--wa-accent-soft, rgba(255,255,255,.1)); }
+.delete-everyone-btn { display:block; margin:7px 0 0 auto; padding:4px 7px; border:0; border-radius:6px; color:#ff8a8a; background:rgba(220,50,50,.10); font-size:10px; cursor:pointer; }
+.delete-everyone-btn:disabled { opacity:.5; cursor:wait; }
