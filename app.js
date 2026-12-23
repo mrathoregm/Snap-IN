@@ -1898,6 +1898,17 @@ $("pinned-message-banner")?.addEventListener("keydown", event => {
   if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("pinned-message-banner")?.click(); }
 });
 
+function messageDateKey(createdAt) {
+  const date = new Date(createdAt);
+  return [date.getFullYear(), String(date.getMonth()+1).padStart(2,"0"), String(date.getDate()).padStart(2,"0")].join("-");
+}
+function messageDateLabel(createdAt) {
+  return new Date(createdAt).toLocaleDateString(undefined, {day:"numeric", month:"long", year:"numeric"});
+}
+function messageTimeLabel(createdAt) {
+  return new Date(createdAt).toLocaleTimeString(undefined, {hour:"2-digit", minute:"2-digit"});
+}
+
 function messageRowMarkup(message, messageMap) {
   const outgoing = message.sender_id === currentUser.id;
   const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
@@ -1911,11 +1922,7 @@ function messageRowMarkup(message, messageMap) {
   const privacyHTML = message.image_url && message.allow_screenshot === false
     ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
   const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
-  const retentionHTML = message.kept_by_me
-    ? '<small class="message-retention-label">🔒 Kept on server · auto-delete paused</small>'
-    : message.kept_by_other
-      ? '<small class="message-retention-label">🔒 Kept by friend · auto-delete paused</small>'
-      : '<small class="message-retention-label">⏳ Auto-delete after 30 days</small>';
+  // Retention is a conversation-level setting in the three-dot menu; never print it on every message.
   const version = JSON.stringify([message.content, message.reply_to_id, message.edited_at, message.pinned_at, message.kept_by_me, message.kept_by_other]);
   return `
     <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
@@ -1923,9 +1930,8 @@ function messageRowMarkup(message, messageMap) {
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
-        ${retentionHTML}
         <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
-        <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
+        <time>${escapeHTML(messageTimeLabel(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
       </div>
     </div>`;
 }
@@ -1953,12 +1959,12 @@ function renderMessages(messages) {
 
   const datesPresent = new Set([...messageArea.querySelectorAll(".date-divider")].map(node => node.dataset.dateKey || node.textContent));
   for (const message of messages) {
-    const date = new Date(message.created_at).toLocaleDateString();
+    const date = messageDateKey(message.created_at);
     if (!datesPresent.has(date)) {
       const divider = document.createElement("div");
       divider.className = "date-divider";
       divider.dataset.dateKey = date;
-      divider.textContent = date;
+      divider.textContent = messageDateLabel(message.created_at);
       messageArea.appendChild(divider);
       datesPresent.add(date);
     }
@@ -2382,371 +2388,7 @@ emojiPicker?.addEventListener("click", event => {
   input.focus(); input.dispatchEvent(new Event("input", { bubbles: true }));
 });
 
-// Snap IN keyboard: mobile only. Desktop/laptop always uses its physical keyboard.
-(function initSnapInKeyboard() {
-  const input = $("message-input");
-  const composer = document.querySelector(".composer");
-  const menu = $("settings-menu");
-  if (!input || !composer) return;
-  const mount = $("snapin-keyboard-mount");
-  if (!mount) return;
-  const panel = document.createElement("div");
-  panel.id = "snapin-keyboard-panel";
-  panel.className = "snapin-keyboard hidden";
-  panel.setAttribute("aria-label", "Snap IN keyboard");
-  const toolbar = document.createElement("div");
-  toolbar.className = "snapin-kb-toolbar";
-  toolbar.innerHTML = '<div class="snapin-kb-tabs"><button type="button" data-kb-tab="keys">Keys</button><button type="button" data-kb-tab="emoji">Emoji</button><button type="button" data-kb-tab="stickers">Stickers</button><button type="button" data-kb-tab="gif">GIF</button></div><button type="button" data-kb-hide aria-label="Hide keyboard">⌄</button>';
-  const content = document.createElement("div");
-  content.className = "snapin-kb-content";
-  panel.append(toolbar, content);
-  mount.replaceChildren(panel);
-
-  function isMobileKeyboardDevice() {
-    return window.matchMedia("(max-width: 800px)").matches ||
-      ("ontouchstart" in window && navigator.maxTouchPoints > 0);
-  }
-  function placeText(value) {
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? start;
-    input.setRangeText(String(value), start, end, "end");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.focus({ preventScroll: true });
-  }
-  function eraseOne() {
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? start;
-    if (start !== end) input.setRangeText("", start, end, "end");
-    else if (start > 0) input.setRangeText("", start - 1, start, "end");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.focus({ preventScroll: true });
-  }
-  function makeKey(label, insert, className = "snapin-kb-key") {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = className;
-    button.textContent = label;
-    if (insert !== null) button.dataset.kbInsert = insert;
-    return button;
-  }
-  function renderKeys() {
-    content.innerHTML = "";
-    const rows = document.createElement("div");
-    rows.className = "snapin-kb-keyrows";
-    ["qwertyuiop", "asdfghjkl", "zxcvbnm"].forEach((letters, rowIndex) => {
-      const row = document.createElement("div");
-      row.className = "snapin-kb-keyrow";
-      if (rowIndex === 2) {
-        const shift = makeKey("⇧", null, "snapin-kb-special");
-        shift.dataset.kbAction = "shift";
-        row.appendChild(shift);
-      }
-      [...letters].forEach(letter => {
-        const key = makeKey(shiftOn ? letter.toUpperCase() : letter, null);
-        key.dataset.kbLetter = letter;
-        row.appendChild(key);
-      });
-      if (rowIndex === 2) {
-        const back = makeKey("⌫", null, "snapin-kb-special");
-        back.dataset.kbAction = "backspace";
-        row.appendChild(back);
-      }
-      rows.appendChild(row);
-    });
-    const bottom = document.createElement("div");
-    bottom.className = "snapin-kb-keyrow snapin-kb-bottomrow";
-    const symbols = makeKey("?123", null, "snapin-kb-special");
-    symbols.dataset.kbAction = "numbers";
-    bottom.appendChild(symbols);
-    bottom.appendChild(makeKey(",", ",", "snapin-kb-special"));
-    bottom.appendChild(makeKey("English (US)", " ", "snapin-kb-space"));
-    bottom.appendChild(makeKey(".", ".", "snapin-kb-special"));
-    const enter = makeKey("↵", null, "snapin-kb-special");
-    enter.dataset.kbAction = "enter";
-    bottom.appendChild(enter);
-    rows.appendChild(bottom);
-    content.appendChild(rows);
-  }
-  function showTab(tabName) {
-    activeTab = tabName;
-    toolbar.querySelectorAll("[data-kb-tab]").forEach(button =>
-      button.classList.toggle("active", button.dataset.kbTab === tabName)
-    );
-    if (tabName === "keys") {
-      renderKeys();
-    } else if (tabName === "emoji") {
-      content.innerHTML = '<div class="snapin-kb-emoji-grid" aria-label="Emoji list"></div>';
-      const grid = content.firstElementChild;
-      CHAT_EMOJIS.concat(["🫶","🫡","🫠","🥹","🤍","🩷","🩵","🩶","🖤","💜","💛","🧡","💔","💐","🌻","🌺","🍀","⚽","🏏","🎂","🎁","🚀","⭐"]).forEach(emoji => {
-        const button = document.createElement("button");
-        button.type = "button"; button.dataset.kbInsert = emoji; button.textContent = emoji;
-        grid.appendChild(button);
-      });
-    } else if (tabName === "stickers") {
-      content.innerHTML = '<div class="snapin-kb-sticker-grid" aria-label="Sticker collection"></div>';
-      const grid = content.firstElementChild;
-      ["😂","🥰","😍","😎","🤩","🥳","😭","😡","🤔","🙄","😴","🤗","👍","👏","🙏","❤️","💖","🔥","✨","🎉","🌹","💯","🐱","🐼","🦄","🚀","👑","💎","🫶","🤝","😇","🤪"].forEach(sticker => {
-        const button = document.createElement("button");
-        button.type = "button"; button.dataset.kbInsert = sticker; button.textContent = sticker;
-        grid.appendChild(button);
-      });
-    } else {
-      content.innerHTML = '<div class="snapin-kb-gif-info"><strong>GIF</strong><p>GIF search is not connected yet.</p></div>';
-    }
-  }
-  function hideKeyboard() {
-    panel.classList.add("hidden");
-    input.blur();
-  }
-  function updateInputMode() {
-    if (isMobileKeyboardDevice()) {
-      input.setAttribute("inputmode", "none");
-    } else {
-      input.setAttribute("inputmode", "text");
-      panel.classList.add("hidden");
-    }
-  }
-
-
-  const styles = {
-    normal: { label: "Normal", convert: value => value },
-    cursive: { label: "Cursive", convert: value => value.replace(/[A-Za-z]/g, ch => {
-      const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", lower = "abcdefghijklmnopqrstuvwxyz";
-      const up = [..."𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵"];
-      const low = [..."𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏"];
-      const i = upper.indexOf(ch); return i >= 0 ? up[i] : low[lower.indexOf(ch)];
-    }) },
-    bold: { label: "Bold", convert: value => value.replace(/[A-Za-z]/g, ch => String.fromCodePoint(ch >= "a" ? 0x1D41A + ch.charCodeAt(0)-97 : 0x1D400 + ch.charCodeAt(0)-65)) },
-    typewriter: { label: "Typewriter", convert: value => value.replace(/[A-Za-z0-9]/g, ch => {
-      const base = ch >= "a" && ch <= "z" ? 0x1D68A : ch >= "A" && ch <= "Z" ? 0x1D670 : 0x1D7F6;
-      const origin = ch >= "a" && ch <= "z" ? 97 : ch >= "A" && ch <= "Z" ? 65 : 48;
-      return String.fromCodePoint(base + ch.charCodeAt(0) - origin);
-    }) }
-  };
-  let selectedStyle = "normal", activeTab = "keys", shiftOn = false;
-  let glideActive = false, glidePoints = [], suppressNextClick = false, backspaceHold = null;
-  let lastGlideRange = null;
-  const glideDictionary = (`the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us hello world this is are was were been being am have has had does did doing done hello hi hey good morning afternoon evening night today tomorrow yesterday thanks thank please sorry yes yeah okay ok cool great love happy friend friends message messages typing type keyboard glide swipe word words text chat send receive mobile desktop laptop phone home hello help test testing app snap snapin quick fast slow right write writing wrong correct correction select selection delete remove copy paste cut open close go going gone get got make made making take took taking give gave giving see saw look looking want wanted need needed try tried using use used user name names people person thing things something anything nothing everything where when why how who whose what which this that these those here there their them they them we us our me my mine you your yours he his she her it its is are was were be been being do does did done can could will would should must may might please thanks thank you welcome sorry excuse morning goodnight good bye goodbye later soon always never sometimes usually often again already still just really very much more most less little big small best better bad worse nice beautiful amazing awesome perfect today tomorrow yesterday now then before after during while until since about above across around away back behind below between beyond down inside near off on out over through under up with without within yes no maybe sure okay fine ready start stop wait go come run walk talk speak listen hear see watch read write learn study work play build create fix update change save send share call video audio photo image picture file link web internet online offline public private secure safe free paid account login logout sign in sign up password email phone number code verify settings profile theme color dark light search find ask answer question problem solution idea feature button click tap press hold long press release finger touch screen swipe glide space enter shift backspace delete return comma period dot english hindi india india's bharat good morning how are you what are you doing i am fine i love you i miss you see you later have a nice day thank you so much good job well done happy birthday happy new year good luck no problem all right of course let me know call me text me message me please help me i need help can you help me i will be there i am coming i am going i want to go i want this i like it i don't know i do not know what happened how much how many where are you where is it what is this what do you mean see you soon talk to you later take care good night good evening good afternoon have fun enjoy your day have a good one nice to meet you congratulations welcome back good work great work keep going never give up be happy stay safe love you miss you thank you brother thank you friend my friend best friend family brother sister mother father child children school college office laptop computer internet website application software code coding developer development database server client message chat group call meeting tomorrow morning tonight yesterday evening please wait one minute two minutes five minutes ten minutes one hour two hours monday tuesday wednesday thursday friday saturday sunday january february march april may june july august september october november december `).toLowerCase().split(/\s+/).filter(Boolean);
-  const glideFrequency = new Map(glideDictionary.map((word, index) => [word, 1 / (1 + index * 0.018)]));
-  let glideKeyCenters = null;
-  const glideSuggestions = document.createElement("div");
-  glideSuggestions.id = "snapin-kb-suggestions";
-  glideSuggestions.className = "snapin-kb-suggestions";
-  glideSuggestions.setAttribute("aria-live", "polite");
-  panel.insertBefore(glideSuggestions, content);
-
-  input.addEventListener("focus", () => {
-    if (isMobileKeyboardDevice()) {
-      emojiPicker?.classList.add("hidden");
-      panel.classList.remove("hidden");
-      showTab("keys");
-    }
-  });
-  function getGlideKeyCenters() {
-    const panelRect = panel.getBoundingClientRect();
-    const map = {};
-    panel.querySelectorAll("[data-kb-letter]").forEach(key => {
-      const r = key.getBoundingClientRect();
-      map[key.dataset.kbLetter] = { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-    });
-    return { map, width: Math.max(1, panelRect.width), height: Math.max(1, panelRect.height) };
-  }
-  function resampleStroke(points, count = 32) {
-    if (!points.length) return [];
-    const clean = points.filter((p, i) => !i || Math.hypot(p.x-points[i-1].x,p.y-points[i-1].y)>1);
-    if (clean.length === 1) return Array.from({length:count}, () => ({x:clean[0].x,y:clean[0].y}));
-    const lengths=[0];
-    for(let i=1;i<clean.length;i++) lengths.push(lengths[i-1]+Math.hypot(clean[i].x-clean[i-1].x,clean[i].y-clean[i-1].y));
-    const total=lengths[lengths.length-1]; if(total<18) return [];
-    const out=[]; let seg=1;
-    for(let n=0;n<count;n++){
-      const target=total*n/(count-1);
-      while(seg<lengths.length-1 && lengths[seg]<target) seg++;
-      const a=clean[seg-1],b=clean[seg],span=lengths[seg]-lengths[seg-1]||1,t=(target-lengths[seg-1])/span;
-      out.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t});
-    }
-    return out;
-  }
-  function dtwDistance(a,b) {
-    const n=a.length,m=b.length,band=7,inf=1e9;
-    let prev=new Float64Array(m+1),curr=new Float64Array(m+1); prev.fill(inf); prev[0]=0;
-    for(let i=1;i<=n;i++){
-      curr.fill(inf);
-      for(let j=Math.max(1,i-band);j<=Math.min(m,i+band);j++){
-        const d=Math.hypot(a[i-1].x-b[j-1].x,a[i-1].y-b[j-1].y);
-        curr[j]=d+Math.min(prev[j],curr[j-1],prev[j-1]);
-      }
-      const swap=prev;prev=curr;curr=swap;
-    }
-    return prev[m]/(n+m);
-  }
-  function decodeGlide(points) {
-    const centers=getGlideKeyCenters(), path=resampleStroke(points,32);
-    if(path.length<12) return [];
-    const first=points[0],last=points[points.length-1];
-    const keyAt=(p)=>Object.entries(centers.map).map(([letter,pos])=>({letter,d:Math.hypot(pos.x-p.x,pos.y-p.y)})).sort((a,b)=>a.d-b.d)[0];
-    const startKey=keyAt(first),endKey=keyAt(last);
-    if(!startKey||!endKey||startKey.d>centers.width*.16||endKey.d>centers.width*.16) return [];
-    const candidates=[];
-    for(const word of glideFrequency.keys()){
-      if(word.length<2||word.length>18) continue;
-      const ideal=word.split("").map(ch=>centers.map[ch]).filter(Boolean);
-      if(ideal.length!==word.length) continue;
-      const startAnchor=Math.hypot(ideal[0].x-first.x,ideal[0].y-first.y);
-      const endAnchor=Math.hypot(ideal[ideal.length-1].x-last.x,ideal[ideal.length-1].y-last.y);
-      if(startAnchor>centers.width*.17||endAnchor>centers.width*.17) continue;
-      const idealSamples=resampleStroke(ideal,32);
-      if(idealSamples.length!==32) continue;
-      const normalized=idealSamples.map(p=>({x:p.x/centers.width,y:p.y/centers.height}));
-      const actual=path.map(p=>({x:p.x/centers.width,y:p.y/centers.height}));
-      const shape=dtwDistance(actual,normalized);
-      const startPenalty=startAnchor/centers.width, endPenalty=endAnchor/centers.width;
-      const freq=glideFrequency.get(word)||0.01;
-      const score=shape+startPenalty*.30+endPenalty*.30-Math.log(1+freq)*.006;
-      candidates.push({word,score});
-    }
-    return candidates.sort((a,b)=>a.score-b.score).slice(0,5);
-  }
-  function commitGlideWord(word) {
-    if(!word) return;
-    const start=input.selectionStart??input.value.length;
-    const output=styles[selectedStyle].convert(word)+" ";
-    placeText(output);
-    lastGlideRange={start,end:start+output.length-1};
-    input.focus({preventScroll:true});
-    renderGlideSuggestions([word]);
-  }
-  function renderGlideSuggestions(words) {
-    glideSuggestions.innerHTML="";
-    if(!words.length){glideSuggestions.classList.add("hidden");return;}
-    glideSuggestions.classList.remove("hidden");
-    words.slice(0,5).forEach((word,index)=>{
-      const button=document.createElement("button");button.type="button";button.className="snapin-kb-suggestion"+(index===0?" selected":"");button.textContent=word;
-      button.addEventListener("click",()=>{
-        if(lastGlideRange){
-          const replacement=styles[selectedStyle].convert(word);
-          input.setRangeText(replacement,lastGlideRange.start,lastGlideRange.end,"end");
-          lastGlideRange={start:lastGlideRange.start,end:lastGlideRange.start+replacement.length};
-          input.dispatchEvent(new Event("input",{bubbles:true}));
-        }
-        glideSuggestions.classList.add("hidden");input.focus({preventScroll:true});
-      });
-      glideSuggestions.appendChild(button);
-    });
-  }
-  function beginGlide(event) {
-    const key=event.target.closest("[data-kb-letter]");
-    if(!key||event.pointerType==="mouse") return;
-    glideActive=true;glidePoints=[{x:event.clientX,y:event.clientY}];suppressNextClick=true;
-    try{key.setPointerCapture(event.pointerId);}catch(_){}
-    event.preventDefault();
-  }
-  function moveGlide(event) {
-    if(!glideActive) return;
-    const last=glidePoints[glidePoints.length-1];
-    if(!last||Math.hypot(event.clientX-last.x,event.clientY-last.y)>3) glidePoints.push({x:event.clientX,y:event.clientY});
-    event.preventDefault();
-  }
-  function finishGlide(event) {
-    if(!glideActive) return;
-    glidePoints.push({x:event.clientX,y:event.clientY});
-    const points=glidePoints.slice();glideActive=false;glidePoints=[];
-    if(points.length<4){setTimeout(()=>{suppressNextClick=false;},0);return;}
-    const ranked=decodeGlide(points);
-    if(ranked.length && ranked[0].score<0.115) commitGlideWord(ranked[0].word);
-    else showMessage("Word not recognized. Try a clearer swipe or tap the letters.");
-    renderGlideSuggestions(ranked.map(x=>x.word));
-    setTimeout(()=>{suppressNextClick=false;},0);
-    event.preventDefault();
-  }
-  panel.addEventListener("pointerdown", beginGlide);
-  panel.addEventListener("pointermove", moveGlide);
-  panel.addEventListener("pointerup", finishGlide);
-  panel.addEventListener("pointercancel",()=>{glideActive=false;glidePoints=[];suppressNextClick=false;});
-  panel.addEventListener("pointerdown", event => {
-    if (event.target.closest('[data-kb-action="backspace"]')) {
-      suppressNextClick = true; eraseOne(); clearInterval(backspaceHold);
-      backspaceHold = setInterval(eraseOne, 75); event.preventDefault();
-    }
-  });
-  panel.addEventListener("pointerup", () => { clearInterval(backspaceHold); backspaceHold = null; setTimeout(() => { suppressNextClick = false; }, 0); });
-
-  panel.addEventListener("contextmenu", event => event.preventDefault());
-  panel.addEventListener("click", async event => {
-    if (suppressNextClick && (event.target.closest("[data-kb-letter]") || event.target.closest('[data-kb-action="backspace"]'))) { event.preventDefault(); return; }
-    const tab = event.target.closest("[data-kb-tab]");
-    if (tab) { showTab(tab.dataset.kbTab); return; }
-    if (event.target.closest("[data-kb-hide]")) { hideKeyboard(); return; }
-    if (event.target.closest("[data-kb-paste]")) {
-      try { placeText(await navigator.clipboard.readText()); } catch (_) { showMessage("Clipboard permission is unavailable in this browser."); }
-      return;
-    }
-    if (event.target.closest("[data-kb-dictate]")) {
-      const Speech = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!Speech) { showMessage("Voice typing is not supported by this browser. Use your device's voice input."); return; }
-      const recognition = new Speech(); recognition.lang = navigator.language || "en-IN"; recognition.interimResults = false;
-      recognition.onresult = e => placeText(e.results[0][0].transcript);
-      recognition.onerror = () => showMessage("Voice typing could not start. Check microphone permission.");
-      recognition.start(); return;
-    }
-    const letter = event.target.closest("[data-kb-letter]");
-    if (letter) { placeText(styles[selectedStyle].convert(shiftOn ? letter.dataset.kbLetter.toUpperCase() : letter.dataset.kbLetter)); if (shiftOn) { shiftOn = false; renderKeys(); } return; }
-    const insert = event.target.closest("[data-kb-insert]");
-    if (insert) { placeText(insert.dataset.kbInsert); showTab("keys"); return; }
-    const action = event.target.closest("[data-kb-action]")?.dataset.kbAction;
-    if (!action) return;
-    if (action === "shift") { shiftOn = !shiftOn; renderKeys(); }
-    if (action === "space") placeText(" ");
-    if (action === "comma") placeText(",");
-    if (action === "period") placeText(".");
-    if (action === "enter") sendMessage();
-    if (action === "backspace") eraseOne();
-    if (action === "numbers" || action === "moreSymbols") {
-      const pageTwo = action === "moreSymbols";
-      content.innerHTML = "";
-      const rows = document.createElement("div"); rows.className = "snapin-kb-keyrows";
-      const symbolRows = pageTwo
-        ? ["~`|•√π÷×¶∆","£€¥¢^°={}\\\\","%©®™✓[]<>"]
-        : ["1234567890","@#$%&-*+()","?!:;'\" ,./"];
-      symbolRows.forEach(chars => {
-        const row = document.createElement("div"); row.className = "snapin-kb-keyrow";
-        [...chars].forEach(ch => row.appendChild(makeKey(ch, ch)));
-        rows.appendChild(row);
-      });
-      const bottom = document.createElement("div"); bottom.className = "snapin-kb-keyrow snapin-kb-bottomrow";
-      const abc = makeKey("ABC", null, "snapin-kb-special"); abc.dataset.kbTab = "keys"; bottom.appendChild(abc);
-      const more = makeKey(pageTwo ? "?123" : "=\\<", null, "snapin-kb-special"); more.dataset.kbAction = pageTwo ? "numbers" : "moreSymbols"; bottom.appendChild(more);
-      bottom.appendChild(makeKey(",", ",", "snapin-kb-special"));
-      bottom.appendChild(makeKey("Space", " ", "snapin-kb-space"));
-      bottom.appendChild(makeKey(".", ".", "snapin-kb-special"));
-      const enter = makeKey("↵", null, "snapin-kb-special"); enter.dataset.kbAction = "enter"; bottom.appendChild(enter);
-      rows.appendChild(bottom); content.appendChild(rows);
-    }
-  });
-
-  // Typing style is a general chat setting and also works with a physical keyboard.
-  if (menu && !menu.querySelector("#snapin-typing-style-setting")) {
-    const settings = document.createElement("div");
-    settings.id = "snapin-typing-style-setting"; settings.className = "snapin-kb-settings";
-    settings.innerHTML = '<strong>✍ Typing Style</strong><label for="snapin-typing-style">Choose message style</label><select id="snapin-typing-style"><option value="normal">Normal</option><option value="cursive">Cursive</option><option value="bold">Bold</option><option value="typewriter">Typewriter</option></select>';
-    menu.appendChild(settings);
-    const select = settings.querySelector("select"); select.value = selectedStyle;
-    select.addEventListener("change", () => {
-      selectedStyle = styles[select.value] ? select.value : "normal";
-      try { localStorage.setItem("snapin-keyboard-style", selectedStyle); } catch (_) {}
-    });
-  }
-  if (menu && !menu.querySelector("#snapin-keyboard-settings")) {
-    const settings = document.createElement("div");
-    settings.id = "snapin-keyboard-settings"; settings.className = "snapin-kb-settings";
-    settings.innerHTML = '<strong>⌨ Keyboard</strong><small>Mobile phones use the Snap IN keyboard. Desktop and laptop use their physical keyboard automatically.</small>';
-    menu.appendChild(settings);
-  }
-  window.addEventListener("resize", updateInputMode);
-  toggleDeviceMode?.addEventListener("click", () => setTimeout(updateInputMode, 0));
-  input.addEventListener("blur", () => { if (!isMobileKeyboardDevice()) panel.classList.add("hidden"); });
-  showTab("keys"); updateInputMode();
-})();
+// Native device keyboard is used for message input. Snap IN custom keyboard removed.
 document.addEventListener("click", event => {
   if (!event.target.closest("#emoji-picker") && !event.target.closest("#emoji-picker-btn")) emojiPicker?.classList.add("hidden");
 });
@@ -4619,7 +4261,9 @@ async function loadCallHistory() {
   const menu = $("settings-menu");
   if (!messenger) return;
 
-  const themes = ["christmas","male","female","kids","amoled","sapphire","emerald","ruby","amethyst","rainbow"];
+  const christmasEndsAt = Date.parse("2026-12-26T12:00:00+05:30");
+  let themes = ["christmas","male","female","kids","amoled","sapphire","emerald","ruby","amethyst","rainbow"]
+    .filter(theme => theme !== "christmas" || Date.now() < christmasEndsAt);
   const themeDecorations = {
     christmas: ["❄️","🎄","🎁","⭐","✨","🔔","🕯️","🧦","🍬","🦌","☃️","🌟","🎀","🧤","🌨️","🍪","🧣","🛷","❤️","🤍","🌲","❄️","🎅","🧊"],
     male: ["🔥","⚡","🏎️","🚘","🏁","🏆","⚽","🏀","🎮","🕹️","🎧","🎤","💻","⌨️","🛸","🚀","🦾","🥷","🐺","🦅","🦂","🐉","💎","♠️","🖤","🔱","🏋️","🥊","🏍️","🚁","🎯","🧿","💥","🌌"],
@@ -4668,7 +4312,7 @@ async function loadCallHistory() {
     updateAmbientLayers(theme);
   }
 
-  let savedTheme = "christmas";
+  let savedTheme = Date.now() < christmasEndsAt ? "christmas" : "sapphire";
   try {
     const rolloutKey = "snapin-christmas-rollout-v1";
     const hasSeenChristmas = localStorage.getItem(rolloutKey) === "1";
@@ -4801,6 +4445,22 @@ async function loadCallHistory() {
   createAmbientLayer($("auth-screen"), savedTheme, 42);
   createAmbientLayer(welcome, savedTheme, 48);
   applyTheme(savedTheme);
+
+  // Christmas theme is a temporary in-app event and expires automatically at noon IST on Dec 26, 2026.
+  const christmasExpiryDelay = christmasEndsAt - Date.now();
+  if (christmasExpiryDelay > 0) {
+    setTimeout(() => {
+      if (body.dataset.theme === "christmas") applyTheme("sapphire");
+      themes = themes.filter(theme => theme !== "christmas");
+      document.querySelectorAll('[data-snapin-theme="christmas"],[data-theme-choice="christmas"]').forEach(node => node.remove());
+      $("snapin-theme-select")?.querySelector('option[value="christmas"]')?.remove();
+      $("christmas-chat-effects")?.remove();
+      try { if (localStorage.getItem("snapin-theme") === "christmas") localStorage.setItem("snapin-theme", "sapphire"); } catch (_) {}
+    }, christmasExpiryDelay);
+  } else {
+    $("christmas-chat-effects")?.remove();
+    try { if (localStorage.getItem("snapin-theme") === "christmas") localStorage.setItem("snapin-theme", "sapphire"); } catch (_) {}
+  }
 
   document.querySelectorAll('[data-chat^="demo"], .demo-chat, .demo-message').forEach(element => element.remove());
 
