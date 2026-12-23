@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.11";
+const APP_BUILD_VERSION = "2026.12.23.12";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -120,6 +120,9 @@ let customProfileDetails = [];
 let clearProfileAvatar = false;
 let profilePreviewObjectUrl = null;
 let messageImageUpload = null;
+let messageMediaType = null;
+let messageAllowSave = true;
+let messageAllowScreenshot = true;
 let outgoingCallTimeout = null;
 let pendingIceCandidates = [];
 let messageActionTarget = null;
@@ -1753,21 +1756,50 @@ async function loadMessages(friendId) {
   }
 }
 
+function updatePinnedMessageBanner(messages) {
+  const banner = $("pinned-message-banner");
+  const preview = $("pinned-message-preview");
+  if (!banner || !preview) return;
+  const pinned = (messages || []).filter(message => message.pinned_at)
+    .sort((a,b) => new Date(b.pinned_at) - new Date(a.pinned_at))[0];
+  if (!pinned) {
+    banner.classList.add("hidden");
+    banner.dataset.messageId = "";
+    return;
+  }
+  banner.classList.remove("hidden");
+  banner.dataset.messageId = pinned.id;
+  preview.textContent = pinned.content || (pinned.media_type === "video" ? "Video" : pinned.image_url ? "Photo" : pinned.audio_url ? "Voice message" : "Attachment");
+}
+$("pinned-message-banner")?.addEventListener("click", () => {
+  const id = $("pinned-message-banner")?.dataset.messageId;
+  const row = id && document.querySelector(`.message-row[data-message-id="${CSS.escape(id)}"]`);
+  row?.scrollIntoView({ behavior:"smooth", block:"center" });
+});
+$("pinned-message-banner")?.addEventListener("keydown", event => {
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); $("pinned-message-banner")?.click(); }
+});
+
 function messageRowMarkup(message, messageMap) {
   const outgoing = message.sender_id === currentUser.id;
   const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
   const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
   const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
-  const imageHTML = message.image_url ? `<img class="message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Message image" loading="lazy">` : "";
+  const mediaType = message.media_type || "image";
+  const mediaHTML = message.image_url ? (mediaType === "video"
+    ? `<video class="message-media" data-media-kind="video" data-media-path="${escapeHTML(message.image_url)}" controls playsinline preload="metadata"></video>`
+    : `<img class="message-media message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Shared image" loading="lazy">`) : "";
+  const saveHTML = message.image_url && message.allow_download !== false ? `<button type="button" class="message-media-download" data-save-media="${escapeHTML(message.id)}">⬇ Save media</button>` : "";
   const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
-  const version = JSON.stringify([message.content, message.image_url, message.audio_url, message.reply_to_id, message.edited_at, message.pinned_at]);
+  const version = JSON.stringify([message.content, message.image_url, message.audio_url, message.media_type, message.allow_download, message.allow_screenshot, message.reply_to_id, message.edited_at, message.pinned_at]);
   return `
     <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
       <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
-        ${imageHTML}
+        ${mediaHTML}
+        ${saveHTML}
         ${audioHTML}
         <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
         <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
@@ -1778,6 +1810,7 @@ function messageRowMarkup(message, messageMap) {
 function renderMessages(messages) {
   const messageArea = $("message-area");
   if (!messageArea) return;
+  updatePinnedMessageBanner(messages);
   if (!messages.length) {
     messageArea.innerHTML = '<div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>';
     return;
@@ -1863,7 +1896,7 @@ async function hydrateMessageExtras(messages) {
   for (const message of messages) {
     const row = rows.get(message.id);
     if (!row) continue;
-    for (const [field, selector] of [["image_url", "img[data-media-kind='image']"], ["audio_url", "audio[data-media-kind='audio']"]]) {
+    for (const [field, selector] of [["image_url", "img[data-media-kind='image'],video[data-media-kind='video']"], ["audio_url", "audio[data-media-kind='audio']"]]) {
       const path = message[field];
       const element = row.querySelector(selector);
       if (!path || !element) continue;
@@ -1902,9 +1935,22 @@ async function hydrateMessageExtras(messages) {
   await Promise.allSettled([...mediaJobs, reactionsJob]);
 }
 
-$("message-area")?.addEventListener("click", event => {
+$("message-area")?.addEventListener("click", async event => {
   if (event.target.closest("[data-retry-messages]") && activeConversationFriendId) {
-    loadMessages(activeConversationFriendId);
+    loadMessages(activeConversationFriendId); return;
+  }
+  const saveButton = event.target.closest("[data-save-media]");
+  if (saveButton) {
+    const message = activeMessages.find(item => item.id === saveButton.dataset.saveMedia);
+    if (!message || message.allow_download === false || !message.image_url) return;
+    try {
+      const { data, error } = await supabaseClient.storage.from("snappin-media")
+        .createSignedUrl(message.image_url, 300, { download: true });
+      if (error) throw error;
+      const link = document.createElement("a");
+      link.href = data.signedUrl; link.download = "snapin-media"; link.target = "_blank";
+      document.body.appendChild(link); link.click(); link.remove();
+    } catch (error) { showMessage(error.message || "Could not save this media."); }
   }
 });
 
@@ -1930,7 +1976,7 @@ function openMessageActionMenu(messageId, x, y) {
   const actions = [
     ...(isMine && content ? [["edit","✏️ Edit"]] : []),
     ["copy","📋 Copy"], ["forward","↗ Forward"],
-    ...(isMine ? [["pin",isPinned ? "📌 Unpin" : "📌 Pin"]] : []),
+    ["pin",isPinned ? "📌 Unpin" : "📌 Pin"],
     ["delete-me","🗑 Delete for me"],
     ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
   ];
@@ -2003,10 +2049,7 @@ async function performMessageAction(action) {
       closeMessageActionMenu(); showMessage("Message forwarded."); return;
     }
     if (action === "pin") {
-      const pinned = !!document.querySelector(`.message-row[data-message-id="${CSS.escape(target.id)}"] .message-pinned-label`);
-      const { error } = await supabaseClient.from("messages")
-        .update({ pinned_at: pinned ? null : new Date().toISOString(), pinned_by: pinned ? null : currentUser.id })
-        .eq("id", target.id);
+      const { error } = await supabaseClient.rpc("snapin_toggle_message_pin", { p_message_id: target.id });
       if (error) throw error;
       closeMessageActionMenu(); await loadMessages(activeConversationFriendId); return;
     }
@@ -2167,8 +2210,29 @@ async function openUpdatesPanel() {
 
 let isSendingMessage = false;
 
+const CHAT_EMOJIS = ["😀","😃","😄","😁","😆","😅","😂","🤣","😊","🙂","😉","😍","🥰","😘","😎","🤩","🥳","😭","😢","😡","👍","👎","👏","🙏","❤️","💙","💚","🔥","✨","🎉","🤝","💯","🌹","🌟","😇","🤔","🙌","💪","🤗","😴","🤤","😋","😜","🤪","😱","🤐","😷","🤒","🤧","🐱","🐶","🌈","☀️","🌙"];
+const emojiPicker = $("emoji-picker");
+if (emojiPicker) emojiPicker.innerHTML = CHAT_EMOJIS.map(emoji => `<button type="button" data-insert-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`).join("");
+$("emoji-picker-btn")?.addEventListener("click", () => emojiPicker?.classList.toggle("hidden"));
+emojiPicker?.addEventListener("click", event => {
+  const button = event.target.closest("[data-insert-emoji]");
+  if (!button) return;
+  const input = $("message-input");
+  if (!input) return;
+  const start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
+  input.setRangeText(button.dataset.insertEmoji, start, end, "end");
+  input.focus(); input.dispatchEvent(new Event("input", { bubbles: true }));
+});
+document.addEventListener("click", event => {
+  if (!event.target.closest("#emoji-picker") && !event.target.closest("#emoji-picker-btn")) emojiPicker?.classList.add("hidden");
+});
+
 $("send-message-btn")?.addEventListener("click", sendMessage);
-$("message-input")?.addEventListener("input", () => sendTypingState(true));
+$("message-input")?.addEventListener("input", () => {
+  sendTypingState(true);
+  const send = $("send-message-btn");
+  if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
+});
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -2183,13 +2247,72 @@ $("attach-message-image-btn")?.addEventListener("click", () => {
 $("message-image-input")?.addEventListener("change", event => {
   const file = event.target.files?.[0];
   if (!file) return;
-  if (!file.type.startsWith("image/")) {
-    showMessage("Please select an image file.");
+  const isImage = file.type.startsWith("image/");
+  const isVideo = file.type.startsWith("video/");
+  if (!isImage && !isVideo) {
+    showMessage("Choose an image or video file.");
+    event.target.value = "";
+    return;
+  }
+  if (file.size > 100 * 1024 * 1024) {
+    showMessage("Media must be 100 MB or smaller.");
     event.target.value = "";
     return;
   }
   messageImageUpload = file;
-  showMessage("Image ready. Add text if needed, then send.");
+  messageMediaType = isVideo ? "video" : "image";
+  messageAllowSave = $("media-allow-save")?.checked !== false;
+  messageAllowScreenshot = $("media-allow-screenshot")?.checked !== false;
+  $("media-permission-panel")?.classList.remove("hidden");
+  const status = $("message-upload-status");
+  if (status) {
+    status.classList.remove("hidden");
+    status.textContent = `${isVideo ? "Video" : "Photo"} ready · ${formatMediaBytes(file.size)} · permissions set by you`;
+  }
+  const send = $("send-message-btn");
+  if (send) send.disabled = false;
+});
+$("media-allow-save")?.addEventListener("change", event => { messageAllowSave = !!event.target.checked; });
+$("media-allow-screenshot")?.addEventListener("change", event => {
+  messageAllowScreenshot = !!event.target.checked;
+  if (!messageAllowScreenshot) showMessage("Note: web browsers cannot reliably block Android or system screenshots.");
+});
+function formatMediaBytes(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+function showMediaUploadProgress(file, loaded, total) {
+  const box = $("message-upload-status");
+  if (!box) return;
+  const percent = total ? Math.min(100, Math.round(loaded / total * 100)) : 0;
+  box.classList.remove("hidden");
+  box.innerHTML = `Uploading ${escapeHTML(file.name)} · ${formatMediaBytes(loaded)} / ${formatMediaBytes(total || file.size)} (${percent}%)<div class="message-upload-track"><span style="width:${percent}%"></span></div>`;
+}
+async function uploadMessageFileWithProgress(file, path) {
+  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+  if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error("Please sign in again.");
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${SUPABASE_URL}/storage/v1/object/snappin-media/${encodedPath}`);
+    xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
+    xhr.setRequestHeader("Authorization", `Bearer ${sessionData.session.access_token}`);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader("x-upsert", "false");
+    xhr.upload.onprogress = event => showMediaUploadProgress(file, event.loaded, event.total || file.size);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else {
+        let detail = xhr.responseText;
+        try { detail = JSON.parse(xhr.responseText).message || detail; } catch {}
+        reject(new Error(detail || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error during media upload."));
+    xhr.onabort = () => reject(new Error("Media upload cancelled."));
+    xhr.send(file);
+  });
 });
 
 function formatVoiceDuration(milliseconds) {
@@ -2311,95 +2434,60 @@ $("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
 
 
 async function sendMessage() {
-  if (!currentUser || !activeConversationFriendId) {
-    showMessage("Open a conversation first.");
-    return;
-  }
-
+  if (!currentUser || !activeConversationFriendId) { showMessage("Open a conversation first."); return; }
   if (isSendingMessage) return;
-
   const input = $("message-input");
   const content = input?.value.trim() || "";
   const file = messageImageUpload;
   const audioFile = window.pendingVoiceMessage || null;
-
   if (!content && !file && !audioFile) return;
-
   isSendingMessage = true;
   const sendButton = $("send-message-btn");
-  if (sendButton) {
-    sendButton.disabled = true;
-  }
-
-  let imagePath = null;
-  let audioPath = null;
-
+  if (sendButton) sendButton.disabled = true;
+  let imagePath = null, audioPath = null;
   try {
     if (file) {
-      const safeName =
-        file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      imagePath =
-        `${currentUser.id}/${Date.now()}_${safeName}`;
-
-      const { error: uploadError } =
-        await supabaseClient.storage
-          .from("snappin-media")
-          .upload(`messages/${imagePath}`, file, {
-            contentType: file.type,
-            upsert: false
-          });
-
-      if (uploadError) throw uploadError;
-      imagePath = `messages/${imagePath}`;
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      imagePath = `messages/${currentUser.id}/${Date.now()}_${safeName}`;
+      const progress = $("message-upload-status");
+      if (progress) { progress.classList.remove("hidden"); progress.textContent = `Starting upload · ${formatMediaBytes(file.size)}`; }
+      await uploadMessageFileWithProgress(file, imagePath);
     }
-
     if (audioFile) {
       const extension = audioFile.type.includes("mp4") ? "m4a" : "webm";
       audioPath = `messages/${currentUser.id}/voice_${Date.now()}.${extension}`;
-      // MediaRecorder may report codec parameters, e.g. audio/webm;codecs=opus.
-      // Supabase bucket MIME checks expect the base MIME type.
       const audioContentType = (audioFile.type || "audio/webm").split(";")[0].trim().toLowerCase();
-      const { error: audioUploadError } = await supabaseClient.storage
-        .from("snappin-media")
+      const { error: audioUploadError } = await supabaseClient.storage.from("snappin-media")
         .upload(audioPath, audioFile, { contentType: audioContentType, upsert: false });
       if (audioUploadError) throw audioUploadError;
     }
-
-    const { data: insertedMessage, error } = await supabaseClient
-      .from("messages")
-      .insert({
-        sender_id: currentUser.id,
-        receiver_id: activeConversationFriendId,
-        content,
-        image_url: imagePath,
-        audio_url: audioPath,
-        reply_to_id: pendingReplyTo?.id || null
-      })
-      .select("*")
-      .single();
-
+    const { data: insertedMessage, error } = await supabaseClient.from("messages").insert({
+      sender_id: currentUser.id,
+      receiver_id: activeConversationFriendId,
+      content,
+      image_url: imagePath,
+      media_type: file ? messageMediaType : null,
+      allow_download: file ? messageAllowSave : true,
+      allow_screenshot: file ? messageAllowScreenshot : true,
+      audio_url: audioPath,
+      reply_to_id: pendingReplyTo?.id || null
+    }).select("*").single();
     if (error) throw error;
-    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) {
-      upsertLiveMessage(insertedMessage);
-    }
-
+    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) upsertLiveMessage(insertedMessage);
     if (input) input.value = "";
-    messageImageUpload = null;
-    window.pendingVoiceMessage = null;
-    resetVoiceComposer();
-    pendingReplyTo = null;
-    const replyPreview = $("message-reply-preview");
-    if (replyPreview) replyPreview.remove();
+    messageImageUpload = null; messageMediaType = null;
+    messageAllowSave = true; messageAllowScreenshot = true;
+    window.pendingVoiceMessage = null; resetVoiceComposer(); pendingReplyTo = null;
+    $("message-reply-preview")?.remove();
+    $("media-permission-panel")?.classList.add("hidden");
+    $("message-upload-status")?.classList.add("hidden");
+    if ($("media-allow-save")) $("media-allow-save").checked = true;
+    if ($("media-allow-screenshot")) $("media-allow-screenshot").checked = true;
     sendTypingState(false);
-    if ($("message-image-input")) {
-      $("message-image-input").value = "";
-    }
+    if ($("message-image-input")) $("message-image-input").value = "";
   } catch (error) {
     console.error("Message send failed:", error);
-    showMessage(
-      "Message could not be sent. " +
-      (error.message || "Check your connection and try again.")
-    );
+    showMessage("Message could not be sent. " + (error.message || "Check your connection and try again."));
   } finally {
     isSendingMessage = false;
     if (sendButton) sendButton.disabled = false;
