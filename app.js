@@ -1204,7 +1204,6 @@ function renderChatList() {
               </div>
               <span>@${escapeHTML(username)}</span>
               <small>${location}</small>
-              <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(request.sender_id)}">View Profile</button>
               <div class="friend-request-chat-actions">
                 <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
                 <button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button>
