@@ -121,6 +121,7 @@ let pendingIceCandidates = [];
 let messageActionTarget = null;
 let messageActionMenu = null;
 let messageLongPressTimer = null;
+let messageLoadToken = 0;
 let voiceRecorder = null;
 let voiceChunks = [];
 let voiceRecording = false;
@@ -1405,41 +1406,69 @@ async function openConversation(friendId) {
   input?.focus();
 }
 
+function withMessageTimeout(promise, ms, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(label + " timed out. Check your connection and retry.")), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function loadMessages(friendId) {
   const messageArea = $("message-area");
   if (!currentUser || !friendId || !messageArea) return;
+  const requestToken = ++messageLoadToken;
+  messageArea.innerHTML = '<p class="empty-conversation">Loading messages...</p>';
 
-  messageArea.innerHTML =
-    '<p class="empty-conversation">Loading messages...</p>';
+  try {
+    const query = supabaseClient
+      .from("messages")
+      .select("*")
+      .or(
+        `and(sender_id.eq.${currentUser.id},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${currentUser.id})`
+      )
+      .order("created_at", { ascending: true })
+      .limit(500);
+    const { data, error } = await withMessageTimeout(query, 12000, "Message loading");
+    if (requestToken !== messageLoadToken || activeConversationFriendId !== friendId) return;
+    if (error) throw error;
 
-  const { data, error } = await supabaseClient
-    .from("messages")
-    .select("*")
-    .or(
-      `and(sender_id.eq.${currentUser.id},receiver_id.eq.${friendId}),and(sender_id.eq.${friendId},receiver_id.eq.${currentUser.id})`
-    )
-    .order("created_at", { ascending: true })
-    .limit(500);
+    let hiddenIds = new Set();
+    try {
+      const hiddenQuery = supabaseClient.from("hidden_messages")
+        .select("message_id").eq("user_id", currentUser.id);
+      const { data: hiddenRows, error: hiddenError } =
+        await withMessageTimeout(hiddenQuery, 5000, "Hidden-message filter");
+      if (!hiddenError) hiddenIds = new Set((hiddenRows || []).map(row => row.message_id));
+      else console.warn("Hidden message filter skipped:", hiddenError);
+    } catch (hiddenError) {
+      console.warn("Hidden message filter timed out; showing conversation without local filtering:", hiddenError);
+    }
+    if (requestToken !== messageLoadToken || activeConversationFriendId !== friendId) return;
 
-  if (error) {
-    messageArea.innerHTML =
-      `<p class="empty-conversation">Could not load messages: ${escapeHTML(error.message)}</p>`;
-    return;
+    const visibleMessages = (data || []).filter(message => !hiddenIds.has(message.id));
+
+    // Receipts must never block the chat UI.
+    supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: friendId })
+      .then(({ error: receiptError }) => { if (receiptError) console.warn("Delivery receipt update failed:", receiptError); })
+      .catch(error => console.warn("Delivery receipt update failed:", error));
+    if (document.visibilityState === "visible") {
+      supabaseClient.rpc("snapin_mark_chat_read", { p_sender_id: friendId })
+        .then(({ error: receiptError }) => { if (receiptError) console.warn("Read receipt update failed:", receiptError); })
+        .catch(error => console.warn("Read receipt update failed:", error));
+    }
+
+    renderMessages(visibleMessages);
+  } catch (error) {
+    if (requestToken !== messageLoadToken) return;
+    console.error("Message loading failed:", error);
+    messageArea.innerHTML = `<div class="empty-conversation"><p>Could not load messages: ${escapeHTML(error.message || "Unknown error")}</p><button type="button" data-retry-messages>Try again</button></div>`;
   }
-
-  const { data: hiddenRows, error: hiddenError } = await supabaseClient
-    .from("hidden_messages").select("message_id").eq("user_id", currentUser.id);
-  if (hiddenError) console.warn("Could not load locally hidden messages:", hiddenError);
-  const hiddenIds = new Set((hiddenRows || []).map(row => row.message_id));
-  const visibleMessages = (data || []).filter(message => !hiddenIds.has(message.id));
-  await supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: friendId }).catch(error => console.warn("Delivery receipt update failed:", error));
-  if (document.visibilityState === "visible" && activeConversationFriendId === friendId) {
-    await supabaseClient.rpc("snapin_mark_chat_read", { p_sender_id: friendId }).catch(error => console.warn("Read receipt update failed:", error));
-  }
-  await renderMessages(visibleMessages);
 }
 
-async function renderMessages(messages) {
+function renderMessages(messages) {
   const messageArea = $("message-area");
   if (!messageArea) return;
   if (!messages.length) {
@@ -1447,16 +1476,8 @@ async function renderMessages(messages) {
       <div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>`;
     return;
   }
-  const messageIds = messages.map(message => message.id);
+
   const messageMap = new Map(messages.map(message => [message.id, message]));
-  const { data: reactionRows, error: reactionError } = await supabaseClient
-    .from("message_reactions").select("message_id,user_id,emoji").in("message_id", messageIds);
-  if (reactionError) console.warn("Message reactions could not be loaded:", reactionError);
-  const reactionsByMessage = new Map();
-  (reactionRows || []).forEach(reaction => {
-    if (!reactionsByMessage.has(reaction.message_id)) reactionsByMessage.set(reaction.message_id, []);
-    reactionsByMessage.get(reaction.message_id).push(reaction);
-  });
   let html = "";
   let lastDate = "";
   for (const message of messages) {
@@ -1468,29 +1489,13 @@ async function renderMessages(messages) {
     const outgoing = message.sender_id === currentUser.id;
     const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
     const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
-    const reactions = reactionsByMessage.get(message.id) || [];
-    const reactionCounts = new Map();
-    reactions.forEach(item => reactionCounts.set(item.emoji, (reactionCounts.get(item.emoji) || 0) + 1));
-    const reactionHTML = reactionCounts.size ? `<div class="message-reactions">${[...reactionCounts.entries()].map(([emoji,count]) => `<button type="button" class="message-reaction ${reactions.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(message.id)}" data-emoji="${emoji}">${emoji} ${count}</button>`).join("")}</div>` : "";
     const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
-    let imageHTML = "";
-    if (message.image_url) {
-      let imageUrl = message.image_url;
-      if (!imageUrl.startsWith("https://") && !imageUrl.startsWith("http://")) {
-        const { data: signedData } = await supabaseClient.storage.from("snappin-media").createSignedUrl(imageUrl, 3600);
-        imageUrl = signedData?.signedUrl || "";
-      }
-      if (imageUrl) imageHTML = `<img class="message-image" src="${escapeHTML(imageUrl)}" alt="Message image">`;
-    }
-    let audioHTML = "";
-    if (message.audio_url) {
-      let audioUrl = message.audio_url;
-      if (!audioUrl.startsWith("https://") && !audioUrl.startsWith("http://")) {
-        const { data: signedAudio } = await supabaseClient.storage.from("snappin-media").createSignedUrl(audioUrl, 3600);
-        audioUrl = signedAudio?.signedUrl || "";
-      }
-      if (audioUrl) audioHTML = `<audio class="message-audio" controls preload="metadata" src="${escapeHTML(audioUrl)}"></audio>`;
-    }
+    const imageHTML = message.image_url
+      ? `<img class="message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Message image" loading="lazy">`
+      : "";
+    const audioHTML = message.audio_url
+      ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>`
+      : "";
     html += `
       <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
         <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
@@ -1499,14 +1504,72 @@ async function renderMessages(messages) {
           ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
           ${imageHTML}
           ${audioHTML}
-          ${reactionHTML}
+          <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
           <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
         </div>
       </div>`;
   }
   messageArea.innerHTML = html;
   messageArea.scrollTop = messageArea.scrollHeight;
+
+  // Media and reactions load after text bubbles are already visible.
+  hydrateMessageExtras(messages).catch(error => console.warn("Message extras could not be loaded:", error));
 }
+
+async function hydrateMessageExtras(messages) {
+  const messageArea = $("message-area");
+  if (!messageArea || !messages?.length) return;
+  const rows = new Map([...messageArea.querySelectorAll(".message-row[data-message-id]")]
+    .map(row => [row.dataset.messageId, row]));
+
+  const mediaJobs = [];
+  for (const message of messages) {
+    const row = rows.get(message.id);
+    if (!row) continue;
+    for (const [field, selector] of [["image_url", "img[data-media-kind='image']"], ["audio_url", "audio[data-media-kind='audio']"]]) {
+      const path = message[field];
+      const element = row.querySelector(selector);
+      if (!path || !element) continue;
+      if (/^https?:\/\//i.test(path)) {
+        element.src = path;
+      } else {
+        mediaJobs.push((async () => {
+          const { data, error } = await supabaseClient.storage.from("snappin-media").createSignedUrl(path, 3600);
+          if (error) throw error;
+          if (element.isConnected && data?.signedUrl) element.src = data.signedUrl;
+        })());
+      }
+    }
+  }
+
+  const messageIds = messages.map(message => message.id);
+  const reactionsJob = supabaseClient.from("message_reactions")
+    .select("message_id,user_id,emoji").in("message_id", messageIds)
+    .then(({ data, error }) => {
+      if (error) throw error;
+      const grouped = new Map();
+      (data || []).forEach(reaction => {
+        if (!grouped.has(reaction.message_id)) grouped.set(reaction.message_id, []);
+        grouped.get(reaction.message_id).push(reaction);
+      });
+      grouped.forEach((items, messageId) => {
+        const container = messageArea.querySelector(`[data-reactions-for="${CSS.escape(messageId)}"]`);
+        if (!container) return;
+        const counts = new Map();
+        items.forEach(item => counts.set(item.emoji, (counts.get(item.emoji) || 0) + 1));
+        container.innerHTML = [...counts.entries()].map(([emoji, count]) =>
+          `<button type="button" class="message-reaction ${items.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(messageId)}" data-emoji="${emoji}">${emoji} ${count}</button>`
+        ).join("");
+      });
+    });
+  await Promise.allSettled([...mediaJobs, reactionsJob]);
+}
+
+$("message-area")?.addEventListener("click", event => {
+  if (event.target.closest("[data-retry-messages]") && activeConversationFriendId) {
+    loadMessages(activeConversationFriendId);
+  }
+});
 
 function closeMessageActionMenu() {
   if (messageActionMenu) messageActionMenu.remove();
