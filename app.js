@@ -1459,7 +1459,7 @@ function openMessageActionMenu(messageId, x, y) {
   const actions = [
     ...(isMine && content ? [["edit","✏️ Edit"]] : []),
     ["copy","📋 Copy"], ["forward","↗ Forward"],
-    ["pin",isPinned ? "📌 Unpin" : "📌 Pin"],
+    ...(isMine ? [["pin",isPinned ? "📌 Unpin" : "📌 Pin"]] : []),
     ["delete-me","🗑 Delete for me"],
     ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
   ];
@@ -1515,7 +1515,7 @@ async function performMessageAction(action) {
     if (action === "delete-me") {
       if (!confirm("Delete this message only from your chat?")) return;
       const { error } = await supabaseClient.from("hidden_messages")
-        .upsert({ user_id: currentUser.id, message_id: target.id }, { onConflict: "user_id,message_id" });
+        .insert({ user_id: currentUser.id, message_id: target.id });
       if (error) throw error;
       closeMessageActionMenu(); await loadMessages(activeConversationFriendId); return;
     }
