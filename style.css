@@ -2424,3 +2424,6 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
 /* Splash timing: keep the intro visible while the app initializes. */
 #splash-screen .splash-content{animation:snapin-wordmark-intro .7s ease-out both}
 #splash-screen .app-logo{transform-origin:50% 50%;}
+
+/* Keep the opening screen above every app panel until session initialization completes. */
+#splash-screen.screen.active{position:fixed;inset:0;width:100%;min-height:100vh;min-height:100dvh;z-index:99999;}
