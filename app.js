@@ -1446,7 +1446,7 @@ async function renderMessages(messages) {
     }
     html += `
       <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
-        <div class="message-bubble">
+        <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
           ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
           ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
           ${imageHTML}
@@ -1471,9 +1471,11 @@ function openMessageActionMenu(messageId, x, y) {
   const bubble = row.querySelector(".message-bubble");
   const isMine = row.classList.contains("outgoing");
   const content = bubble?.querySelector("p")?.textContent || "";
+  const imageUrl = bubble?.dataset.imageUrl || null;
+  const audioUrl = bubble?.dataset.audioUrl || null;
   const isPinned = !!bubble?.querySelector(".message-pinned-label");
   closeMessageActionMenu();
-  messageActionTarget = { id: messageId, isMine, content };
+  messageActionTarget = { id: messageId, isMine, content, imageUrl, audioUrl };
   messageActionMenu = document.createElement("div");
   messageActionMenu.className = "message-action-menu";
   const actions = [
@@ -1518,8 +1520,12 @@ async function performMessageAction(action) {
       if (choice === null) return;
       const friend = currentFriends[Number(choice) - 1];
       if (!friend) throw new Error("Invalid friend number.");
+      if (!target.content && !target.imageUrl && !target.audioUrl) throw new Error("This message has no forwardable content.");
       const { error } = await supabaseClient.from("messages").insert({
-        sender_id: currentUser.id, receiver_id: friend.id, content: target.content || "Forwarded attachment"
+        sender_id: currentUser.id, receiver_id: friend.id,
+        content: target.content || "",
+        image_url: target.imageUrl,
+        audio_url: target.audioUrl
       });
       if (error) throw error;
       closeMessageActionMenu(); showMessage("Message forwarded."); return;
