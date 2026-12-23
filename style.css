@@ -2427,3 +2427,58 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
 
 /* Keep the opening screen above every app panel until session initialization completes. */
 #splash-screen.screen.active{position:fixed;inset:0;width:100%;min-height:100vh;min-height:100dvh;z-index:99999;}
+
+
+/* Christmas winter-white theme */
+body[data-theme="christmas"]{
+  --wa-bg:#fffafd;--wa-sidebar:#fff;--wa-panel:#ffffff;--wa-panel-soft:#f5f0f5;
+  --wa-border:rgba(150,45,75,.13);--wa-text:#332b35;--wa-muted:#8a7c88;
+  --wa-green:#b51f43;--wa-green-dark:#176b48;--wa-input:#fff;
+  --wa-accent-soft:rgba(181,31,67,.09);
+  --wa-bubble-in:#fff;--wa-bubble-out:#f0fff6;
+  --wallpaper-pattern:"❄️ 🎄 ✨ 🎁 ⭐ 🔔 ☃️ 🦌 🌟";
+  background:#fffafd!important;color:#332b35!important;
+}
+body[data-theme="christmas"] .messenger-app,
+body[data-theme="christmas"] .chat-sidebar,
+body[data-theme="christmas"] .conversation-panel{background:#fffafd!important}
+body[data-theme="christmas"] .chat-sidebar{background:rgba(255,255,255,.96)!important;border-right:1px solid rgba(181,31,67,.13)}
+body[data-theme="christmas"] .conversation-header,
+body[data-theme="christmas"] .composer,
+body[data-theme="christmas"] .chat-tabs,
+body[data-theme="christmas"] .profile-strip{background:rgba(255,255,255,.94)!important}
+body[data-theme="christmas"] .message-area{
+  background-color:#fffafd!important;
+  background-image:radial-gradient(circle at 12% 18%,rgba(205,235,255,.5),transparent 23%),radial-gradient(circle at 88% 76%,rgba(255,220,229,.42),transparent 25%)!important;
+}
+body[data-theme="christmas"] .message-bubble{box-shadow:0 5px 18px rgba(70,45,65,.07);border:1px solid rgba(181,31,67,.10)}
+body[data-theme="christmas"] .message-bubble.outgoing,
+body[data-theme="christmas"] .message-bubble.sent{background:#eafff1!important;color:#263a30!important}
+body[data-theme="christmas"] .message-bubble.incoming{background:#fff!important;color:#332b35!important}
+body[data-theme="christmas"] .app-logo,
+body[data-theme="christmas"] .brand-icon,
+body[data-theme="christmas"] .welcome-logo{
+  background:linear-gradient(135deg,#7b2cff 0%,#315bff 48%,#ba62ff 100%)!important;
+  box-shadow:0 0 24px rgba(111,75,255,.25),inset 0 0 15px rgba(255,255,255,.3)!important;
+}
+body[data-theme="christmas"] .send-btn,
+body[data-theme="christmas"] .primary-btn{background:linear-gradient(135deg,#b51f43,#176b48)!important}
+body[data-theme="christmas"] .theme-deco,
+body[data-theme="christmas"] .ambient-gem{filter:drop-shadow(0 2px 8px rgba(40,80,130,.15))!important;opacity:.55}
+body[data-theme="christmas"] #snapin-theme-decoration .theme-deco:nth-child(4n){color:#c21f45}
+body[data-theme="christmas"] #snapin-theme-decoration .theme-deco:nth-child(4n+1){color:#176b48}
+body[data-theme="christmas"] #snapin-theme-decoration .theme-deco:nth-child(4n+2){color:#6c9fc5}
+body[data-theme="christmas"] #snapin-theme-decoration .theme-deco:nth-child(4n+3){color:#d6a83d}
+body[data-theme="christmas"] .theme-gem-chip span{background:linear-gradient(135deg,#b51f43,#176b48,#d8efff)!important;box-shadow:0 0 10px rgba(181,31,67,.18)!important}
+body[data-theme="christmas"] .theme-gem-chip.selected{outline-color:#b51f43!important}
+body[data-theme="christmas"] #splash-screen,
+body[data-theme="christmas"] #auth-screen,
+body[data-theme="christmas"] .welcome-panel{
+  background-color:#fffafd!important;
+  background-image:radial-gradient(ellipse at 18% 18%,rgba(192,225,255,.5),transparent 42%),radial-gradient(ellipse at 85% 82%,rgba(255,214,225,.45),transparent 45%)!important;
+}
+body[data-theme="christmas"] .auth-container{background:rgba(255,255,255,.88)!important;border:1px solid rgba(181,31,67,.13)!important;box-shadow:0 18px 60px rgba(65,42,70,.09)}
+@media(prefers-reduced-motion:no-preference){
+  body[data-theme="christmas"] #snapin-theme-decoration .theme-deco{animation:snapin-snow-drift 11s ease-in-out infinite alternate}
+}
+@keyframes snapin-snow-drift{0%{transform:translate3d(0,-10px,0) rotate(-8deg)}100%{transform:translate3d(8px,18px,0) rotate(9deg)}}
