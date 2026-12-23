@@ -1523,7 +1523,7 @@ function openMessageActionMenu(messageId, x, y) {
     ["delete-me","🗑 Delete for me"],
     ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
   ];
-  actions.splice(0, 0, ["reply","↩ Reply"]);
+  actions.splice(0, 0, ["reply","↩ Reply"], ["react","😊 React"]);
   messageActionMenu.innerHTML = actions.map(([action,label]) =>
     `<button type="button" data-message-action="${action}">${label}</button>`).join("");
   document.body.appendChild(messageActionMenu);
@@ -1542,6 +1542,21 @@ async function performMessageAction(action) {
       ensureReplyPreview();
       closeMessageActionMenu();
       $("message-input")?.focus();
+      return;
+    }
+    if (action === "react") {
+      const row = document.querySelector(`.message-row[data-message-id="${CSS.escape(target.id)}"]`);
+      if (!row) return;
+      let picker = row.querySelector(".message-reaction-picker");
+      if (!picker) {
+        picker = document.createElement("div");
+        picker.className = "message-reaction-picker";
+        picker.innerHTML = ["❤️","😂","👍","😮","😢","🙏"].map(emoji =>
+          `<button type="button" data-react-message="${escapeHTML(target.id)}" data-emoji="${emoji}">${emoji}</button>`
+        ).join("");
+        row.querySelector(".message-bubble")?.appendChild(picker);
+      }
+      closeMessageActionMenu();
       return;
     }
     if (action === "copy") {
@@ -1980,19 +1995,6 @@ $("message-area")?.addEventListener("click", async event => {
   }
 });
 
-$("message-area")?.addEventListener("contextmenu", event => {
-  const row = event.target.closest(".message-row[data-message-id]");
-  if (!row) return;
-  const existing = row.querySelector(".message-reactions");
-  if (existing) return;
-  const picker = document.createElement("div");
-  picker.className = "message-reaction-picker";
-  picker.innerHTML = ["❤️","😂","👍","😮","😢","🙏"].map(emoji =>
-    `<button type="button" data-react-message="${escapeHTML(row.dataset.messageId)}" data-emoji="${emoji}">${emoji}</button>`
-  ).join("");
-  row.querySelector(".message-bubble")?.appendChild(picker);
-});
-
 function formatLastSeen(value) {
   if (!value) return "Last seen unavailable";
   const date = new Date(value);
@@ -2016,7 +2018,7 @@ function updateConversationStatus(typing = false) {
 async function setOwnOnlineStatus(online) {
   if (!currentUser) return;
   const update = online
-    ? { is_online: true }
+    ? { is_online: true, last_seen_at: new Date().toISOString() }
     : { is_online: false, last_seen_at: new Date().toISOString() };
   const { error } = await supabaseClient.from("profiles").update(update).eq("id", currentUser.id);
   if (error) console.warn("Online status update failed:", error);
@@ -2038,6 +2040,7 @@ async function startPresenceTracking() {
   presenceChannel = supabaseClient.channel("snapin-global-presence", {
     config: { presence: { key: currentUser.id } }
   });
+  realtimeChannels.push(presenceChannel);
   presenceChannel
     .on("presence", { event: "sync" }, () => {
       const state = presenceChannel.presenceState();
@@ -2062,6 +2065,7 @@ function subscribeToTyping(friendId) {
   if (typingChannel) supabaseClient.removeChannel(typingChannel);
   const ids = [currentUser.id, friendId].sort();
   typingChannel = supabaseClient.channel(`snapin-typing-${ids[0]}-${ids[1]}`);
+  realtimeChannels.push(typingChannel);
   typingChannel.on("broadcast", { event: "typing" }, payload => {
     if (payload.payload?.user_id !== friendId) return;
     updateConversationStatus(!!payload.payload.is_typing);
