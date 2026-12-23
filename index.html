@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.23.11">
+  <meta name="app-version" content="2026.12.23.12">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101b22">
   <meta name="description" content="Snap IN - Your private messaging space.">
@@ -136,7 +136,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.23.11</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.23.12</small>
 
             </div>
           </div>
@@ -275,6 +275,12 @@
 
           </header>
 
+          <div id="pinned-message-banner" class="pinned-message-banner hidden" role="button" tabindex="0" aria-label="Jump to pinned message">
+            <span class="pinned-banner-icon">📌</span>
+            <span class="pinned-banner-copy"><strong>Pinned message</strong><small id="pinned-message-preview">No pinned message</small></span>
+            <span class="pinned-banner-arrow">›</span>
+          </div>
+
           <!-- MESSAGE AREA -->
           <div class="message-area" id="message-area">
 
@@ -304,11 +310,18 @@
           <!-- MESSAGE COMPOSER -->
           <div class="composer">
             <input id="message-input" type="text" placeholder="Type a message">
-            <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp">
-            <button id="attach-message-image-btn" class="composer-icon" type="button" aria-label="Attach image">📎</button>
+            <input id="message-image-input" class="hidden" type="file" accept="image/*,video/mp4,video/webm,video/quicktime">
+            <button id="emoji-picker-btn" class="composer-icon" type="button" aria-label="Choose emoji" title="Emoji">😊</button>
+            <button id="attach-message-image-btn" class="composer-icon" type="button" aria-label="Attach photo or video">📎</button>
             <button id="voice-record-btn" class="composer-icon voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message">🎙</button>
             <button id="send-message-btn" class="send-btn" type="button" disabled aria-label="Send message">➤</button>
           </div>
+          <div id="message-upload-status" class="message-upload-status hidden" aria-live="polite"></div>
+          <div id="media-permission-panel" class="media-permission-panel hidden">
+            <label><input id="media-allow-save" type="checkbox" checked> Allow recipient to save/download</label>
+            <label><input id="media-allow-screenshot" type="checkbox" checked> Allow screenshots <small>(web apps cannot fully block OS screenshots)</small></label>
+          </div>
+          <div id="emoji-picker" class="emoji-picker hidden" aria-label="Emoji picker"></div>
 
         </section>
 
@@ -610,7 +623,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=20261223-back-update-fix-v6"></script>
+  <script src="app.js?v=20261223-chat-media-pin-emoji-v1"></script>
 
 </body>
 </html>
