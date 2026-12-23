@@ -540,6 +540,13 @@
           <button id="close-profile-btn" class="icon-btn" type="button">✕</button>
         </div>
 
+        <section class="account-details-card" aria-label="Account details">
+          <h4>My Account Details</h4>
+          <div><span>Linked email</span><strong id="account-email">Loading...</strong></div>
+          <div><span>Username</span><strong id="account-username">Loading...</strong></div>
+          <div><span>Account created</span><strong id="account-created">Loading...</strong></div>
+          <div><span>Account ID</span><small id="account-user-id">Loading...</small></div>
+        </section>
         <div class="profile-edit-grid">
           <label>First Name
             <input id="profile-first-name" type="text" maxlength="60">
@@ -573,34 +580,7 @@
 
         <button id="save-profile-btn" class="primary-btn" type="button">Save Profile</button>
 
-        <div class="password-change-panel">
-          <h4>Change Password</h4>
-          <label>Email
-            <input id="password-change-email" type="email" autocomplete="email">
-          </label>
-          <button id="request-password-otp-btn" class="secondary-btn" type="button">
-            Send verification code
-          </button>
-          <div id="password-otp-fields" class="hidden">
-            <label>Verification code
-              <input id="password-otp" type="text" inputmode="numeric" autocomplete="one-time-code">
-            </label>
-            <button id="verify-password-otp-btn" class="secondary-btn" type="button">
-              Verify code
-            </button>
-          </div>
-          <div id="password-new-fields" class="hidden">
-            <label>New password
-              <input id="new-password" type="password" autocomplete="new-password">
-            </label>
-            <label>Confirm new password
-              <input id="confirm-new-password" type="password" autocomplete="new-password">
-            </label>
-            <button id="update-password-btn" class="secondary-btn" type="button">
-              Update Password
-            </button>
-          </div>
-        </div>
+        <p class="account-security-note">Your sign-in email is shown above. To reset your password, use the password reset option on the sign-in screen.</p>
       </div>
     </div>
 
