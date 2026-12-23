@@ -2493,7 +2493,7 @@ async function sendMessage() {
     showMessage("Message could not be sent. " + (error.message || "Check your connection and try again."));
   } finally {
     isSendingMessage = false;
-    if (sendButton) sendButton.disabled = !!(input?.value.trim() || messageImageUpload || window.pendingVoiceMessage) === false;
+    if (sendButton) sendButton.disabled = !(input?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
   }
 }
 
