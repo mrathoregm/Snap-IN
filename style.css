@@ -2349,3 +2349,10 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
 .voice-record-btn{display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--wa-text)}
 .voice-record-btn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .voice-record-btn.recording svg{stroke:#fff}
+
+/* Glide word suggestions */
+.snapin-kb-suggestions{display:flex;align-items:center;justify-content:space-around;gap:6px;padding:5px 8px;min-height:34px;overflow-x:auto;border-bottom:1px solid var(--wa-border)}
+.snapin-kb-suggestions.hidden{display:none}
+.snapin-kb-suggestion{flex:1;min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:8px;padding:7px 5px;background:transparent;color:var(--wa-text);font-size:13px}
+.snapin-kb-suggestion.selected{background:var(--wa-sidebar);font-weight:700}
+.snapin-kb-gif-info{padding:18px;color:var(--wa-text)}
