@@ -31,8 +31,9 @@ select
   case when access.can_view_private or coalesce(p.privacy_settings->>'member_since','private') = 'public' then p.created_at else null end as created_at,
   (select coalesce(jsonb_agg(d.item), '[]'::jsonb)
    from jsonb_array_elements(coalesce(p.custom_details, '[]'::jsonb)) as d(item)
-   where access.can_view_private
-      or coalesce(d.item->>'visibility', case when d.item->>'visible' = 'false' then 'private' else 'public' end) = 'public'
+   where d.item->>'visibility' = 'public'
+      or (access.can_view_private and d.item->>'visibility' = 'private')
+      or (d.item->>'visibility' is null and coalesce((d.item->>'visible')::boolean, true) = true)
   ) as custom_details,
   case when access.can_view_private then p.is_online else null end as is_online,
   case when access.can_view_private then p.last_seen_at else null end as last_seen_at,
