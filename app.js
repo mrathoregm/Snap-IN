@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.24.11";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.13";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -228,14 +228,26 @@ function showMessage(message) {
   alert(message);
 }
 
+const SNAPIN_SPLASH_STARTED_AT = performance.now();
+let snapInPendingScreenTimer = null;
+
 function showScreen(screen) {
+  // Keep the branded splash visible long enough for its short entrance animation.
+  if (screen && screen !== splashScreen && splashScreen?.classList.contains("active")) {
+    const elapsed = performance.now() - SNAPIN_SPLASH_STARTED_AT;
+    const wait = Math.max(0, 1550 - elapsed);
+    if (wait > 0) {
+      clearTimeout(snapInPendingScreenTimer);
+      snapInPendingScreenTimer = setTimeout(() => showScreen(screen), wait);
+      return;
+    }
+  }
+  clearTimeout(snapInPendingScreenTimer);
   [splashScreen, authScreen, mainScreen].forEach(item => {
     if (item) item.classList.remove("active");
   });
-
   if (screen) screen.classList.add("active");
 }
-
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -900,71 +912,7 @@ document.addEventListener("click", event => {
 });
 
 
-/* APP UPDATE CHECK */
-
-let availableAppUpdateVersion = null;
-
-appUpdateBtn?.addEventListener("click", async () => {
-  if (availableAppUpdateVersion) {
-    if (confirm("A new Snap IN update is available. Install it now?")) {
-      window.location.replace("./index.html?app-update=" + encodeURIComponent(availableAppUpdateVersion) + "&t=" + Date.now());
-    }
-    return;
-  }
-
-  const oldLabel = appUpdateBtn.textContent;
-  appUpdateBtn.disabled = true;
-  appUpdateBtn.textContent = "Checking...";
-  if (appUpdateStatus) appUpdateStatus.textContent = "Checking for a newer version...";
-  try {
-    const response = await fetch("./index.html?update-check=" + Date.now(), { cache: "no-store" });
-    if (!response.ok) throw new Error("Could not check the latest app version.");
-    const latestHtml = await response.text();
-    const parsed = new DOMParser().parseFromString(latestHtml, "text/html");
-    const latestVersion = parsed.querySelector('meta[name="app-version"]')?.getAttribute("content") || "";
-    const currentVersion = APP_BUILD_VERSION;
-    const latestScript = parsed.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
-    const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
-    if (!latestVersion || !latestScript) throw new Error("Latest app version information is unavailable.");
-
-    const versionParts = value => String(value || "").split(".").map(part => Number.parseInt(part, 10));
-    const isVersionNewer = (latest, current) => {
-      const latestParts = versionParts(latest);
-      const currentParts = versionParts(current);
-      if (!latestParts.length || !currentParts.length ||
-          latestParts.some(Number.isNaN) || currentParts.some(Number.isNaN)) return false;
-      const count = Math.max(latestParts.length, currentParts.length);
-      for (let i = 0; i < count; i++) {
-        const latestPart = latestParts[i] || 0;
-        const currentPart = currentParts[i] || 0;
-        if (latestPart > currentPart) return true;
-        if (latestPart < currentPart) return false;
-      }
-      return false;
-    };
-
-    // Only a strictly higher published app-version is an update.
-    // Script query-string/cache-buster changes are NOT app updates.
-    if (isVersionNewer(latestVersion, currentVersion)) {
-      availableAppUpdateVersion = latestVersion;
-      if (appUpdateStatus) appUpdateStatus.textContent = "🟢 App update available. Tap the button again to install.";
-      appUpdateBtn.textContent = "⬆ Update Available";
-      showMessage("App update available. Tap 'Update Available' to install.");
-    } else {
-      availableAppUpdateVersion = null;
-      if (appUpdateStatus) appUpdateStatus.textContent = "✓ App is already updated.";
-      showMessage("Snap IN is already up to date.");
-    }
-  } catch (error) {
-    console.error("App update check failed:", error);
-    if (appUpdateStatus) appUpdateStatus.textContent = "Update check failed. Please try again.";
-    showMessage(error.message || "Could not check for updates.");
-  } finally {
-    appUpdateBtn.disabled = false;
-    if (!availableAppUpdateVersion) appUpdateBtn.textContent = oldLabel;
-    else appUpdateBtn.textContent = "⬆ Update Available";
-  }
-});
+/* Single-tap update flow is handled by checkSnapInAppUpdate() above. */
 
 /* 12. DEVICE MODE */
 
