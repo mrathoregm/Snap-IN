@@ -2052,7 +2052,10 @@ async function performMessageAction(action) {
       closeMessageActionMenu(); showMessage("Message forwarded."); return;
     }
     if (action === "pin") {
-      const { error } = await supabaseClient.rpc("snapin_toggle_message_pin", { p_message_id: target.id });
+      const pinned = !!document.querySelector(`.message-row[data-message-id="${CSS.escape(target.id)}"] .message-pinned-label`);
+      const { error } = await supabaseClient.from("messages")
+        .update({ pinned_at: pinned ? null : new Date().toISOString(), pinned_by: pinned ? null : currentUser.id })
+        .eq("id", target.id);
       if (error) throw error;
       closeMessageActionMenu(); await loadMessages(activeConversationFriendId); return;
     }
