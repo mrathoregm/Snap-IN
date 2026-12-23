@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.14";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.15";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.14", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.15", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -4485,8 +4485,9 @@ async function loadCallHistory() {
   const menu = $("settings-menu");
   if (!messenger) return;
 
-  const themes = ["male","female","kids","amoled","sapphire","emerald","ruby","amethyst","rainbow"];
+  const themes = ["christmas","male","female","kids","amoled","sapphire","emerald","ruby","amethyst","rainbow"];
   const themeDecorations = {
+    christmas: ["❄️","🎄","🎁","⭐","✨","🔔","🕯️","🧦","🍬","🦌","☃️","🌟","🎀","🧤","🌨️","🍪","🧣","🛷","❤️","🤍","🌲","❄️","🎅","🧊"],
     male: ["🔥","⚡","🏎️","🚘","🏁","🏆","⚽","🏀","🎮","🕹️","🎧","🎤","💻","⌨️","🛸","🚀","🦾","🥷","🐺","🦅","🦂","🐉","💎","♠️","🖤","🔱","🏋️","🥊","🏍️","🚁","🎯","🧿","💥","🌌"],
     female: ["🌸","🌺","🌷","🪷","🦋","💖","💗","💕","💜","🎀","👑","✨","🌙","⭐","🪄","🦢","🐚","🪻","🌼","🍓","🍒","🧁","💅","💎","🩷","🪞","🦄","🌹","🫧","🪷","💐","🪩"],
     kids: ["🧸","🐻","🐼","🐰","🐣","🐥","🦄","🐸","🐳","🐬","🦕","🦖","🚀","🚂","🚗","🚁","🎈","🎉","🌈","⭐","🌟","🍭","🍬","🍉","🍓","🧩","🎨","🪁","⚽","🎮","🛝","🦋","🐱","🐶","🍦","🎂","🫧","🪄"],
@@ -4499,7 +4500,7 @@ async function loadCallHistory() {
   };
 
   const themeLabels = {
-    male:"Men • Beast Mode", female:"Glow • Blossom", kids:"Kids • Play World",
+    christmas:"Christmas • Snow & Glow", male:"Men • Beast Mode", female:"Glow • Blossom", kids:"Kids • Play World",
     amoled:"AMOLED • Pure Black", sapphire:"Sapphire • Ice Blue",
     emerald:"Emerald • Green Gem", ruby:"Ruby • Red Fire",
     amethyst:"Amethyst • Purple Gem", rainbow:"Rainbow • Prism"
@@ -4533,10 +4534,14 @@ async function loadCallHistory() {
     updateAmbientLayers(theme);
   }
 
-  let savedTheme = "male";
+  let savedTheme = "christmas";
   try {
+    const rolloutKey = "snapin-christmas-rollout-v1";
+    const hasSeenChristmas = localStorage.getItem(rolloutKey) === "1";
     const storedTheme = localStorage.getItem("snapin-theme");
-    if (themes.includes(storedTheme)) savedTheme = storedTheme;
+    if (hasSeenChristmas && themes.includes(storedTheme)) savedTheme = storedTheme;
+    localStorage.setItem(rolloutKey, "1");
+    localStorage.setItem("snapin-theme", savedTheme);
   } catch (error) { console.warn("Could not read saved theme.", error); }
 
   if (menu && !$("snapin-theme-settings")) {
