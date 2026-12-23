@@ -2043,3 +2043,30 @@ img.my-avatar { object-fit: cover; }
 .message-action-menu button:hover,.message-action-menu button:focus { background:var(--wa-accent-soft); outline:none; }
 .message-pinned-label { margin-bottom:6px; color:var(--wa-green); font-size:10px; font-weight:700; }
 .message-bubble { touch-action:pan-y; user-select:text; }
+
+
+/* Voice notes */
+.voice-record-btn.recording { color:#fff; background:#c62828; animation:snapin-record-pulse 1s infinite; }
+.voice-record-status { color:var(--wa-muted); font-size:10px; max-width:90px; }
+.message-audio { display:block; width:min(250px,70vw); max-width:100%; margin:6px 0; }
+@keyframes snapin-record-pulse { 50% { opacity:.55; } }
+
+/* Full-screen voice/video call stage */
+.call-fullscreen-modal { padding:0 !important; background:#05070a !important; z-index:20000; }
+.call-fullscreen-modal:not(.hidden) { display:flex !important; align-items:stretch; justify-content:stretch; }
+.call-stage { position:relative; width:100%; height:100dvh; min-height:100%; overflow:hidden; background:#05070a; color:#fff; }
+#remote-video { position:absolute; inset:0; width:100%; height:100%; max-height:none; object-fit:cover; border-radius:0; background:#10151b; }
+#remote-audio { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+#local-video { position:absolute; z-index:3; right:16px; bottom:112px; width:clamp(92px,25vw,170px); height:clamp(132px,29vh,220px); max-height:none; object-fit:cover; border:2px solid rgba(255,255,255,.85); border-radius:16px; background:#20252b; box-shadow:0 6px 24px rgba(0,0,0,.45); }
+.call-topbar { position:absolute; z-index:4; top:0; left:0; right:0; display:flex; flex-direction:column; gap:4px; padding:calc(env(safe-area-inset-top) + 18px) 18px 22px; background:linear-gradient(rgba(0,0,0,.65),transparent); }
+.call-topbar strong { font-size:16px; }
+.call-topbar span { font-size:12px; color:#d4dbe2; }
+.call-controls-modern { position:absolute; z-index:5; left:0; right:0; bottom:0; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:10px; padding:16px 12px calc(env(safe-area-inset-bottom) + 18px); background:linear-gradient(transparent,rgba(0,0,0,.8)); }
+.call-control-btn { min-width:64px; min-height:54px; padding:8px 10px; border:0; border-radius:15px; color:#fff; background:rgba(65,75,88,.92); font-size:11px; font-weight:700; }
+.call-control-btn:disabled { opacity:.4; }
+.call-end-btn { background:#d93045; min-width:74px; }
+@media (max-width:520px) {
+  .call-controls-modern { gap:7px; }
+  .call-control-btn { min-width:56px; min-height:50px; padding:7px; font-size:10px; }
+  #local-video { right:12px; bottom:120px; }
+}
