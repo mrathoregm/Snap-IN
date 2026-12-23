@@ -2377,6 +2377,18 @@ function subscribeToUpdates() {
 
 /* 26. CALLING STATUS */
 
+
+function setCallMediaLayout(callType) {
+  const isVideo = callType === "video";
+  ["camera-toggle-btn","switch-call-camera-btn","share-screen-btn"].forEach(id => {
+    const element = $(id);
+    if (element) element.hidden = !isVideo;
+  });
+  if (remoteVideo) remoteVideo.style.display = isVideo ? "block" : "none";
+  const placeholder = $("audio-call-placeholder");
+  if (placeholder) placeholder.style.display = isVideo ? "none" : "grid";
+}
+
 function showCallSetupMessage(type) {
   callModal?.classList.remove("hidden");
 
@@ -2412,7 +2424,7 @@ muteBtn?.addEventListener("click", () => {
     track.enabled = nextMuted;
   });
   callMicMuted = !nextMuted;
-  muteBtn.textContent = nextMuted ? "🎙 Unmute" : "🔇 Muted";
+  muteBtn.textContent = nextMuted ? "🎙 Unmute" : "🔇 Mute";
 });
 
 async function endCurrentCall(updateStatus = true) {
@@ -2453,7 +2465,9 @@ async function endCurrentCall(updateStatus = true) {
   }
 
   if (localVideo) localVideo.srcObject = null;
-  if (remoteVideo) remoteVideo.srcObject = null;
+  if (remoteVideo) { remoteVideo.srcObject = null; remoteVideo.style.display = ""; }
+  const audioPlaceholder = $("audio-call-placeholder");
+  if (audioPlaceholder) audioPlaceholder.style.display = "none";
   const remoteAudio = $("remote-audio");
   if (remoteAudio) remoteAudio.srcObject = null;
   if (callScreenStream) {
@@ -2671,6 +2685,7 @@ async function startCall(friendId, callType) {
   }
 
   showCallSetupMessage(callType === "video" ? "Video" : "Audio");
+  setCallMediaLayout(callType);
 
   try {
     localMediaStream = await getCallMedia(callType);
@@ -2748,7 +2763,19 @@ async function subscribeToCallSignals(callId) {
         const signal = payload.new;
         if (!signal || signal.sender_id === currentUser?.id || activeCall?.id !== callId) return;
         try {
-          if (signal.signal_type === "answer" && peerConnection && !peerConnection.remoteDescription) {
+          if (signal.signal_type === "offer" && activeCall?.receiver_id === currentUser?.id && peerConnection && !peerConnection.remoteDescription) {
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(signal.payload));
+            for (const candidate of pendingIceCandidates.splice(0)) {
+              await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            const { error } = await supabaseClient.from("call_signals").insert({
+              call_id: callId, sender_id: currentUser.id, receiver_id: activeCall.caller_id,
+              signal_type: "answer", payload: { type: answer.type, sdp: answer.sdp }
+            });
+            if (error) throw error;
+          } else if (signal.signal_type === "answer" && peerConnection && !peerConnection.remoteDescription) {
             await peerConnection.setRemoteDescription(new RTCSessionDescription(signal.payload));
             for (const candidate of pendingIceCandidates.splice(0)) {
               await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
@@ -2877,6 +2904,7 @@ $("accept-call-btn")?.addEventListener("click", async () => {
 
     $("incoming-call-modal")?.classList.add("hidden");
     callModal?.classList.remove("hidden");
+    setCallMediaLayout(call.call_type);
     if (callStatus) callStatus.textContent = "Connecting...";
 
     const rtc = createPeerConnection(call.id);
@@ -2891,26 +2919,18 @@ $("accept-call-btn")?.addEventListener("click", async () => {
       .limit(1);
 
     const offer = signals?.[0]?.payload;
-    if (offer) {
+    if (offer && !rtc.remoteDescription) {
       await rtc.setRemoteDescription(new RTCSessionDescription(offer));
       for (const candidate of pendingIceCandidates.splice(0)) {
         await rtc.addIceCandidate(new RTCIceCandidate(candidate));
       }
       const answer = await rtc.createAnswer();
       await rtc.setLocalDescription(answer);
-
-      await supabaseClient
-        .from("call_signals")
-        .insert({
-          call_id: call.id,
-          sender_id: currentUser.id,
-          receiver_id: call.caller_id,
-          signal_type: "answer",
-          payload: {
-            type: answer.type,
-            sdp: answer.sdp
-          }
-        });
+      const { error: answerError } = await supabaseClient.from("call_signals").insert({
+        call_id: call.id, sender_id: currentUser.id, receiver_id: call.caller_id,
+        signal_type: "answer", payload: { type: answer.type, sdp: answer.sdp }
+      });
+      if (answerError) throw answerError;
     }
   } catch (error) {
     console.error("Call accept failed:", error);
