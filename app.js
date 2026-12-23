@@ -2957,21 +2957,53 @@ $("voice-record-btn")?.addEventListener("click", toggleVoiceRecording);
 $("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
 
 
-let chatCameraStream=null,chatCameraFacing="environment",chatCameraRecorder=null,chatCameraChunks=[],chatCameraRecordingStarted=0,chatCameraTimer=null;
+let chatCameraStream=null,chatCameraFacing="environment",chatCameraRecorder=null,chatCameraChunks=[],chatCameraRecordingStarted=0,chatCameraTimer=null,chatCameraCanvasStream=null,chatCameraFrameHandle=null;
 async function openChatCamera(){
  const modal=$("chat-camera-modal"),video=$("chat-camera-preview");if(!modal||!video||!navigator.mediaDevices?.getUserMedia){showMessage("Camera needs HTTPS and browser permission.");return;}
  modal.classList.remove("hidden");try{chatCameraStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:chatCameraFacing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=chatCameraStream;await video.play();}
  catch(e){console.error(e);await stopChatCamera();showMessage("Allow camera and microphone permissions to use the chat camera.");}
 }
 async function stopChatCamera(){
- if(chatCameraRecorder&&chatCameraRecorder.state!=="inactive")chatCameraRecorder.stop();if(chatCameraTimer)clearInterval(chatCameraTimer);chatCameraTimer=null;chatCameraRecordingStarted=0;
- const v=$("chat-camera-preview");if(v){v.pause();v.srcObject=null;}chatCameraStream?.getTracks().forEach(t=>t.stop());chatCameraStream=null;$("chat-camera-modal")?.classList.add("hidden");$("chat-camera-record-status")?.classList.add("hidden");if($("chat-camera-video"))$("chat-camera-video").textContent="● Video";
+ if(chatCameraRecorder&&chatCameraRecorder.state!=="inactive")chatCameraRecorder.stop();
+ if(chatCameraTimer)clearInterval(chatCameraTimer);chatCameraTimer=null;chatCameraRecordingStarted=0;
+ if(chatCameraFrameHandle)cancelAnimationFrame(chatCameraFrameHandle);chatCameraFrameHandle=null;
+ chatCameraCanvasStream?.getTracks().forEach(t=>t.stop());chatCameraCanvasStream=null;
+ const v=$("chat-camera-preview");if(v){v.pause();v.srcObject=null;}
+ chatCameraStream?.getTracks().forEach(t=>t.stop());chatCameraStream=null;
+ $("chat-camera-modal")?.classList.add("hidden");$("chat-camera-record-status")?.classList.add("hidden");
+ if($("chat-camera-video"))$("chat-camera-video").textContent="● Video";
 }
 $("chat-camera-btn")?.addEventListener("click",openChatCamera);$("chat-camera-close")?.addEventListener("click",stopChatCamera);
 $("chat-camera-flip")?.addEventListener("click",async()=>{chatCameraFacing=chatCameraFacing==="environment"?"user":"environment";await stopChatCamera();await openChatCamera();});
 $("chat-camera-filter")?.addEventListener("change",e=>{const v=$("chat-camera-preview");if(v)v.style.filter=e.target.value==="none"?"none":e.target.value;});
 $("chat-camera-photo")?.addEventListener("click",()=>{const v=$("chat-camera-preview"),c=$("chat-camera-canvas");if(!v?.videoWidth||!c)return showMessage("Camera is not ready.");c.width=v.videoWidth;c.height=v.videoHeight;const ctx=c.getContext("2d");ctx.filter=v.style.filter||"none";ctx.drawImage(v,0,0,c.width,c.height);c.toBlob(blob=>{if(!blob)return showMessage("Photo capture failed.");messageImageUpload=new File([blob],"snapin-photo-"+Date.now()+".jpg",{type:"image/jpeg"});messageMediaType="image";const s=$("message-upload-status");if(s){s.classList.remove("hidden");s.textContent="Photo ready · send to share";}if($("send-message-btn"))$("send-message-btn").disabled=false;stopChatCamera();},"image/jpeg",.92);});
-$("chat-camera-video")?.addEventListener("click",()=>{if(!chatCameraStream)return;if(chatCameraRecorder?.state==="recording"){chatCameraRecorder.stop();return;}if(!window.MediaRecorder)return showMessage("Video recording is not supported in this browser.");chatCameraChunks=[];const type=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";try{chatCameraRecorder=new MediaRecorder(chatCameraStream,{mimeType:type});chatCameraRecorder.ondataavailable=e=>{if(e.data?.size)chatCameraChunks.push(e.data);};chatCameraRecorder.onstop=()=>{const blob=new Blob(chatCameraChunks,{type:chatCameraRecorder?.mimeType||type});if(blob.size){messageImageUpload=new File([blob],"snapin-video-"+Date.now()+".webm",{type:blob.type});messageMediaType="video";const s=$("message-upload-status");if(s){s.classList.remove("hidden");s.textContent="Video ready · send to share";}if($("send-message-btn"))$("send-message-btn").disabled=false;}stopChatCamera();};chatCameraRecorder.start(250);chatCameraRecordingStarted=Date.now();$("chat-camera-record-status")?.classList.remove("hidden");$("chat-camera-video").textContent="■ Stop";chatCameraTimer=setInterval(()=>{const sec=Math.floor((Date.now()-chatCameraRecordingStarted)/1000),s=$("chat-camera-record-status");if(s)s.textContent="● REC "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");},500);}catch(e){console.error(e);showMessage("Could not start video recording.");}});
+$("chat-camera-video")?.addEventListener("click",()=>{
+ if(!chatCameraStream)return;
+ if(chatCameraRecorder?.state==="recording"){chatCameraRecorder.stop();return;}
+ if(!window.MediaRecorder)return showMessage("Video recording is not supported in this browser.");
+ const video=$("chat-camera-preview"),canvas=$("chat-camera-canvas");
+ if(!video?.videoWidth||!canvas?.captureStream)return showMessage("Filtered video capture is not supported in this browser.");
+ chatCameraChunks=[];canvas.width=video.videoWidth;canvas.height=video.videoHeight;
+ const ctx=canvas.getContext("2d");
+ const drawFilteredFrame=()=>{ctx.filter=video.style.filter||"none";ctx.drawImage(video,0,0,canvas.width,canvas.height);chatCameraFrameHandle=requestAnimationFrame(drawFilteredFrame);};
+ drawFilteredFrame();
+ chatCameraCanvasStream=canvas.captureStream(30);
+ chatCameraStream.getAudioTracks().forEach(track=>chatCameraCanvasStream.addTrack(track));
+ const type=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";
+ try{
+  chatCameraRecorder=new MediaRecorder(chatCameraCanvasStream,{mimeType:type});
+  chatCameraRecorder.ondataavailable=e=>{if(e.data?.size)chatCameraChunks.push(e.data);};
+  chatCameraRecorder.onstop=()=>{
+   if(chatCameraFrameHandle)cancelAnimationFrame(chatCameraFrameHandle);chatCameraFrameHandle=null;
+   chatCameraCanvasStream?.getTracks().forEach(t=>t.stop());chatCameraCanvasStream=null;
+   const blob=new Blob(chatCameraChunks,{type:chatCameraRecorder?.mimeType||type});
+   if(blob.size){messageImageUpload=new File([blob],"snapin-video-"+Date.now()+".webm",{type:blob.type});messageMediaType="video";const s=$("message-upload-status");if(s){s.classList.remove("hidden");s.textContent="Filtered video ready · send to share";}if($("send-message-btn"))$("send-message-btn").disabled=false;}
+   stopChatCamera();
+  };
+  chatCameraRecorder.start(250);chatCameraRecordingStarted=Date.now();$("chat-camera-record-status")?.classList.remove("hidden");$("chat-camera-video").textContent="■ Stop";
+  chatCameraTimer=setInterval(()=>{const sec=Math.floor((Date.now()-chatCameraRecordingStarted)/1000),s=$("chat-camera-record-status");if(s)s.textContent="● REC "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");},500);
+ }catch(e){if(chatCameraFrameHandle)cancelAnimationFrame(chatCameraFrameHandle);chatCameraFrameHandle=null;chatCameraCanvasStream?.getTracks().forEach(t=>t.stop());chatCameraCanvasStream=null;console.error(e);showMessage("Could not start filtered video recording.");}
+});
 
 async function sendMessage() {
   if (!currentUser || !activeConversationFriendId) { showMessage("Open a conversation first."); return; }
