@@ -100,7 +100,9 @@ let localMediaStream = null;
 let callSignalChannel = null;
 let messageChannel = null;
 let incomingCallSession = null;
-let customProfileDetails = [];\nlet clearProfileAvatar = false;\nlet profilePreviewObjectUrl = null;
+let customProfileDetails = [];
+let clearProfileAvatar = false;
+let profilePreviewObjectUrl = null;
 let messageImageUpload = null;
 let outgoingCallTimeout = null;
 let pendingIceCandidates = [];
@@ -164,7 +166,7 @@ function getDisplayName(profile, fallback = "User") {
 function getProfilePicture(profile) {
   if (!profile) return "";
   const candidate = profile.profile_picture_url || profile.avatar_url || "";
-  return /^https?:\\/\\//i.test(candidate) ? candidate : "";
+  return candidate.startsWith("https://") || candidate.startsWith("http://") ? candidate : "";
 }
 
 function getProfileEmoji(profile) {
