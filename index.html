@@ -8,7 +8,7 @@
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=20261223-presence-authoritative-v2">
+  <link rel="stylesheet" href="style.css?v=20261223-profile-privacy-v1">
   <link rel="manifest" href="manifest.json?v=20261223-friends-v8">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
@@ -113,12 +113,16 @@
             <div id="settings-menu" class="settings-menu hidden">
 
               <div class="input-group">
-                <label for="privacy-select">Account Privacy</label>
+                <label for="privacy-select">Default Profile Privacy</label>
                 <select id="privacy-select">
                   <option value="private">Private Account</option>
                   <option value="public">Public Account</option>
                 </select>
               </div>
+
+              <button id="privacy-settings-btn" type="button">
+                🔒 Privacy Settings
+              </button>
 
               <button id="edit-profile-settings-btn" type="button">
                 👤 Edit Profile
@@ -494,6 +498,25 @@
     </div>
   </div>
 
+  <!-- FIELD-BY-FIELD PRIVACY SETTINGS MODAL -->
+  <div id="privacy-settings-modal" class="modal hidden">
+    <div class="modal-content profile-modal-content profile-modal-scroll">
+      <div class="modal-header">
+        <h3>Privacy Settings</h3>
+        <button id="close-privacy-settings-btn" class="icon-btn" type="button" aria-label="Close privacy settings">✕</button>
+      </div>
+      <p class="privacy-settings-help">Public is visible to signed-in Snap IN users. Private is visible only to you and accepted friends. Username stays searchable so people can find your account.</p>
+      <div id="privacy-settings-list" class="privacy-settings-list"></div>
+      <button id="save-privacy-settings-btn" class="primary-btn" type="button">Save Privacy Settings</button>
+    </div>
+  </div>
+
+  <!-- FULL-SCREEN PROFILE PHOTO -->
+  <div id="avatar-lightbox-modal" class="avatar-lightbox-modal hidden" role="dialog" aria-modal="true" aria-label="Profile picture">
+    <button id="close-avatar-lightbox-btn" class="avatar-lightbox-close" type="button" aria-label="Close full-size photo">✕</button>
+    <img id="avatar-lightbox-image" alt="Full-size profile picture">
+  </div>
+
   <!-- PROFILE EDITOR MODAL -->
   <div id="profile-modal" class="modal hidden">
     <div class="modal-content profile-modal-content profile-modal-scroll">
@@ -594,7 +617,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=20261223-melodic-notifications-v1"></script>
+  <script src="app.js?v=20261223-profile-privacy-v1"></script>
 
 </body>
 </html>
