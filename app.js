@@ -1327,7 +1327,7 @@ function renderChatList() {
           </div>
           <div class="chat-item-bottom">
             <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
-            <small class="chat-presence-label">${presenceUserIds.has(friend.id) || friend.is_online ? "● Online" : escapeHTML(formatLastSeen(friend.last_seen_at))}</small>
+            <small class="chat-presence-label">${presenceUserIds.has(friend.id) ? "● Online" : escapeHTML(formatLastSeen(friend.last_seen_at))}</small>
           </div>
         </div>
       </div>
@@ -2010,7 +2010,7 @@ function updateConversationStatus(typing = false) {
   if (!status || !activeConversationFriendId) return;
   const friend = currentFriends.find(item => item.id === activeConversationFriendId);
   if (typing) status.textContent = "typing…";
-  else if (presenceUserIds.has(activeConversationFriendId) || friend?.is_online) status.textContent = "Online";
+  else if (presenceUserIds.has(activeConversationFriendId)) status.textContent = "Online";
   else status.textContent = formatLastSeen(friend?.last_seen_at);
   status.style.display = "block";
 }
