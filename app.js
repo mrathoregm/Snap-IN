@@ -104,6 +104,12 @@ let peerConnection = null;
 let localMediaStream = null;
 let callSignalChannel = null;
 let messageChannel = null;
+let presenceChannel = null;
+let typingChannel = null;
+let presenceUserIds = new Set();
+let typingTimer = null;
+let pendingReplyTo = null;
+let onlineHeartbeat = null;
 let incomingCallSession = null;
 let customProfileDetails = [];
 let clearProfileAvatar = false;
@@ -578,6 +584,7 @@ async function updateUserInterface(user) {
 
   try {
     await loadProfile();
+    await startPresenceTracking();
     showScreen(mainScreen);
 
     await Promise.allSettled([
@@ -647,6 +654,10 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     });
 
     realtimeChannels = [];
+    if (onlineHeartbeat) clearInterval(onlineHeartbeat);
+    presenceChannel = null;
+    typingChannel = null;
+    presenceUserIds.clear();
     showScreen(authScreen);
   }
 });
@@ -659,6 +670,7 @@ logoutBtn?.addEventListener("click", async () => {
   try {
     await stopCamera();
     await endCurrentCall();
+    await setOwnOnlineStatus(false);
 
     realtimeChannels.forEach(channel => {
       supabaseClient.removeChannel(channel);
@@ -1315,6 +1327,7 @@ function renderChatList() {
           </div>
           <div class="chat-item-bottom">
             <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
+            <small class="chat-presence-label">${presenceUserIds.has(friend.id) || friend.is_online ? "● Online" : escapeHTML(formatLastSeen(friend.last_seen_at))}</small>
           </div>
         </div>
       </div>
@@ -1356,8 +1369,8 @@ async function openConversation(friendId) {
 
   if (nameElement) nameElement.textContent = getDisplayName(friend);
   if (statusElement) {
-    statusElement.textContent = "";
-    statusElement.style.display = "none";
+    statusElement.style.display = "block";
+    updateConversationStatus();
   }
   if (avatarElement) {
     const avatarMarkup = renderAvatar(friend, "avatar").replace(
@@ -1373,6 +1386,7 @@ async function openConversation(friendId) {
 
   await loadMessages(friendId);
   subscribeToMessages();
+  subscribeToTyping(friendId);
 
   const sendButton = $("send-message-btn");
   const input = $("message-input");
@@ -1406,7 +1420,12 @@ async function loadMessages(friendId) {
     .from("hidden_messages").select("message_id").eq("user_id", currentUser.id);
   if (hiddenError) console.warn("Could not load locally hidden messages:", hiddenError);
   const hiddenIds = new Set((hiddenRows || []).map(row => row.message_id));
-  renderMessages((data || []).filter(message => !hiddenIds.has(message.id)));
+  const visibleMessages = (data || []).filter(message => !hiddenIds.has(message.id));
+  await supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: friendId }).catch(error => console.warn("Delivery receipt update failed:", error));
+  if (document.visibilityState === "visible" && activeConversationFriendId === friendId) {
+    await supabaseClient.rpc("snapin_mark_chat_read", { p_sender_id: friendId }).catch(error => console.warn("Read receipt update failed:", error));
+  }
+  await renderMessages(visibleMessages);
 }
 
 async function renderMessages(messages) {
@@ -1417,6 +1436,16 @@ async function renderMessages(messages) {
       <div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>`;
     return;
   }
+  const messageIds = messages.map(message => message.id);
+  const messageMap = new Map(messages.map(message => [message.id, message]));
+  const { data: reactionRows, error: reactionError } = await supabaseClient
+    .from("message_reactions").select("message_id,user_id,emoji").in("message_id", messageIds);
+  if (reactionError) console.warn("Message reactions could not be loaded:", reactionError);
+  const reactionsByMessage = new Map();
+  (reactionRows || []).forEach(reaction => {
+    if (!reactionsByMessage.has(reaction.message_id)) reactionsByMessage.set(reaction.message_id, []);
+    reactionsByMessage.get(reaction.message_id).push(reaction);
+  });
   let html = "";
   let lastDate = "";
   for (const message of messages) {
@@ -1426,6 +1455,13 @@ async function renderMessages(messages) {
       lastDate = date;
     }
     const outgoing = message.sender_id === currentUser.id;
+    const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
+    const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
+    const reactions = reactionsByMessage.get(message.id) || [];
+    const reactionCounts = new Map();
+    reactions.forEach(item => reactionCounts.set(item.emoji, (reactionCounts.get(item.emoji) || 0) + 1));
+    const reactionHTML = reactionCounts.size ? `<div class="message-reactions">${[...reactionCounts.entries()].map(([emoji,count]) => `<button type="button" class="message-reaction ${reactions.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(message.id)}" data-emoji="${emoji}">${emoji} ${count}</button>`).join("")}</div>` : "";
+    const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
     let imageHTML = "";
     if (message.image_url) {
       let imageUrl = message.image_url;
@@ -1448,10 +1484,12 @@ async function renderMessages(messages) {
       <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
         <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
           ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
+          ${replyHTML}
           ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
           ${imageHTML}
           ${audioHTML}
-          <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""}</time>
+          ${reactionHTML}
+          <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
         </div>
       </div>`;
   }
@@ -1485,6 +1523,7 @@ function openMessageActionMenu(messageId, x, y) {
     ["delete-me","🗑 Delete for me"],
     ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
   ];
+  actions.splice(0, 0, ["reply","↩ Reply"]);
   messageActionMenu.innerHTML = actions.map(([action,label]) =>
     `<button type="button" data-message-action="${action}">${label}</button>`).join("");
   document.body.appendChild(messageActionMenu);
@@ -1498,6 +1537,13 @@ async function performMessageAction(action) {
   const target = messageActionTarget;
   if (!target || !currentUser) return;
   try {
+    if (action === "reply") {
+      pendingReplyTo = { id: target.id, content: target.content || "Attachment" };
+      ensureReplyPreview();
+      closeMessageActionMenu();
+      $("message-input")?.focus();
+      return;
+    }
     if (action === "copy") {
       if (!target.content) throw new Error("This message has no text to copy.");
       await navigator.clipboard.writeText(target.content);
@@ -1642,6 +1688,7 @@ async function openUpdatesPanel() {
 let isSendingMessage = false;
 
 $("send-message-btn")?.addEventListener("click", sendMessage);
+$("message-input")?.addEventListener("input", () => sendTypingState(true));
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -1776,7 +1823,8 @@ async function sendMessage() {
         receiver_id: activeConversationFriendId,
         content,
         image_url: imagePath,
-        audio_url: audioPath
+        audio_url: audioPath,
+        reply_to_id: pendingReplyTo?.id || null
       });
 
     if (error) throw error;
@@ -1784,6 +1832,10 @@ async function sendMessage() {
     if (input) input.value = "";
     messageImageUpload = null;
     window.pendingVoiceMessage = null;
+    pendingReplyTo = null;
+    const replyPreview = $("message-reply-preview");
+    if (replyPreview) replyPreview.remove();
+    sendTypingState(false);
     if ($("message-image-input")) {
       $("message-image-input").value = "";
     }
@@ -1831,6 +1883,38 @@ function subscribeToMessages() {
     .on(
       "postgres_changes",
       {
+        event: "UPDATE",
+        schema: "public",
+        table: "messages"
+      },
+      payload => {
+        const message = payload.new;
+        if ([message.sender_id, message.receiver_id].includes(activeConversationFriendId) && [message.sender_id, message.receiver_id].includes(currentUser.id)) {
+          loadMessages(activeConversationFriendId);
+        }
+      }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "INSERT",
+        schema: "public",
+        table: "message_reactions"
+      },
+      () => { if (activeConversationFriendId) loadMessages(activeConversationFriendId); }
+    )
+    .on(
+      "postgres_changes",
+      {
+        event: "DELETE",
+        schema: "public",
+        table: "message_reactions"
+      },
+      () => { if (activeConversationFriendId) loadMessages(activeConversationFriendId); }
+    )
+    .on(
+      "postgres_changes",
+      {
         event: "DELETE",
         schema: "public",
         table: "messages"
@@ -1845,6 +1929,170 @@ function subscribeToMessages() {
   messageChannel = channel;
   realtimeChannels.push(channel);
 }
+
+
+/* 17A. REPLY, REACTIONS, TYPING AND PRESENCE */
+function ensureReplyPreview() {
+  let preview = $("message-reply-preview");
+  const composer = document.querySelector(".composer");
+  if (!composer || !pendingReplyTo) return;
+  if (!preview) {
+    preview = document.createElement("div");
+    preview.id = "message-reply-preview";
+    preview.className = "message-reply-preview";
+    composer.parentNode.insertBefore(preview, composer);
+  }
+  preview.innerHTML = `<div><strong>Replying to</strong><span>${escapeHTML(pendingReplyTo.content)}</span></div><button type="button" aria-label="Cancel reply">×</button>`;
+  preview.querySelector("button").addEventListener("click", () => {
+    pendingReplyTo = null;
+    preview.remove();
+  });
+}
+
+$("message-area")?.addEventListener("click", async event => {
+  const button = event.target.closest("[data-react-message][data-emoji]");
+  if (!button || !currentUser) return;
+  const messageId = button.dataset.reactMessage;
+  const emoji = button.dataset.emoji;
+  try {
+    const { data: existing, error: readError } = await supabaseClient
+      .from("message_reactions").select("emoji")
+      .eq("message_id", messageId).eq("user_id", currentUser.id).maybeSingle();
+    if (readError) throw readError;
+    if (existing?.emoji === emoji) {
+      const { error } = await supabaseClient.from("message_reactions")
+        .delete().eq("message_id", messageId).eq("user_id", currentUser.id);
+      if (error) throw error;
+    } else {
+      if (existing) {
+        const { error: deleteError } = await supabaseClient.from("message_reactions")
+          .delete().eq("message_id", messageId).eq("user_id", currentUser.id);
+        if (deleteError) throw deleteError;
+      }
+      const { error } = await supabaseClient.from("message_reactions")
+        .insert({ message_id: messageId, user_id: currentUser.id, emoji });
+      if (error) throw error;
+    }
+    await loadMessages(activeConversationFriendId);
+  } catch (error) {
+    console.error("Reaction update failed:", error);
+    showMessage(error.message || "Could not update reaction.");
+  }
+});
+
+$("message-area")?.addEventListener("contextmenu", event => {
+  const row = event.target.closest(".message-row[data-message-id]");
+  if (!row) return;
+  const existing = row.querySelector(".message-reactions");
+  if (existing) return;
+  const picker = document.createElement("div");
+  picker.className = "message-reaction-picker";
+  picker.innerHTML = ["❤️","😂","👍","😮","😢","🙏"].map(emoji =>
+    `<button type="button" data-react-message="${escapeHTML(row.dataset.messageId)}" data-emoji="${emoji}">${emoji}</button>`
+  ).join("");
+  row.querySelector(".message-bubble")?.appendChild(picker);
+});
+
+function formatLastSeen(value) {
+  if (!value) return "Last seen unavailable";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Last seen unavailable";
+  const today = new Date().toDateString() === date.toDateString();
+  const yesterday = new Date(Date.now() - 86400000).toDateString() === date.toDateString();
+  const day = today ? "today" : yesterday ? "yesterday" : date.toLocaleDateString();
+  return `Last seen ${day} at ${date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
+}
+
+function updateConversationStatus(typing = false) {
+  const status = $("active-chat-status");
+  if (!status || !activeConversationFriendId) return;
+  const friend = currentFriends.find(item => item.id === activeConversationFriendId);
+  if (typing) status.textContent = "typing…";
+  else if (presenceUserIds.has(activeConversationFriendId) || friend?.is_online) status.textContent = "Online";
+  else status.textContent = formatLastSeen(friend?.last_seen_at);
+  status.style.display = "block";
+}
+
+async function setOwnOnlineStatus(online) {
+  if (!currentUser) return;
+  const update = online
+    ? { is_online: true }
+    : { is_online: false, last_seen_at: new Date().toISOString() };
+  const { error } = await supabaseClient.from("profiles").update(update).eq("id", currentUser.id);
+  if (error) console.warn("Online status update failed:", error);
+  if (!online && currentProfile) {
+    currentProfile.is_online = false;
+    currentProfile.last_seen_at = update.last_seen_at;
+  }
+}
+
+async function startPresenceTracking() {
+  if (!currentUser) return;
+  await setOwnOnlineStatus(true);
+  if (onlineHeartbeat) clearInterval(onlineHeartbeat);
+  onlineHeartbeat = setInterval(() => {
+    if (currentUser && document.visibilityState === "visible") setOwnOnlineStatus(true);
+  }, 45000);
+
+  if (presenceChannel) await supabaseClient.removeChannel(presenceChannel);
+  presenceChannel = supabaseClient.channel("snapin-global-presence", {
+    config: { presence: { key: currentUser.id } }
+  });
+  presenceChannel
+    .on("presence", { event: "sync" }, () => {
+      const state = presenceChannel.presenceState();
+      presenceUserIds = new Set(Object.values(state).flat().map(item => item.user_id).filter(Boolean));
+      currentFriends.forEach(friend => { friend.is_online = presenceUserIds.has(friend.id); });
+      renderChatList();
+      updateConversationStatus();
+    })
+    .subscribe(async status => {
+      if (status === "SUBSCRIBED" && currentUser) {
+        await presenceChannel.track({
+          user_id: currentUser.id,
+          username: getUsername(currentUser),
+          online_at: new Date().toISOString()
+        });
+      }
+    });
+}
+
+function subscribeToTyping(friendId) {
+  if (!currentUser || !friendId) return;
+  if (typingChannel) supabaseClient.removeChannel(typingChannel);
+  const ids = [currentUser.id, friendId].sort();
+  typingChannel = supabaseClient.channel(`snapin-typing-${ids[0]}-${ids[1]}`);
+  typingChannel.on("broadcast", { event: "typing" }, payload => {
+    if (payload.payload?.user_id !== friendId) return;
+    updateConversationStatus(!!payload.payload.is_typing);
+    if (typingTimer) clearTimeout(typingTimer);
+    if (payload.payload.is_typing) typingTimer = setTimeout(() => updateConversationStatus(false), 3000);
+  }).subscribe();
+}
+
+function sendTypingState(isTyping) {
+  if (!typingChannel || !currentUser) return;
+  typingChannel.send({
+    type: "broadcast",
+    event: "typing",
+    payload: { user_id: currentUser.id, is_typing: isTyping }
+  }).catch(error => console.warn("Typing indicator send failed:", error));
+  if (typingTimer) clearTimeout(typingTimer);
+  if (isTyping) typingTimer = setTimeout(() => sendTypingState(false), 1800);
+}
+
+document.addEventListener("visibilitychange", () => {
+  if (!currentUser) return;
+  if (document.visibilityState === "visible") {
+    setOwnOnlineStatus(true);
+    if (activeConversationFriendId) loadMessages(activeConversationFriendId);
+  } else {
+    setOwnOnlineStatus(false);
+    sendTypingState(false);
+  }
+});
+window.addEventListener("pagehide", () => { setOwnOnlineStatus(false); });
+
 
 /* 18. CREATE POST AND PHOTO UPLOAD */
 
