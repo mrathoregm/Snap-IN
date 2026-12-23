@@ -1798,3 +1798,68 @@ img.my-avatar { object-fit: cover; }
   color: var(--wa-text);
   font-size: 28px;
 }
+
+
+/* Friend directory and incoming request cards */
+.incoming-requests-section {
+  margin: 0 0 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--wa-border);
+}
+.incoming-requests-section h4 {
+  margin: 4px 0 10px;
+  color: var(--wa-text);
+  font-size: 13px;
+}
+.profile-user-id {
+  display: block;
+  margin-top: 5px;
+  color: var(--wa-muted);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.friend-request-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.friend-request-actions button,
+.profile-search-card > button {
+  min-height: 35px;
+  padding: 0 10px;
+  border: 1px solid var(--wa-border);
+  border-radius: 9px;
+  color: var(--wa-text);
+  background: var(--wa-panel-soft);
+  font-size: 11px;
+}
+.friend-request-actions .danger-btn {
+  color: #fff;
+  background: #b83248;
+  border-color: #b83248;
+}
+.incoming-friend-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--wa-border);
+}
+.incoming-friend-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.incoming-friend-info span {
+  color: var(--wa-muted);
+  font-size: 11px;
+}
+@media (max-width: 420px) {
+  .incoming-friend-card {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
