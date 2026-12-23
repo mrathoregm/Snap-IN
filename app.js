@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.18";
+const APP_BUILD_VERSION = "2026.12.23.19";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
