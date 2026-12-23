@@ -100,7 +100,7 @@ let localMediaStream = null;
 let callSignalChannel = null;
 let messageChannel = null;
 let incomingCallSession = null;
-let customProfileDetails = [];
+let customProfileDetails = [];\nlet clearProfileAvatar = false;\nlet profilePreviewObjectUrl = null;
 let messageImageUpload = null;
 let outgoingCallTimeout = null;
 let pendingIceCandidates = [];
@@ -163,7 +163,15 @@ function getDisplayName(profile, fallback = "User") {
 
 function getProfilePicture(profile) {
   if (!profile) return "";
-  return profile.profile_picture_url || profile.avatar_url || "";
+  const candidate = profile.profile_picture_url || profile.avatar_url || "";
+  return /^https?:\\/\\//i.test(candidate) ? candidate : "";
+}
+
+function getProfileEmoji(profile) {
+  const candidate = profile?.avatar_emoji || profile?.avatar_url || "";
+  return typeof candidate === "string" && candidate.startsWith("emoji:")
+    ? candidate.slice(6)
+    : "";
 }
 
 function renderAvatar(profile, className = "avatar") {
@@ -172,8 +180,9 @@ function renderAvatar(profile, className = "avatar") {
     return `<img class="${escapeHTML(className)}" src="${escapeHTML(url)}" alt="">`;
   }
 
+  const emoji = getProfileEmoji(profile);
   const name = getDisplayName(profile);
-  return `<div class="${escapeHTML(className)}">${escapeHTML(name.charAt(0).toUpperCase())}</div>`;
+  return `<div class="${escapeHTML(className)}">${escapeHTML(emoji || name.charAt(0).toUpperCase())}</div>`;
 }
 
 function getCustomDetails(profile) {
@@ -297,23 +306,9 @@ async function loadProfile() {
     privacySelect.value = data.is_private ? "private" : "public";
   }
 
-  const ownAvatar = document.querySelector(".my-avatar");
-  const pictureUrl = getProfilePicture(data);
-
+  const ownAvatar = document.querySelector(".profile-strip .my-avatar");
   if (ownAvatar) {
-    if (pictureUrl) {
-      const img = document.createElement("img");
-      img.className = "avatar my-avatar";
-      img.src = pictureUrl;
-      img.alt = "Profile picture";
-
-      ownAvatar.replaceWith(img);
-    } else {
-      ownAvatar.textContent = getDisplayName(
-        data,
-        "User"
-      ).charAt(0).toUpperCase();
-    }
+    ownAvatar.outerHTML = renderAvatar(data, "avatar my-avatar");
   }
 
   customProfileDetails = getCustomDetails(data).map(detail => ({
@@ -350,6 +345,45 @@ function renderCustomProfileDetails() {
     </div>`).join("") || '<p class="empty-message">No extra details added.</p>';
 }
 
+function updateProfileAvatarPreview() {
+  const preview = $("profile-avatar-preview");
+  if (!preview) return;
+  const file = $("profile-picture-input")?.files?.[0];
+  const emoji = $("profile-emoji-input")?.value.trim() || "";
+  preview.replaceChildren();
+
+  if (profilePreviewObjectUrl) {
+    URL.revokeObjectURL(profilePreviewObjectUrl);
+    profilePreviewObjectUrl = null;
+  }
+
+  if (file) {
+    profilePreviewObjectUrl = URL.createObjectURL(file);
+    const img = document.createElement("img");
+    img.src = profilePreviewObjectUrl;
+    img.alt = "Selected profile photo";
+    preview.appendChild(img);
+    return;
+  }
+
+  if (emoji) {
+    preview.textContent = emoji;
+    return;
+  }
+
+  const existingPhoto = getProfilePicture(currentProfile);
+  if (existingPhoto) {
+    const img = document.createElement("img");
+    img.src = existingPhoto;
+    img.alt = "Current profile photo";
+    preview.appendChild(img);
+    return;
+  }
+
+  preview.textContent = getProfileEmoji(currentProfile) ||
+    getDisplayName(currentProfile, "User").charAt(0).toUpperCase();
+}
+
 function openProfileEditor() {
   if (!currentUser || !profileModal) return;
   $("profile-first-name").value = currentProfile?.first_name || "";
@@ -357,8 +391,10 @@ function openProfileEditor() {
   $("profile-dob").value = currentProfile?.date_of_birth || "";
   $("profile-status").value = currentProfile?.status || "";
   $("profile-bio").value = currentProfile?.bio || "";
-  const file = $("profile-picture-input");
-  if (file) file.value = "";
+  $("profile-picture-input").value = "";
+  $("profile-emoji-input").value = getProfileEmoji(currentProfile);
+  clearProfileAvatar = false;
+  updateProfileAvatarPreview();
   refreshAccountDetails();
   renderCustomProfileDetails();
   profileModal.classList.remove("hidden");
@@ -366,6 +402,38 @@ function openProfileEditor() {
 }
 
 profileBtn?.addEventListener("click", openProfileEditor);
+
+$("emoji-avatar-grid")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-avatar-emoji]");
+  if (!button) return;
+  $("profile-emoji-input").value = button.dataset.avatarEmoji || "";
+  $("profile-picture-input").value = "";
+  clearProfileAvatar = false;
+  updateProfileAvatarPreview();
+});
+
+$("profile-emoji-input")?.addEventListener("input", () => {
+  if ($("profile-emoji-input").value.trim()) {
+    $("profile-picture-input").value = "";
+    clearProfileAvatar = false;
+  }
+  updateProfileAvatarPreview();
+});
+
+$("profile-picture-input")?.addEventListener("change", () => {
+  if ($("profile-picture-input").files?.length) {
+    $("profile-emoji-input").value = "";
+    clearProfileAvatar = false;
+  }
+  updateProfileAvatarPreview();
+});
+
+$("clear-profile-avatar-btn")?.addEventListener("click", () => {
+  $("profile-picture-input").value = "";
+  $("profile-emoji-input").value = "";
+  clearProfileAvatar = true;
+  updateProfileAvatarPreview();
+});
 closeProfileBtn?.addEventListener("click", () => profileModal?.classList.add("hidden"));
 profileModal?.addEventListener("click", event => {
   if (event.target === profileModal) profileModal.classList.add("hidden");
@@ -406,19 +474,26 @@ saveProfileBtn?.addEventListener("click", async () => {
       updated_at: new Date().toISOString()
     };
     const file = $("profile-picture-input")?.files?.[0];
+    const selectedEmoji = $("profile-emoji-input")?.value.trim() || "";
     if (file) {
       if (!["image/jpeg","image/png","image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG or WEBP image.");
       if (file.size > 5 * 1024 * 1024) throw new Error("Profile picture must be smaller than 5 MB.");
       const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
       const path = `${currentUser.id}/profile_${Date.now()}.${ext}`;
       const { error: uploadError } = await supabaseClient.storage.from("snappin-media")
-        .upload(path, file, { contentType: file.type, upsert: true });
+        .upload(path, file, { contentType: file.type, upsert: false });
       if (uploadError) throw uploadError;
       const { data: signed, error: signedError } = await supabaseClient.storage
         .from("snappin-media").createSignedUrl(path, 31536000);
       if (signedError) throw signedError;
       updates.profile_picture_url = signed.signedUrl;
       updates.avatar_url = signed.signedUrl;
+    } else if (selectedEmoji) {
+      updates.profile_picture_url = null;
+      updates.avatar_url = `emoji:${selectedEmoji}`;
+    } else if (clearProfileAvatar) {
+      updates.profile_picture_url = null;
+      updates.avatar_url = null;
     }
     const { error } = await supabaseClient.from("profiles").update(updates).eq("id", currentUser.id);
     if (error) throw error;
@@ -736,10 +811,7 @@ async function searchFriends() {
         label = "Add Friend";
       }
 
-      const picture = getProfilePicture(profile);
-      const avatar = picture
-        ? `<img class="avatar" src="${escapeHTML(picture)}" alt="">`
-        : `<div class="avatar">${escapeHTML(getDisplayName(profile).charAt(0).toUpperCase())}</div>`;
+      const avatar = renderAvatar(profile, "avatar");
 
       return `
         <div class="profile-search-card">
@@ -1039,14 +1111,11 @@ async function openConversation(friendId) {
     statusElement.textContent = friend.status || "Friend";
   }
   if (avatarElement) {
-    const pictureUrl = getProfilePicture(friend);
-    if (pictureUrl) {
-      avatarElement.outerHTML =
-        `<img class="avatar" id="active-chat-avatar" src="${escapeHTML(pictureUrl)}" alt="">`;
-    } else {
-      avatarElement.textContent =
-        getDisplayName(friend).charAt(0).toUpperCase();
-    }
+    const avatarMarkup = renderAvatar(friend, "avatar").replace(
+      'class="avatar"',
+      'class="avatar" id="active-chat-avatar"'
+    );
+    avatarElement.outerHTML = avatarMarkup;
   }
 
   conversationView?.classList.add("active");
