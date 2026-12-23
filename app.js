@@ -1971,9 +1971,12 @@ async function sendMessage() {
     if (audioFile) {
       const extension = audioFile.type.includes("mp4") ? "m4a" : "webm";
       audioPath = `messages/${currentUser.id}/voice_${Date.now()}.${extension}`;
+      // MediaRecorder may report codec parameters, e.g. audio/webm;codecs=opus.
+      // Supabase bucket MIME checks expect the base MIME type.
+      const audioContentType = (audioFile.type || "audio/webm").split(";")[0].trim().toLowerCase();
       const { error: audioUploadError } = await supabaseClient.storage
         .from("snappin-media")
-        .upload(audioPath, audioFile, { contentType: audioFile.type || "audio/webm", upsert: false });
+        .upload(audioPath, audioFile, { contentType: audioContentType, upsert: false });
       if (audioUploadError) throw audioUploadError;
     }
 
