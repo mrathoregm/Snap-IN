@@ -111,6 +111,9 @@ let profilePreviewObjectUrl = null;
 let messageImageUpload = null;
 let outgoingCallTimeout = null;
 let pendingIceCandidates = [];
+let messageActionTarget = null;
+let messageActionMenu = null;
+let messageLongPressTimer = null;
 
 /* 4. GENERAL HELPERS */
 
@@ -1389,67 +1392,170 @@ async function loadMessages(friendId) {
     return;
   }
 
-  renderMessages(data || []);
+  const { data: hiddenRows, error: hiddenError } = await supabaseClient
+    .from("hidden_messages").select("message_id").eq("user_id", currentUser.id);
+  if (hiddenError) console.warn("Could not load locally hidden messages:", hiddenError);
+  const hiddenIds = new Set((hiddenRows || []).map(row => row.message_id));
+  renderMessages((data || []).filter(message => !hiddenIds.has(message.id)));
 }
 
 async function renderMessages(messages) {
   const messageArea = $("message-area");
   if (!messageArea) return;
-
   if (!messages.length) {
     messageArea.innerHTML = `
-      <div class="empty-conversation">
-        <h3>Your conversations start here</h3>
-        <p>Send the first message to this friend.</p>
-      </div>
-    `;
+      <div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>`;
     return;
   }
-
   let html = "";
   let lastDate = "";
-
   for (const message of messages) {
     const date = new Date(message.created_at).toLocaleDateString();
     if (date !== lastDate) {
       html += `<div class="date-divider">${escapeHTML(date)}</div>`;
       lastDate = date;
     }
-
     const outgoing = message.sender_id === currentUser.id;
     let imageHTML = "";
-
     if (message.image_url) {
       let imageUrl = message.image_url;
-
-      if (!/^https?:\/\//i.test(imageUrl)) {
-        const { data: signedData } = await supabaseClient.storage
-          .from("snappin-media")
-          .createSignedUrl(imageUrl, 3600);
+      if (!imageUrl.startsWith("https://") && !imageUrl.startsWith("http://")) {
+        const { data: signedData } = await supabaseClient.storage.from("snappin-media").createSignedUrl(imageUrl, 3600);
         imageUrl = signedData?.signedUrl || "";
       }
-
-      if (imageUrl) {
-        imageHTML =
-          `<img class="message-image" src="${escapeHTML(imageUrl)}" alt="Message image">`;
-      }
+      if (imageUrl) imageHTML = `<img class="message-image" src="${escapeHTML(imageUrl)}" alt="Message image">`;
     }
-
     html += `
       <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
         <div class="message-bubble">
+          ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
           ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
           ${imageHTML}
-          <time>${escapeHTML(formatDate(message.created_at))}</time>
-          <button type="button" class="delete-everyone-btn" data-delete-everyone="${escapeHTML(message.id)}">Delete for everyone</button>
+          <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""}</time>
         </div>
-      </div>
-    `;
+      </div>`;
   }
-
   messageArea.innerHTML = html;
   messageArea.scrollTop = messageArea.scrollHeight;
 }
+
+function closeMessageActionMenu() {
+  if (messageActionMenu) messageActionMenu.remove();
+  messageActionMenu = null;
+  messageActionTarget = null;
+}
+
+function openMessageActionMenu(messageId, x, y) {
+  const row = document.querySelector(`.message-row[data-message-id="${CSS.escape(messageId)}"]`);
+  if (!row || !currentUser) return;
+  const bubble = row.querySelector(".message-bubble");
+  const isMine = row.classList.contains("outgoing");
+  const content = bubble?.querySelector("p")?.textContent || "";
+  const isPinned = !!bubble?.querySelector(".message-pinned-label");
+  closeMessageActionMenu();
+  messageActionTarget = { id: messageId, isMine, content };
+  messageActionMenu = document.createElement("div");
+  messageActionMenu.className = "message-action-menu";
+  const actions = [
+    ...(isMine && content ? [["edit","✏️ Edit"]] : []),
+    ["copy","📋 Copy"], ["forward","↗ Forward"],
+    ["pin",isPinned ? "📌 Unpin" : "📌 Pin"],
+    ["delete-me","🗑 Delete for me"],
+    ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
+  ];
+  messageActionMenu.innerHTML = actions.map(([action,label]) =>
+    `<button type="button" data-message-action="${action}">${label}</button>`).join("");
+  document.body.appendChild(messageActionMenu);
+  const width = messageActionMenu.offsetWidth || 198;
+  const height = messageActionMenu.offsetHeight || 220;
+  messageActionMenu.style.left = Math.max(8, Math.min(x, window.innerWidth - width - 8)) + "px";
+  messageActionMenu.style.top = Math.max(8, Math.min(y, window.innerHeight - height - 8)) + "px";
+}
+
+async function performMessageAction(action) {
+  const target = messageActionTarget;
+  if (!target || !currentUser) return;
+  try {
+    if (action === "copy") {
+      if (!target.content) throw new Error("This message has no text to copy.");
+      await navigator.clipboard.writeText(target.content);
+      closeMessageActionMenu(); showMessage("Message copied."); return;
+    }
+    if (action === "edit") {
+      const nextText = prompt("Edit message:", target.content);
+      if (nextText === null) return;
+      if (!nextText.trim()) throw new Error("Message cannot be empty.");
+      const { error } = await supabaseClient.from("messages")
+        .update({ content: nextText.trim(), edited_at: new Date().toISOString() })
+        .eq("id", target.id).eq("sender_id", currentUser.id);
+      if (error) throw error;
+      closeMessageActionMenu(); await loadMessages(activeConversationFriendId); return;
+    }
+    if (action === "forward") {
+      const choices = currentFriends.map((friend, i) => `${i + 1}. ${getDisplayName(friend)} (@${friend.username || "user"})`).join("\n");
+      if (!choices) throw new Error("No accepted friends available.");
+      const choice = prompt("Forward to which friend? Enter number:\n" + choices);
+      if (choice === null) return;
+      const friend = currentFriends[Number(choice) - 1];
+      if (!friend) throw new Error("Invalid friend number.");
+      const { error } = await supabaseClient.from("messages").insert({
+        sender_id: currentUser.id, receiver_id: friend.id, content: target.content || "Forwarded attachment"
+      });
+      if (error) throw error;
+      closeMessageActionMenu(); showMessage("Message forwarded."); return;
+    }
+    if (action === "pin") {
+      const pinned = !!document.querySelector(`.message-row[data-message-id="${CSS.escape(target.id)}"] .message-pinned-label`);
+      const { error } = await supabaseClient.from("messages")
+        .update({ pinned_at: pinned ? null : new Date().toISOString(), pinned_by: pinned ? null : currentUser.id })
+        .eq("id", target.id);
+      if (error) throw error;
+      closeMessageActionMenu(); await loadMessages(activeConversationFriendId); return;
+    }
+    if (action === "delete-me") {
+      if (!confirm("Delete this message only from your chat?")) return;
+      const { error } = await supabaseClient.from("hidden_messages")
+        .upsert({ user_id: currentUser.id, message_id: target.id }, { onConflict: "user_id,message_id" });
+      if (error) throw error;
+      closeMessageActionMenu(); await loadMessages(activeConversationFriendId); return;
+    }
+    if (action === "delete-everyone") {
+      if (!confirm("Delete this message for both people?")) return;
+      const { error } = await supabaseClient.from("messages").delete().eq("id", target.id);
+      if (error) throw error;
+      closeMessageActionMenu(); await loadMessages(activeConversationFriendId);
+      showMessage("Message deleted for everyone."); return;
+    }
+  } catch (error) {
+    console.error("Message action failed:", error);
+    showMessage(error.message || "Could not complete this message action.");
+  }
+}
+
+$("message-area")?.addEventListener("contextmenu", event => {
+  const row = event.target.closest(".message-row[data-message-id]");
+  if (!row) return;
+  event.preventDefault();
+  openMessageActionMenu(row.dataset.messageId, event.clientX, event.clientY);
+});
+$("message-area")?.addEventListener("pointerdown", event => {
+  const row = event.target.closest(".message-row[data-message-id]");
+  if (!row || event.pointerType === "mouse") return;
+  clearTimeout(messageLongPressTimer);
+  messageLongPressTimer = setTimeout(() => {
+    const rect = row.getBoundingClientRect();
+    openMessageActionMenu(row.dataset.messageId, rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }, 550);
+});
+["pointerup","pointercancel","pointermove"].forEach(name =>
+  $("message-area")?.addEventListener(name, () => clearTimeout(messageLongPressTimer), { passive: true })
+);
+document.addEventListener("click", event => {
+  const button = event.target.closest("[data-message-action]");
+  if (button) { performMessageAction(button.dataset.messageAction); return; }
+  if (messageActionMenu && !event.target.closest(".message-action-menu")) closeMessageActionMenu();
+});
+window.addEventListener("resize", closeMessageActionMenu);
 
 document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
   tab.addEventListener("click", () => {
@@ -1509,23 +1615,6 @@ async function openUpdatesPanel() {
 
 let isSendingMessage = false;
 
-$("message-area")?.addEventListener("click", async event => {
-  const button = event.target.closest("[data-delete-everyone]");
-  if (!button || !currentUser) return;
-  const messageId = button.dataset.deleteEveryone;
-  if (!messageId || !confirm("Delete this message for both people?")) return;
-  button.disabled = true;
-  try {
-    const { error } = await supabaseClient.from("messages").delete().eq("id", messageId);
-    if (error) throw error;
-    await loadMessages(activeConversationFriendId);
-    showMessage("Message deleted for both people.");
-  } catch (error) {
-    console.error("Delete for everyone failed:", error);
-    showMessage(error.message || "Could not delete this message for everyone.");
-    button.disabled = false;
-  }
-});
 $("send-message-btn")?.addEventListener("click", sendMessage);
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
