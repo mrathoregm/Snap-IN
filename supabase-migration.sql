@@ -134,10 +134,18 @@ alter table public.call_signals enable row level security;
 
 -- 4) Replace the public profile view without dropping it (avoids dependency breakage).
 create or replace view public.public_profiles
-with (security_invoker = true) as
+with (security_barrier = true) as
 select id, username, display_name, first_name, last_name, status,
        bio, profile_picture_url, is_private
-from public.profiles;
+from public.profiles
+where id = auth.uid()
+   or coalesce(is_private, true) = false
+   or exists (
+     select 1 from public.friend_requests fr
+     where fr.status = 'accepted'
+       and ((fr.sender_id = auth.uid() and fr.receiver_id = profiles.id)
+         or (fr.receiver_id = auth.uid() and fr.sender_id = profiles.id))
+   );
 grant select on public.public_profiles to authenticated;
 
 -- 5) Profiles: private fields remain visible only to owner; view exposes the safe subset.
@@ -147,18 +155,11 @@ drop policy if exists "Users can update own profile" on public.profiles;
 drop policy if exists snapin_profiles_update_own on public.profiles;
 drop policy if exists "Users can insert own profile" on public.profiles;
 
+-- Direct table access is restricted to the owner. Other users use the
+-- filtered public_profiles view, which exposes only non-sensitive columns.
 create policy snapin_profiles_select on public.profiles
 for select to authenticated
-using (
-  (select auth.uid()) = id
-  or coalesce(is_private, true) = false
-  or exists (
-    select 1 from public.friend_requests fr
-    where fr.status = 'accepted'
-      and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = profiles.id)
-        or (fr.receiver_id = (select auth.uid()) and fr.sender_id = profiles.id))
-  )
-);
+using ((select auth.uid()) = id);
 create policy snapin_profiles_update on public.profiles
 for update to authenticated
 using ((select auth.uid()) = id)
@@ -182,17 +183,8 @@ for select to authenticated
 using (
   (select auth.uid()) = user_id
   or exists (
-    select 1 from public.profiles p
+    select 1 from public.public_profiles p
     where p.id = posts.user_id
-      and (
-        coalesce(p.is_private, true) = false
-        or exists (
-          select 1 from public.friend_requests fr
-          where fr.status = 'accepted'
-            and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = posts.user_id)
-              or (fr.receiver_id = (select auth.uid()) and fr.sender_id = posts.user_id))
-        )
-      )
   )
 );
 create policy snapin_posts_insert on public.posts
@@ -393,18 +385,8 @@ using (
     (storage.foldername(name))[1] = (select auth.uid())::text
     or exists (
       select 1 from public.posts p
-      join public.profiles pr on pr.id = p.user_id
+      join public.public_profiles pr on pr.id = p.user_id
       where p.image_url = objects.name
-        and (
-          p.user_id = (select auth.uid())
-          or coalesce(pr.is_private, true) = false
-          or exists (
-            select 1 from public.friend_requests fr
-            where fr.status = 'accepted'
-              and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = p.user_id)
-                or (fr.receiver_id = (select auth.uid()) and fr.sender_id = p.user_id))
-          )
-        )
     )
     or exists (
       select 1 from public.messages m
