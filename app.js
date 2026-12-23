@@ -105,7 +105,6 @@ let localMediaStream = null;
 let callSignalChannel = null;
 let messageChannel = null;
 let presenceChannels = new Map();
-let profileStatusChannel = null;
 let deliveryChannel = null;
 let typingChannel = null;
 let presenceUserIds = new Set();
@@ -658,7 +657,6 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
     realtimeChannels = [];
     if (onlineHeartbeat) clearInterval(onlineHeartbeat);
     presenceChannels.clear();
-    profileStatusChannel = null;
     typingChannel = null;
     presenceUserIds.clear();
     showScreen(authScreen);
@@ -1225,7 +1223,15 @@ async function loadFriends() {
 
   if (profileError) throw profileError;
 
-  currentFriends = profiles || [];
+  const { data: presenceProfiles, error: presenceError } = await supabaseClient
+    .from("friend_presence").select("id,is_online,last_seen_at").in("id", friendIds);
+  if (presenceError) console.warn("Friend presence details could not be loaded:", presenceError);
+  const presenceMap = new Map((presenceProfiles || []).map(item => [item.id, item]));
+  currentFriends = (profiles || []).map(profile => ({
+    ...profile,
+    is_online: false,
+    last_seen_at: presenceMap.get(profile.id)?.last_seen_at || null
+  }));
 
   const { data: recentMessages, error: messagesError } = await supabaseClient
     .from("messages")
@@ -2062,19 +2068,6 @@ async function startPresenceTracking() {
     await supabaseClient.removeChannel(channel);
   }
   presenceChannels.clear();
-  if (profileStatusChannel) await supabaseClient.removeChannel(profileStatusChannel);
-
-  profileStatusChannel = supabaseClient.channel("snapin-profile-status");
-  profileStatusChannel.on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
-    const profile = payload.new;
-    const friend = currentFriends.find(item => item.id === profile.id);
-    if (!friend) return;
-    friend.last_seen_at = profile.last_seen_at || friend.last_seen_at;
-    renderChatList();
-    updateConversationStatus();
-  }).subscribe();
-  realtimeChannels.push(profileStatusChannel);
-
   const targetIds = [...new Set([currentUser.id, ...currentFriends.map(friend => friend.id)])];
   for (const targetId of targetIds) {
     const channel = supabaseClient.channel(`snapin-presence:${targetId}`, {
