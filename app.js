@@ -219,6 +219,40 @@ function renderAvatar(profile, className = "avatar") {
   return `<div class="${escapeHTML(className)}">${escapeHTML(emoji || name.charAt(0).toUpperCase())}</div>`;
 }
 
+function renderAvatarLightbox(profile, className = "avatar") {
+  const url = getProfilePicture(profile);
+  if (!url) return renderAvatar(profile, className);
+  return `<button type="button" class="avatar-lightbox-trigger" data-open-avatar="${escapeHTML(url)}" aria-label="View profile picture full screen">${renderAvatar(profile, className)}</button>`;
+}
+
+const PROFILE_PRIVACY_FIELDS = [
+  { key: "full_name", label: "Full Name" },
+  { key: "date_of_birth", label: "Date of Birth" },
+  { key: "status", label: "Status" },
+  { key: "bio", label: "Bio / About" },
+  { key: "location", label: "Location / City" },
+  { key: "phone_number", label: "Mobile Number" },
+  { key: "profile_picture", label: "Profile Picture" },
+  { key: "member_since", label: "Member Since" }
+];
+
+function defaultProfilePrivacy(isPrivate = true) {
+  return {
+    full_name: isPrivate ? "private" : "public",
+    date_of_birth: "private",
+    status: isPrivate ? "private" : "public",
+    bio: isPrivate ? "private" : "public",
+    location: isPrivate ? "private" : "public",
+    phone_number: "private",
+    profile_picture: isPrivate ? "private" : "public",
+    member_since: isPrivate ? "private" : "public"
+  };
+}
+
+function getProfilePrivacy(profile = currentProfile) {
+  return { ...defaultProfilePrivacy(profile?.is_private !== false), ...(profile?.privacy_settings || {}) };
+}
+
 function getCustomDetails(profile) {
   if (Array.isArray(profile?.custom_details)) return profile.custom_details;
   if (typeof profile?.custom_details === "string") {
@@ -348,7 +382,8 @@ async function loadProfile() {
   customProfileDetails = getCustomDetails(data).map(detail => ({
     title: detail.title || "",
     value: detail.value || "",
-    visible: detail.visible !== false
+    visible: detail.visible !== false,
+    visibility: detail.visibility === "public" ? "public" : "private"
   }));
   refreshAccountDetails();
 }
@@ -358,6 +393,63 @@ const profileBtn = $("edit-profile-settings-btn");
 const profileModal = $("profile-modal");
 const closeProfileBtn = $("close-profile-btn");
 const saveProfileBtn = $("save-profile-btn");
+const privacySettingsBtn = $("privacy-settings-btn");
+const privacySettingsModal = $("privacy-settings-modal");
+const privacySettingsList = $("privacy-settings-list");
+const savePrivacySettingsBtn = $("save-privacy-settings-btn");
+
+function renderPrivacySettings() {
+  if (!privacySettingsList) return;
+  const settings = getProfilePrivacy();
+  privacySettingsList.innerHTML = PROFILE_PRIVACY_FIELDS.map(field => `
+    <label class="privacy-setting-row">
+      <span>${escapeHTML(field.label)}</span>
+      <select data-privacy-field="${escapeHTML(field.key)}">
+        <option value="public" ${settings[field.key] === "public" ? "selected" : ""}>Public</option>
+        <option value="private" ${settings[field.key] !== "public" ? "selected" : ""}>Private</option>
+      </select>
+    </label>`).join("");
+}
+
+function openPrivacySettings() {
+  if (!currentUser || !privacySettingsModal) return;
+  renderPrivacySettings();
+  privacySettingsModal.classList.remove("hidden");
+  settingsMenu?.classList.add("hidden");
+}
+
+privacySettingsBtn?.addEventListener("click", openPrivacySettings);
+$("close-privacy-settings-btn")?.addEventListener("click", () => privacySettingsModal?.classList.add("hidden"));
+privacySettingsModal?.addEventListener("click", event => {
+  if (event.target === privacySettingsModal) privacySettingsModal.classList.add("hidden");
+});
+
+savePrivacySettingsBtn?.addEventListener("click", async () => {
+  if (!currentUser) return;
+  const nextSettings = { ...getProfilePrivacy() };
+  privacySettingsList?.querySelectorAll("[data-privacy-field]").forEach(select => {
+    nextSettings[select.dataset.privacyField] = select.value === "public" ? "public" : "private";
+  });
+  savePrivacySettingsBtn.disabled = true;
+  const oldText = savePrivacySettingsBtn.textContent;
+  savePrivacySettingsBtn.textContent = "Saving...";
+  try {
+    const { error } = await supabaseClient.from("profiles")
+      .update({ privacy_settings: nextSettings, updated_at: new Date().toISOString() })
+      .eq("id", currentUser.id);
+    if (error) throw error;
+    currentProfile = { ...currentProfile, privacy_settings: nextSettings };
+    privacySettingsModal?.classList.add("hidden");
+    showMessage("Privacy settings saved.");
+  } catch (error) {
+    showMessage(error.message || "Could not save privacy settings.");
+  } finally {
+    savePrivacySettingsBtn.disabled = false;
+    savePrivacySettingsBtn.textContent = oldText;
+  }
+});
+
+
 
 function refreshAccountDetails() {
   const setText = (id, value) => { const el = $(id); if (el) el.textContent = value || "Not available"; };
@@ -374,7 +466,12 @@ function renderCustomProfileDetails() {
     <div class="custom-detail-row" data-custom-detail="${index}">
       <input type="text" data-detail-title maxlength="40" placeholder="Label" value="${escapeHTML(detail.title)}">
       <input type="text" data-detail-value maxlength="100" placeholder="Value" value="${escapeHTML(detail.value)}">
-      <label><input type="checkbox" data-detail-visible ${detail.visible ? "checked" : ""}> Visible</label>
+      <label class="custom-detail-privacy">Privacy
+        <select data-detail-visibility>
+          <option value="public" ${detail.visibility !== "private" ? "selected" : ""}>Public</option>
+          <option value="private" ${detail.visibility === "private" ? "selected" : ""}>Private</option>
+        </select>
+      </label>
       <button type="button" data-remove-detail="${index}">Remove</button>
     </div>`).join("") || '<p class="empty-message">No extra details added.</p>';
 }
@@ -494,7 +591,12 @@ $("custom-details-list")?.addEventListener("input", event => {
   if (!item) return;
   if (event.target.matches("[data-detail-title]")) item.title = event.target.value;
   if (event.target.matches("[data-detail-value]")) item.value = event.target.value;
-  if (event.target.matches("[data-detail-visible]")) item.visible = event.target.checked;
+});
+$("custom-details-list")?.addEventListener("change", event => {
+  const row = event.target.closest("[data-custom-detail]");
+  if (!row || !event.target.matches("[data-detail-visibility]")) return;
+  const item = customProfileDetails[Number(row.dataset.customDetail)];
+  if (item) item.visibility = event.target.value === "public" ? "public" : "private";
 });
 
 saveProfileBtn?.addEventListener("click", async () => {
@@ -511,7 +613,14 @@ saveProfileBtn?.addEventListener("click", async () => {
       location: $("profile-location")?.value.trim() || null,
       phone_number: $("profile-phone-number")?.value.trim() || null,
       bio: $("profile-bio")?.value.trim() || null,
-      custom_details: customProfileDetails.filter(item => item.title.trim() && item.value.trim()),
+      custom_details: customProfileDetails
+        .filter(item => item.title.trim() && item.value.trim())
+        .map(item => ({
+          title: item.title.trim(),
+          value: item.value.trim(),
+          visibility: item.visibility === "public" ? "public" : "private",
+          visible: item.visible !== false
+        })),
       updated_at: new Date().toISOString()
     };
     const mobileNumber = updates.phone_number || "";
@@ -551,25 +660,6 @@ saveProfileBtn?.addEventListener("click", async () => {
   } finally {
     saveProfileBtn.disabled = false;
     saveProfileBtn.textContent = oldLabel;
-  }
-});
-
-privacySelect?.addEventListener("change", async () => {
-  if (!currentUser) return;
-  const nextPrivate = privacySelect.value === "private";
-  privacySelect.disabled = true;
-  try {
-    const { error } = await supabaseClient.from("profiles")
-      .update({ is_private: nextPrivate, updated_at: new Date().toISOString() })
-      .eq("id", currentUser.id);
-    if (error) throw error;
-    if (currentProfile) currentProfile.is_private = nextPrivate;
-    showMessage(nextPrivate ? "Your account is now private." : "Your account is now public.");
-  } catch (error) {
-    privacySelect.value = currentProfile?.is_private === false ? "public" : "private";
-    showMessage(error.message || "Could not update privacy.");
-  } finally {
-    privacySelect.disabled = false;
   }
 });
 
@@ -1121,6 +1211,34 @@ friendRequestsContainer?.addEventListener("click", handleFriendSearchResultClick
 $("sent-friend-requests-container")?.addEventListener("click", handleFriendSearchResultClick);
 
 
+/* PROFILE PICTURE FULL-SCREEN VIEW */
+const avatarLightboxModal = $("avatar-lightbox-modal");
+const avatarLightboxImage = $("avatar-lightbox-image");
+function openAvatarLightbox(url) {
+  if (!url || !avatarLightboxModal || !avatarLightboxImage) return;
+  avatarLightboxImage.src = url;
+  avatarLightboxModal.classList.remove("hidden");
+}
+function closeAvatarLightbox() {
+  avatarLightboxModal?.classList.add("hidden");
+  if (avatarLightboxImage) avatarLightboxImage.removeAttribute("src");
+}
+document.addEventListener("click", event => {
+  const photoButton = event.target.closest("[data-open-avatar]");
+  if (photoButton) openAvatarLightbox(photoButton.dataset.openAvatar);
+});
+$("close-avatar-lightbox-btn")?.addEventListener("click", closeAvatarLightbox);
+avatarLightboxModal?.addEventListener("click", event => {
+  if (event.target === avatarLightboxModal) closeAvatarLightbox();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") {
+    closeAvatarLightbox();
+    privacySettingsModal?.classList.add("hidden");
+  }
+});
+
+
 /* PUBLIC PROFILE DETAILS */
 
 const publicProfileModal = $("public-profile-modal");
@@ -1173,7 +1291,7 @@ async function openPublicProfile(userId) {
   try {
     const { data: profile, error } = await supabaseClient
       .from("public_profiles")
-      .select("id, username, display_name, first_name, last_name, location, created_at, profile_picture_url, avatar_url, status, bio, custom_details")
+      .select("id, username, display_name, first_name, last_name, date_of_birth, phone_number, location, created_at, profile_picture_url, avatar_url, status, bio, custom_details")
       .eq("id", userId)
       .maybeSingle();
     if (error) throw error;
@@ -1188,16 +1306,27 @@ async function openPublicProfile(userId) {
       .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${userId}),and(sender_id.eq.${userId},receiver_id.eq.${currentUser.id})`)
       .maybeSingle();
     if (relationshipError) throw relationshipError;
-    const visibleDetails = getCustomDetails(profile).filter(detail => detail && detail.visible !== false && detail.title && detail.value);
+    const visibleDetails = getCustomDetails(profile).filter(detail => detail && detail.title && detail.value);
+    const fullName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.display_name || "";
+    const photo = getProfilePicture(profile);
+    const row = (label, value) => value
+      ? `<div class="public-profile-row"><span>${escapeHTML(label)}</span><strong>${escapeHTML(value)}</strong></div>`
+      : "";
     publicProfileDetails.innerHTML = `
-      <div class="public-profile-avatar-wrap">${renderAvatar(profile, "public-profile-avatar")}</div>
-      <div class="public-profile-name">${escapeHTML(getDisplayName(profile))}</div>
+      <div class="public-profile-avatar-wrap">
+        ${photo
+          ? `<button type="button" class="public-profile-photo-button" data-open-avatar="${escapeHTML(photo)}" aria-label="View full-size profile picture">${renderAvatar(profile, "public-profile-avatar")}<span>Tap to view full photo</span></button>`
+          : renderAvatar(profile, "public-profile-avatar")}
+      </div>
+      <div class="public-profile-name">${escapeHTML(fullName || profile.username || "Snap IN User")}</div>
       <div class="public-profile-row"><span>Username</span><strong>@${escapeHTML(profile.username || "user")}</strong></div>
-      <div class="public-profile-row"><span>Status</span><strong>${escapeHTML(profile.status || "Not added")}</strong></div>
-      <div class="public-profile-row"><span>Bio</span><strong>${escapeHTML(profile.bio || "Not added")}</strong></div>
-      <div class="public-profile-row"><span>Full Name</span><strong>${escapeHTML([profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.display_name || "Not added")}</strong></div>
-      <div class="public-profile-row"><span>Location</span><strong>${escapeHTML(profile.location || "Not added")}</strong></div>
-      <div class="public-profile-row"><span>Member Since</span><strong>${escapeHTML(joined)}</strong></div>
+      ${row("Status", profile.status)}
+      ${row("Bio / About", profile.bio)}
+      ${row("Full Name", fullName)}
+      ${row("Date of Birth", profile.date_of_birth)}
+      ${row("Location", profile.location)}
+      ${row("Mobile Number", profile.phone_number)}
+      ${row("Member Since", profile.created_at ? joined : "")}
       ${visibleDetails.map(detail => `<div class="public-profile-row"><span>${escapeHTML(detail.title)}</span><strong>${escapeHTML(detail.value)}</strong></div>`).join("")}
       ${relationship ? `<button type="button" class="danger-btn remove-friend-profile-btn" data-remove-friend="${escapeHTML(userId)}" data-relationship-id="${escapeHTML(relationship.id)}">Remove Friend</button>` : ""}
     `;
@@ -1237,7 +1366,7 @@ async function loadFriendRequests() {
   } else {
     const { data: profiles, error: profileError } = await supabaseClient
       .from("user_directory")
-      .select("id, username, display_name, first_name, last_name, location, created_at")
+      .select("id, username, display_name, first_name, last_name, location, created_at, profile_picture_url, avatar_url")
       .in("id", incomingIds);
     if (profileError) throw profileError;
     const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
@@ -1257,6 +1386,7 @@ async function loadFriendRequests() {
             <strong>${escapeHTML(displayName)}</strong>
             <span>@${escapeHTML(profile?.username || "unknown")}</span>
             <small>${location} · Joined ${escapeHTML(joined)}</small>
+            <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(request.sender_id)}">View Profile</button>
           </div>
           <div class="friend-request-actions">
             <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
@@ -1275,7 +1405,7 @@ async function loadFriendRequests() {
   } else {
     const { data: profiles, error: profileError } = await supabaseClient
       .from("user_directory")
-      .select("id, username, display_name, first_name, last_name, location, created_at")
+      .select("id, username, display_name, first_name, last_name, location, created_at, profile_picture_url, avatar_url")
       .in("id", receiverIds);
     if (profileError) throw profileError;
     const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
