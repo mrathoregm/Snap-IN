@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.15";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.16";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.15", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.16", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1577,7 +1577,7 @@ async function loadFriends() {
 
   const { data: recentMessages, error: messagesError } = await supabaseClient
     .from("messages")
-    .select("sender_id, receiver_id, content, created_at")
+    .select("sender_id, receiver_id, created_at")
     .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
     .order("created_at", { ascending: false })
     .limit(500);
@@ -1793,7 +1793,26 @@ async function loadMessages(friendId) {
     if (requestToken !== messageLoadToken || activeConversationFriendId !== friendId) return;
 
     const visibleMessages = (data || []).filter(message => !hiddenIds.has(message.id));
-    activeMessages = visibleMessages.slice();
+    const messageIds = visibleMessages.map(message => message.id);
+    let retentionRows = [];
+    if (messageIds.length) {
+      const { data: saves, error: savesError } = await withMessageTimeout(
+        supabaseClient.from("message_retention_saves").select("message_id,user_id").in("message_id", messageIds),
+        5000, "Message retention status"
+      );
+      if (savesError) throw savesError;
+      retentionRows = saves || [];
+    }
+    const savedByMessage = new Map();
+    retentionRows.forEach(row => {
+      if (!savedByMessage.has(row.message_id)) savedByMessage.set(row.message_id, []);
+      savedByMessage.get(row.message_id).push(row.user_id);
+    });
+    const messagesWithRetention = visibleMessages.map(message => {
+      const savedBy = savedByMessage.get(message.id) || [];
+      return {...message, kept_by_me: savedBy.includes(currentUser.id), kept_by_other: savedBy.some(id => id !== currentUser.id)};
+    });
+    activeMessages = messagesWithRetention.slice();
 
     // Receipts must never block the chat UI.
     supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: friendId })
@@ -1805,7 +1824,7 @@ async function loadMessages(friendId) {
         .catch(error => console.warn("Read receipt update failed:", error));
     }
 
-    renderMessages(visibleMessages);
+    renderMessages(messagesWithRetention);
   } catch (error) {
     if (requestToken !== messageLoadToken) return;
     console.error("Message loading failed:", error);
@@ -1850,17 +1869,19 @@ function messageRowMarkup(message, messageMap) {
   const privacyHTML = message.image_url && message.allow_screenshot === false
     ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
   const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
-  const version = JSON.stringify([message.content, message.image_url, message.audio_url, message.media_type, message.allow_download, message.allow_screenshot, message.reply_to_id, message.edited_at, message.pinned_at]);
+  const retentionHTML = message.kept_by_me
+    ? '<small class="message-retention-label">🔒 Kept on server · auto-delete paused</small>'
+    : message.kept_by_other
+      ? '<small class="message-retention-label">🔒 Kept by friend · auto-delete paused</small>'
+      : '<small class="message-retention-label">⏳ Auto-delete after 30 days</small>';
+  const version = JSON.stringify([message.content, message.reply_to_id, message.edited_at, message.pinned_at, message.kept_by_me, message.kept_by_other]);
   return `
     <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
       <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
-        ${mediaHTML}
-        ${saveHTML}
-        ${privacyHTML}
-        ${audioHTML}
+        ${retentionHTML}
         <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
         <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
       </div>
@@ -2033,9 +2054,11 @@ function openMessageActionMenu(messageId, x, y) {
   messageActionTarget = { id: messageId, isMine, content, imageUrl, audioUrl };
   messageActionMenu = document.createElement("div");
   messageActionMenu.className = "message-action-menu";
+  const messageData = activeMessages.find(item => item.id === messageId);
   const actions = [
     ...(isMine && content ? [["edit","✏️ Edit"]] : []),
     ["copy","📋 Copy"], ["forward","↗ Forward"],
+    ["keep",messageData?.kept_by_me ? "🔓 Resume 30-day auto-delete" : "🔒 Keep on server"],
     ["pin",isPinned ? "📌 Unpin" : "📌 Pin"],
     ["delete-me","🗑 Delete for me"],
     ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
@@ -2054,6 +2077,22 @@ async function performMessageAction(action) {
   const target = messageActionTarget;
   if (!target || !currentUser) return;
   try {
+    if (action === "keep") {
+      const message = activeMessages.find(item => item.id === target.id);
+      if (!message) throw new Error("Message is no longer loaded. Refresh the chat.");
+      if (message.kept_by_me) {
+        const { error } = await supabaseClient.from("message_retention_saves").delete()
+          .eq("message_id", target.id).eq("user_id", currentUser.id);
+        if (error) throw error;
+      } else {
+        const { error } = await supabaseClient.from("message_retention_saves")
+          .insert({message_id: target.id, user_id: currentUser.id});
+        if (error && error.code !== "23505") throw error;
+      }
+      closeMessageActionMenu();
+      await loadMessages(activeConversationFriendId);
+      return;
+    }
     if (action === "reply") {
       pendingReplyTo = { id: target.id, content: target.content || "Attachment" };
       ensureReplyPreview();
@@ -2877,7 +2916,7 @@ async function sendMessage() {
     : rawContent;
   const file = messageImageUpload;
   const audioFile = window.pendingVoiceMessage || null;
-  if (!content && !file && !audioFile) return;
+  if (!content) return;
   isSendingMessage = true;
   const sendButton = $("send-message-btn");
   if (sendButton) sendButton.disabled = true;
@@ -3267,7 +3306,14 @@ document.addEventListener("visibilitychange", () => {
     sendTypingState(false);
   }
 });
-window.addEventListener("pagehide", () => { setOwnPresence(false); setOwnOnlineStatus(false); });
+window.addEventListener("pagehide", () => {
+  setOwnPresence(false); setOwnOnlineStatus(false);
+  messageLoadToken++;
+  activeMessages = [];
+  latestChatMessages.clear();
+  const area = document.getElementById("message-area");
+  if (area) area.replaceChildren();
+});
 
 
 /* 18. CREATE POST AND PHOTO UPLOAD */
