@@ -2998,3 +2998,11 @@ body[data-theme="christmas"] .christmas-snow-layer::after{
   body[data-theme="christmas"] .christmas-santa-run,
   body[data-theme="christmas"] .christmas-gift{animation-duration:30s!important}
 }
+
+/* Keep Santa and the tree in the visible chat viewport, just below the fixed header. */
+body[data-theme="christmas"] .christmas-tree{top:84px!important}
+body[data-theme="christmas"] .christmas-santa-run{top:88px!important}
+body[data-theme="christmas"] .christmas-gift-layer{
+  top:130px!important;
+  height:calc(100% - 130px)!important;
+}
