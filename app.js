@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.19";
+const APP_BUILD_VERSION = "2026.12.23.20";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -2422,7 +2422,7 @@ emojiPicker?.addEventListener("click", event => {
       backspaceHold = setInterval(eraseOne, 75); event.preventDefault();
     }
   });
-  panel.addEventListener("pointerup", () => { clearInterval(backspaceHold); backspaceHold = null; });
+  panel.addEventListener("pointerup", () => { clearInterval(backspaceHold); backspaceHold = null; setTimeout(() => { suppressNextClick = false; }, 0); });
 
   panel.addEventListener("contextmenu", event => event.preventDefault());
   panel.addEventListener("click", async event => {
