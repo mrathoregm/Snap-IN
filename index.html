@@ -3,13 +3,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.24.16">
+  <meta name="app-version" content="2026.12.24.17">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#fffafc">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=2026.12.24.16">
+  <link rel="stylesheet" href="style.css?v=2026.12.24.17">
   <link rel="manifest" href="manifest.json?v=2026122415">
   <link rel="icon" type="image/svg+xml" href="./app-icon.svg?v=2026122415">
   <link rel="apple-touch-icon" sizes="192x192" href="./app-icon.svg?v=2026122415">
@@ -136,7 +136,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.24.16</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.24.17</small>
 
             </div>
           </div>
@@ -266,10 +266,12 @@
               >▣</button>
 
               <button
-                class="icon-btn"
+                id="chat-retention-btn"
+                class="icon-btn chat-retention-btn"
                 type="button"
-                aria-label="More options"
-              >⋮</button>
+                aria-label="Keep this chat on the server"
+                title="Auto-delete after 30 days unless kept"
+              >Keep Chat</button>
 
             </div>
 
@@ -296,30 +298,11 @@
 
           </div>
 
-          <!-- VOICE RECORDING / PREVIEW STRIP -->
-          <div id="voice-recording-panel" class="voice-recording-panel hidden" aria-live="polite">
-            <button id="voice-cancel-btn" class="voice-cancel-btn" type="button" aria-label="Cancel voice message">✕</button>
-            <span class="voice-record-dot"></span>
-            <span id="voice-record-status" class="voice-record-status">00:00</span>
-            <div class="voice-waveform" aria-hidden="true">
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
-            </div>
-            <audio id="voice-preview-audio" class="voice-preview-audio" controls preload="metadata"></audio>
-          </div>
-          <!-- MESSAGE COMPOSER -->
+          <!-- TEXT-ONLY MESSAGE COMPOSER -->
           <div class="composer">
             <button id="emoji-picker-btn" class="composer-icon" type="button" aria-label="Choose emoji" title="Emoji">😊</button>
             <input id="message-input" type="text" placeholder="Type a message">
-            <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
-            <button id="attach-message-image-btn" class="composer-icon" type="button" aria-label="Attach photo or video">📎</button>
-            <button id="voice-record-btn" class="composer-icon voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg></button>
             <button id="send-message-btn" class="send-btn" type="button" disabled aria-label="Send message">➤</button>
-          </div>
-          <div id="message-upload-status" class="message-upload-status hidden" aria-live="polite"></div>
-          <div id="media-permission-panel" class="media-permission-panel hidden">
-            <label><input id="media-allow-save" type="checkbox" checked> Allow recipient to save/download</label>
-            <label><input id="media-allow-screenshot" type="checkbox" checked> Allow screenshots <small>(web apps cannot fully block OS screenshots)</small></label>
           </div>
           <div id="emoji-picker" class="emoji-picker hidden" aria-label="Emoji picker"></div>
           <div id="snapin-keyboard-mount" aria-hidden="true"></div>
@@ -624,7 +607,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=2026.12.24.16"></script>
+  <script src="app.js?v=2026.12.24.17"></script>
 
 </body>
 </html>
