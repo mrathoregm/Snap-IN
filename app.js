@@ -1339,7 +1339,7 @@ function renderChatList() {
       : "New chat";
     const online = presenceUserIds.has(friend.id) || friend.is_online === true;
     const statusMarkup = online
-      ? '<small class="chat-presence-label is-online"><span class="presence-dot"></span>Online</small>'
+      ? '<small class="chat-presence-label is-online"><span class="presence-check">✓</span>Online</small>'
       : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
     return `
       <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
@@ -1510,11 +1510,10 @@ function renderMessages(messages) {
   const messageArea = $("message-area");
   if (!messageArea) return;
   if (!messages.length) {
-    if (!messageArea.querySelector(".empty-conversation")) {
-      messageArea.innerHTML = '<div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>';
-    }
+    messageArea.innerHTML = '<div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>';
     return;
   }
+  messageArea.querySelector(".empty-conversation")?.remove();
 
   const wasNearBottom = messageArea.scrollHeight - messageArea.scrollTop - messageArea.clientHeight < 140;
   const messageMap = new Map(messages.map(message => [message.id, message]));
@@ -2233,7 +2232,7 @@ function updateConversationStatus(typing = false) {
   if (typing) {
     status.textContent = "typing…";
   } else if (presenceUserIds.has(activeConversationFriendId) || friend?.is_online === true) {
-    status.innerHTML = '<span class="presence-dot"></span><span class="presence-online-text">Online</span>';
+    status.innerHTML = '<span class="presence-check">✓</span><span class="presence-online-text">Online</span>';
     status.classList.add("is-online");
   } else {
     status.textContent = formatLastSeen(friend?.last_seen_at);
