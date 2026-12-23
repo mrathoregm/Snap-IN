@@ -2085,7 +2085,7 @@ async function startPresenceTracking() {
       const online = Object.values(state).flat().some(item => item.user_id === targetId);
       if (online) {
         presenceUserIds.add(targetId);
-      } else {
+      } else if (presenceUserIds.has(targetId)) {
         presenceUserIds.delete(targetId);
         const friend = currentFriends.find(item => item.id === targetId);
         if (friend) friend.last_seen_at = new Date().toISOString();
