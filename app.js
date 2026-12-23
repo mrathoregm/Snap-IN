@@ -2319,7 +2319,7 @@ async function uploadMessageFileWithProgress(file, path) {
     xhr.onabort = () => reject(new Error("Media upload cancelled."));
     xhr.send(file);
   });
-});
+}
 
 function formatVoiceDuration(milliseconds) {
   const total = Math.max(0, Math.floor(milliseconds / 1000));
