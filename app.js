@@ -1291,6 +1291,7 @@ function renderChatList() {
           <div class="chat-item-bottom">
             <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
           </div>
+          <button type="button" class="profile-details-link chat-profile-link" data-view-profile="${escapeHTML(friend.id)}">View Profile</button>
         </div>
       </div>
     `;
@@ -1613,6 +1614,7 @@ function subscribeToMessages() {
            message.receiver_id === currentUser.id)
         ) {
           loadMessages(activeConversationFriendId);
+          loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
         }
       }
     )
