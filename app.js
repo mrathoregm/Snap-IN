@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.17";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.18";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.17", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.18", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -218,6 +218,10 @@ let incomingCallSession = null;
 let customProfileDetails = [];
 let clearProfileAvatar = false;
 let profilePreviewObjectUrl = null;
+let messageImageUpload = null;
+let messageMediaType = null;
+let messageAllowSave = true;
+let messageAllowScreenshot = true;
 let outgoingCallTimeout = null;
 let pendingIceCandidates = [];
 let messageActionTarget = null;
@@ -225,6 +229,12 @@ let messageActionMenu = null;
 let messageLongPressTimer = null;
 let messageLoadToken = 0;
 let activeMessages = [];
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceRecording = false;
+let voiceRecordingStartedAt = 0;
+let voiceTimerInterval = null;
+let pendingVoiceObjectUrl = null;
 let callScreenStream = null;
 let callCameraFacing = 'user';
 let callMicMuted = false;
@@ -1651,7 +1661,7 @@ function renderChatList() {
   const friendsMarkup = currentFriends.map(friend => {
     const lastMessage = latestChatMessages.get(friend.id);
     const preview = lastMessage
-      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || "Message")
+      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || (lastMessage.audio_url ? "🎤 Voice message" : "📎 Attachment"))
       : "Tap to start chatting";
     const time = lastMessage?.created_at
       ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -1732,7 +1742,7 @@ async function openConversation(friendId) {
 
   subscribeToMessages();
   await loadMessages(friendId);
-  await refreshChatRetentionButton(friendId);
+  await refreshChatRetentionMenu(friendId);
   await subscribeToTyping(friendId);
 
   const sendButton = $("send-message-btn");
@@ -1741,52 +1751,6 @@ async function openConversation(friendId) {
   input?.focus();
 }
 
-async function refreshChatRetentionButton(friendId) {
-  const button = $("chat-retention-btn");
-  if (!button || !currentUser || !friendId) return;
-  button.disabled = true;
-  try {
-    const { data, error } = await supabaseClient.from("chat_retention_saves")
-      .select("user_id,friend_id")
-      .or("and(user_id.eq." + currentUser.id + ",friend_id.eq." + friendId + "),and(user_id.eq." + friendId + ",friend_id.eq." + currentUser.id + ")");
-    if (error) throw error;
-    if (activeConversationFriendId !== friendId) return;
-    const rows = data || [];
-    const mine = rows.some(row => row.user_id === currentUser.id);
-    const theirs = rows.some(row => row.user_id === friendId);
-    button.dataset.keptByMe = String(mine);
-    button.textContent = mine ? "🔒 Chat Kept" : "Keep Chat";
-    button.title = theirs ? (mine ? "You and your friend have kept this chat." : "Your friend has kept this chat.") : (mine ? "Saved on the server until you unkeep or delete it." : "Auto-delete when messages reach day 31 unless kept.");
-  } catch (error) {
-    console.warn("Chat retention status could not be loaded:", error);
-    button.title = "Could not load chat retention status. Reopen the chat to retry.";
-  } finally {
-    if (activeConversationFriendId === friendId) button.disabled = false;
-  }
-}
-
-$("chat-retention-btn")?.addEventListener("click", async () => {
-  const button = $("chat-retention-btn");
-  const friendId = activeConversationFriendId;
-  if (!button || !currentUser || !friendId || button.disabled) return;
-  button.disabled = true;
-  try {
-    if (button.dataset.keptByMe === "true") {
-      const { error } = await supabaseClient.from("chat_retention_saves").delete().eq("user_id", currentUser.id).eq("friend_id", friendId);
-      if (error) throw error;
-      showMessage("Your Keep setting is off. Your friend can still keep the conversation.");
-    } else {
-      const { error } = await supabaseClient.from("chat_retention_saves").insert({ user_id: currentUser.id, friend_id: friendId });
-      if (error && error.code !== "23505") throw error;
-      showMessage("Chat saved on the server. Auto-delete is paused for this conversation.");
-    }
-    await refreshChatRetentionButton(friendId);
-  } catch (error) {
-    console.error("Chat retention update failed:", error);
-    showMessage(error.message || "Could not update chat retention.");
-    button.disabled = false;
-  }
-});
 function withMessageTimeout(promise, ms, label) {
   let timer;
   return Promise.race([
@@ -1796,6 +1760,41 @@ function withMessageTimeout(promise, ms, label) {
     })
   ]).finally(() => clearTimeout(timer));
 }
+
+function closeChatOptionsMenu(){ $("chat-options-menu")?.classList.add("hidden"); }
+async function refreshChatRetentionMenu(friendId){
+ const status=$("chat-retention-status"),menu=$("chat-options-menu");
+ if(!currentUser||!friendId||!menu)return;
+ try{
+  const {data,error}=await supabaseClient.from("chat_retention_saves").select("user_id,friend_id,retention_days,keep_forever")
+   .or("and(user_id.eq."+currentUser.id+",friend_id.eq."+friendId+"),and(user_id.eq."+friendId+",friend_id.eq."+currentUser.id+")");
+  if(error)throw error;if(activeConversationFriendId!==friendId)return;
+  const rows=data||[],mine=rows.find(r=>r.user_id===currentUser.id),theirs=rows.find(r=>r.user_id===friendId);
+  let label=mine?.keep_forever?"Kept indefinitely":mine?.retention_days?"Auto-delete: "+(mine.retention_days===180?"6 months":mine.retention_days+" days"):"Auto-delete: 30 days";
+  if(theirs?.keep_forever)label+=" · Friend keeps chat";if(status)status.textContent=label;
+  menu.querySelectorAll("[data-chat-retention]").forEach(b=>{const v=b.dataset.chatRetention;const selected=v==="keep"?!!mine?.keep_forever:v==="default"?!mine:!mine?.keep_forever&&Number(v)===Number(mine?.retention_days);b.classList.toggle("selected",selected);b.setAttribute("aria-pressed",String(selected));});
+ }catch(e){console.warn("Chat retention status unavailable",e);if(status)status.textContent="Retention status unavailable";}
+}
+async function saveChatRetentionChoice(choice){
+ if(!currentUser||!activeConversationFriendId)return;const friendId=activeConversationFriendId,button=$("chat-options-btn");if(button)button.disabled=true;
+ try{
+  if(choice==="default"){const {error}=await supabaseClient.from("chat_retention_saves").delete().eq("user_id",currentUser.id).eq("friend_id",friendId);if(error)throw error;}
+  else{const keep=choice==="keep",days=keep?null:Number(choice);const {error}=await supabaseClient.from("chat_retention_saves").upsert({user_id:currentUser.id,friend_id:friendId,keep_forever:keep,retention_days:days,updated_at:new Date().toISOString()},{onConflict:"user_id,friend_id"});if(error)throw error;}
+  await refreshChatRetentionMenu(friendId);showMessage(choice==="keep"?"This entire conversation, including older messages, is now kept on the server.":choice==="default"?"Default 30-day auto-delete restored.":"Auto-delete setting saved.");
+ }catch(e){console.error(e);showMessage(e.message||"Could not update chat retention.");}finally{if(button)button.disabled=false;}
+}
+$("chat-options-btn")?.addEventListener("click",async e=>{e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;menu.classList.toggle("hidden");if(!menu.classList.contains("hidden"))await refreshChatRetentionMenu(activeConversationFriendId);});
+$("chat-options-menu")?.addEventListener("click",async e=>{
+ const choice=e.target.closest("[data-chat-retention]")?.dataset.chatRetention;
+ if(choice){closeChatOptionsMenu();await saveChatRetentionChoice(choice);return;}
+ if(e.target.closest("[data-delete-chat]")){closeChatOptionsMenu();if(!currentUser||!activeConversationFriendId)return;if(!confirm("Delete this conversation from your chat view? Your friend will still have their copy."))return;
+  try{const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+activeConversationFriendId+"),and(sender_id.eq."+activeConversationFriendId+",receiver_id.eq."+currentUser.id+")");if(error)throw error;
+   const rows=(data||[]).map(x=>({user_id:currentUser.id,message_id:x.id}));for(let i=0;i<rows.length;i+=100){const {error:hideError}=await supabaseClient.from("hidden_messages").upsert(rows.slice(i,i+100),{onConflict:"user_id,message_id",ignoreDuplicates:true});if(hideError)throw hideError;}
+   await loadMessages(activeConversationFriendId);showMessage("Chat deleted from your view. Your friend's copy is unchanged.");
+  }catch(err){showMessage(err.message||"Could not delete chat.");}
+ }
+});
+document.addEventListener("click",e=>{if(!e.target.closest(".conversation-actions"))closeChatOptionsMenu();});
 
 async function loadMessages(friendId) {
   const messageArea = $("message-area");
@@ -1882,7 +1881,7 @@ function updatePinnedMessageBanner(messages) {
   }
   banner.classList.remove("hidden");
   banner.dataset.messageId = pinned.id;
-  preview.textContent = pinned.content || "Message";
+  preview.textContent = pinned.content || (pinned.media_type === "video" ? "Video" : pinned.image_url ? "Photo" : pinned.audio_url ? "Voice message" : "Attachment");
 }
 $("pinned-message-banner")?.addEventListener("click", () => {
   const id = $("pinned-message-banner")?.dataset.messageId;
@@ -1898,6 +1897,14 @@ function messageRowMarkup(message, messageMap) {
   const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
   const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
   const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
+  const mediaType = message.media_type || "image";
+  const mediaHTML = message.image_url ? (mediaType === "video"
+    ? `<video class="message-media" data-media-kind="video" data-media-path="${escapeHTML(message.image_url)}" controls playsinline preload="metadata"></video>`
+    : `<img class="message-media message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Shared image" loading="lazy">`) : "";
+  const saveHTML = message.image_url && message.allow_download !== false ? `<button type="button" class="message-media-download" data-save-media="${escapeHTML(message.id)}">⬇ Save media</button>` : "";
+  const privacyHTML = message.image_url && message.allow_screenshot === false
+    ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
+  const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
   const retentionHTML = message.kept_by_me
     ? '<small class="message-retention-label">🔒 Kept on server · auto-delete paused</small>'
     : message.kept_by_other
@@ -1906,7 +1913,7 @@ function messageRowMarkup(message, messageMap) {
   const version = JSON.stringify([message.content, message.reply_to_id, message.edited_at, message.pinned_at, message.kept_by_me, message.kept_by_other]);
   return `
     <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
-      <div class="message-bubble">
+      <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
@@ -1999,29 +2006,68 @@ function renderMessages(messages) {
 async function hydrateMessageExtras(messages) {
   const messageArea = $("message-area");
   if (!messageArea || !messages?.length) return;
-  const ids = messages.map(message => message.id);
-  const { data, error } = await supabaseClient.from("message_reactions")
-    .select("message_id,user_id,emoji").in("message_id", ids);
-  if (error) throw error;
-  const grouped = new Map();
-  (data || []).forEach(reaction => {
-    if (!grouped.has(reaction.message_id)) grouped.set(reaction.message_id, []);
-    grouped.get(reaction.message_id).push(reaction);
-  });
-  grouped.forEach((items, id) => {
-    const container = messageArea.querySelector(`[data-reactions-for="${CSS.escape(id)}"]`);
-    if (!container) return;
-    const counts = new Map();
-    items.forEach(item => counts.set(item.emoji, (counts.get(item.emoji) || 0) + 1));
-    container.innerHTML = [...counts.entries()].map(([emoji, count]) =>
-      `<button type="button" class="message-reaction ${items.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(id)}" data-emoji="${emoji}">${emoji} ${count}</button>`
-    ).join("");
-  });
+  const rows = new Map([...messageArea.querySelectorAll(".message-row[data-message-id]")]
+    .map(row => [row.dataset.messageId, row]));
+
+  const mediaJobs = [];
+  for (const message of messages) {
+    const row = rows.get(message.id);
+    if (!row) continue;
+    for (const [field, selector] of [["image_url", "img[data-media-kind='image'],video[data-media-kind='video']"], ["audio_url", "audio[data-media-kind='audio']"]]) {
+      const path = message[field];
+      const element = row.querySelector(selector);
+      if (!path || !element) continue;
+      if (/^https?:\/\//i.test(path)) {
+        element.src = path;
+      } else {
+        mediaJobs.push((async () => {
+          const { data, error } = await supabaseClient.storage.from("snappin-media").createSignedUrl(path, 3600);
+          if (error) throw error;
+          if (element.isConnected && data?.signedUrl) element.src = data.signedUrl;
+        })());
+      }
+    }
+  }
+
+  const messageIds = messages.map(message => message.id);
+  const reactionsJob = supabaseClient.from("message_reactions")
+    .select("message_id,user_id,emoji").in("message_id", messageIds)
+    .then(({ data, error }) => {
+      if (error) throw error;
+      const grouped = new Map();
+      (data || []).forEach(reaction => {
+        if (!grouped.has(reaction.message_id)) grouped.set(reaction.message_id, []);
+        grouped.get(reaction.message_id).push(reaction);
+      });
+      grouped.forEach((items, messageId) => {
+        const container = messageArea.querySelector(`[data-reactions-for="${CSS.escape(messageId)}"]`);
+        if (!container) return;
+        const counts = new Map();
+        items.forEach(item => counts.set(item.emoji, (counts.get(item.emoji) || 0) + 1));
+        container.innerHTML = [...counts.entries()].map(([emoji, count]) =>
+          `<button type="button" class="message-reaction ${items.some(item => item.user_id === currentUser.id && item.emoji === emoji) ? "mine" : ""}" data-react-message="${escapeHTML(messageId)}" data-emoji="${emoji}">${emoji} ${count}</button>`
+        ).join("");
+      });
+    });
+  await Promise.allSettled([...mediaJobs, reactionsJob]);
 }
 
-$("message-area")?.addEventListener("click", event => {
+$("message-area")?.addEventListener("click", async event => {
   if (event.target.closest("[data-retry-messages]") && activeConversationFriendId) {
-    loadMessages(activeConversationFriendId);
+    loadMessages(activeConversationFriendId); return;
+  }
+  const saveButton = event.target.closest("[data-save-media]");
+  if (saveButton) {
+    const message = activeMessages.find(item => item.id === saveButton.dataset.saveMedia);
+    if (!message || message.allow_download === false || !message.image_url) return;
+    try {
+      const { data, error } = await supabaseClient.storage.from("snappin-media")
+        .createSignedUrl(message.image_url, 300, { download: true });
+      if (error) throw error;
+      const link = document.createElement("a");
+      link.href = data.signedUrl; link.download = "snapin-media"; link.target = "_blank";
+      document.body.appendChild(link); link.click(); link.remove();
+    } catch (error) { showMessage(error.message || "Could not save this media."); }
   }
 });
 
@@ -2703,7 +2749,7 @@ $("send-message-btn")?.addEventListener("click", sendMessage);
 $("message-input")?.addEventListener("input", () => {
   sendTypingState(true);
   const send = $("send-message-btn");
-  if (send) send.disabled = !($("message-input")?.value.trim());
+  if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
 });
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
@@ -2712,46 +2758,276 @@ $("message-input")?.addEventListener("keydown", event => {
   }
 });
 
+$("attach-message-image-btn")?.addEventListener("click", () => {
+  $("message-image-input")?.click();
+});
 
-
-
-async function sendMessage() {
-  if (!currentUser || !activeConversationFriendId) {
-    showMessage("Open a conversation first.");
+$("message-image-input")?.addEventListener("change", event => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const isImage = ["image/jpeg","image/png","image/webp"].includes(file.type);
+  const isVideo = ["video/mp4","video/webm","video/quicktime"].includes(file.type);
+  if (!isImage && !isVideo) {
+    showMessage("Choose an image or video file.");
+    event.target.value = "";
     return;
   }
+  if (file.size > 50 * 1024 * 1024) {
+    showMessage("Media must be 50 MB or smaller.");
+    event.target.value = "";
+    return;
+  }
+  messageImageUpload = file;
+  messageMediaType = isVideo ? "video" : "image";
+  messageAllowSave = $("media-allow-save")?.checked !== false;
+  messageAllowScreenshot = $("media-allow-screenshot")?.checked !== false;
+  $("media-permission-panel")?.classList.remove("hidden");
+  const status = $("message-upload-status");
+  if (status) {
+    status.classList.remove("hidden");
+    status.textContent = `${isVideo ? "Video" : "Photo"} ready · ${formatMediaBytes(file.size)} · permissions set by you`;
+  }
+  const send = $("send-message-btn");
+  if (send) send.disabled = false;
+});
+$("media-allow-save")?.addEventListener("change", event => { messageAllowSave = !!event.target.checked; });
+$("media-allow-screenshot")?.addEventListener("change", event => {
+  messageAllowScreenshot = !!event.target.checked;
+  if (!messageAllowScreenshot) showMessage("Note: web browsers cannot reliably block Android or system screenshots.");
+});
+function formatMediaBytes(bytes) {
+  if (bytes < 1024) return bytes + " B";
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
+}
+function showMediaUploadProgress(file, loaded, total) {
+  const box = $("message-upload-status");
+  if (!box) return;
+  const percent = total ? Math.min(100, Math.round(loaded / total * 100)) : 0;
+  box.classList.remove("hidden");
+  box.innerHTML = `Uploading ${escapeHTML(file.name)} · ${formatMediaBytes(loaded)} / ${formatMediaBytes(total || file.size)} (${percent}%)<div class="message-upload-track"><span style="width:${percent}%"></span></div>`;
+}
+async function uploadMessageFileWithProgress(file, path) {
+  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+  if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error("Please sign in again.");
+  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", `${SUPABASE_URL}/storage/v1/object/snappin-media/${encodedPath}`);
+    xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
+    xhr.setRequestHeader("Authorization", `Bearer ${sessionData.session.access_token}`);
+    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    xhr.setRequestHeader("x-upsert", "false");
+    xhr.upload.onprogress = event => showMediaUploadProgress(file, event.loaded, event.total || file.size);
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) resolve();
+      else {
+        let detail = xhr.responseText;
+        try { detail = JSON.parse(xhr.responseText).message || detail; } catch {}
+        reject(new Error(detail || `Upload failed (${xhr.status})`));
+      }
+    };
+    xhr.onerror = () => reject(new Error("Network error during media upload."));
+    xhr.onabort = () => reject(new Error("Media upload cancelled."));
+    xhr.send(file);
+  });
+}
+
+function formatVoiceDuration(milliseconds) {
+  const total = Math.max(0, Math.floor(milliseconds / 1000));
+  return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
+}
+function updateVoiceTimer() {
+  const status = $("voice-record-status");
+  if (status && voiceRecordingStartedAt) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
+}
+function resetVoiceComposer() {
+  if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+  voiceTimerInterval = null;
+  voiceRecordingStartedAt = 0;
+  voiceRecording = false;
+  voiceChunks = [];
+  if (pendingVoiceObjectUrl) URL.revokeObjectURL(pendingVoiceObjectUrl);
+  pendingVoiceObjectUrl = null;
+  window.pendingVoiceMessage = null;
+  const panel = $("voice-recording-panel");
+  const status = $("voice-record-status");
+  const preview = $("voice-preview-audio");
+  const button = $("voice-record-btn");
+  panel?.classList.add("hidden");
+  if (status) status.textContent = "";
+  if (preview) { preview.pause(); preview.removeAttribute("src"); preview.load(); }
+  if (button) {
+    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>';
+    button.classList.remove("recording");
+    button.setAttribute("aria-label", "Record voice message");
+    button.title = "Record voice message";
+  }
+}
+function cancelVoiceRecording() {
+  if (voiceRecorder && voiceRecorder.state !== "inactive") {
+    const recorder = voiceRecorder;
+    recorder.onstop = () => {
+      recorder.stream.getTracks().forEach(track => track.stop());
+      if (voiceRecorder === recorder) voiceRecorder = null;
+    };
+    recorder.stop();
+  }
+  resetVoiceComposer();
+  const send = $("send-message-btn");
+  if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload);
+}
+async function toggleVoiceRecording() {
+  const button = $("voice-record-btn");
+  const panel = $("voice-recording-panel");
+  const status = $("voice-record-status");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    showMessage("Voice recording is not supported in this browser. Use the latest Chrome over HTTPS.");
+    return;
+  }
+  if (voiceRecording && voiceRecorder) {
+    voiceRecorder.stop();
+    voiceRecording = false;
+    if (voiceTimerInterval) clearInterval(voiceTimerInterval);
+    voiceTimerInterval = null;
+    if (button) {
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>';
+      button.classList.remove("recording");
+      button.setAttribute("aria-label", "Record voice message");
+    }
+    if (status) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus"
+      : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+    voiceChunks = [];
+    voiceRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceChunks.push(event.data); };
+    voiceRecorder.onerror = event => {
+      console.error("Voice recorder error:", event.error);
+      stream.getTracks().forEach(track => track.stop());
+      resetVoiceComposer();
+      showMessage("Voice recording failed. Check microphone permission.");
+    };
+    voiceRecorder.onstop = () => {
+      const type = voiceRecorder?.mimeType || mimeType || "audio/webm";
+      const blob = new Blob(voiceChunks, { type });
+      stream.getTracks().forEach(track => track.stop());
+      voiceChunks = [];
+      voiceRecorder = null;
+      if (!blob.size) { resetVoiceComposer(); return; }
+      const extension = type.includes("mp4") ? "m4a" : "webm";
+      window.pendingVoiceMessage = new File([blob], `voice-${Date.now()}.${extension}`, { type });
+      if (pendingVoiceObjectUrl) URL.revokeObjectURL(pendingVoiceObjectUrl);
+      pendingVoiceObjectUrl = URL.createObjectURL(blob);
+      const preview = $("voice-preview-audio");
+      if (preview) preview.src = pendingVoiceObjectUrl;
+      if (panel) panel.classList.remove("hidden");
+      if (status) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
+      const send = $("send-message-btn");
+      if (send) send.disabled = false;
+    };
+    voiceRecordingStartedAt = Date.now();
+    voiceRecorder.start(250);
+    voiceRecording = true;
+    if (panel) panel.classList.remove("hidden");
+    if (status) status.textContent = "00:00";
+    if (button) {
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+      button.classList.add("recording");
+      button.setAttribute("aria-label", "Stop recording");
+      button.title = "Stop recording";
+    }
+    voiceTimerInterval = setInterval(updateVoiceTimer, 250);
+  } catch (error) {
+    console.error("Microphone permission failed:", error);
+    showMessage("Could not access microphone. Allow microphone permission for Snap IN.");
+  }
+}
+$("voice-record-btn")?.addEventListener("click", toggleVoiceRecording);
+$("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
+
+
+let chatCameraStream=null,chatCameraFacing="environment",chatCameraRecorder=null,chatCameraChunks=[],chatCameraRecordingStarted=0,chatCameraTimer=null;
+async function openChatCamera(){
+ const modal=$("chat-camera-modal"),video=$("chat-camera-preview");if(!modal||!video||!navigator.mediaDevices?.getUserMedia){showMessage("Camera needs HTTPS and browser permission.");return;}
+ modal.classList.remove("hidden");try{chatCameraStream=await navigator.mediaDevices.getUserMedia({audio:true,video:{facingMode:{ideal:chatCameraFacing},width:{ideal:1920},height:{ideal:1080}}});video.srcObject=chatCameraStream;await video.play();}
+ catch(e){console.error(e);await stopChatCamera();showMessage("Allow camera and microphone permissions to use the chat camera.");}
+}
+async function stopChatCamera(){
+ if(chatCameraRecorder&&chatCameraRecorder.state!=="inactive")chatCameraRecorder.stop();if(chatCameraTimer)clearInterval(chatCameraTimer);chatCameraTimer=null;chatCameraRecordingStarted=0;
+ const v=$("chat-camera-preview");if(v){v.pause();v.srcObject=null;}chatCameraStream?.getTracks().forEach(t=>t.stop());chatCameraStream=null;$("chat-camera-modal")?.classList.add("hidden");$("chat-camera-record-status")?.classList.add("hidden");if($("chat-camera-video"))$("chat-camera-video").textContent="● Video";
+}
+$("chat-camera-btn")?.addEventListener("click",openChatCamera);$("chat-camera-close")?.addEventListener("click",stopChatCamera);
+$("chat-camera-flip")?.addEventListener("click",async()=>{chatCameraFacing=chatCameraFacing==="environment"?"user":"environment";await stopChatCamera();await openChatCamera();});
+$("chat-camera-filter")?.addEventListener("change",e=>{const v=$("chat-camera-preview");if(v)v.style.filter=e.target.value==="none"?"none":e.target.value;});
+$("chat-camera-photo")?.addEventListener("click",()=>{const v=$("chat-camera-preview"),c=$("chat-camera-canvas");if(!v?.videoWidth||!c)return showMessage("Camera is not ready.");c.width=v.videoWidth;c.height=v.videoHeight;const ctx=c.getContext("2d");ctx.filter=v.style.filter||"none";ctx.drawImage(v,0,0,c.width,c.height);c.toBlob(blob=>{if(!blob)return showMessage("Photo capture failed.");messageImageUpload=new File([blob],"snapin-photo-"+Date.now()+".jpg",{type:"image/jpeg"});messageMediaType="image";const s=$("message-upload-status");if(s){s.classList.remove("hidden");s.textContent="Photo ready · send to share";}if($("send-message-btn"))$("send-message-btn").disabled=false;stopChatCamera();},"image/jpeg",.92);});
+$("chat-camera-video")?.addEventListener("click",()=>{if(!chatCameraStream)return;if(chatCameraRecorder?.state==="recording"){chatCameraRecorder.stop();return;}if(!window.MediaRecorder)return showMessage("Video recording is not supported in this browser.");chatCameraChunks=[];const type=MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")?"video/webm;codecs=vp9,opus":"video/webm";try{chatCameraRecorder=new MediaRecorder(chatCameraStream,{mimeType:type});chatCameraRecorder.ondataavailable=e=>{if(e.data?.size)chatCameraChunks.push(e.data);};chatCameraRecorder.onstop=()=>{const blob=new Blob(chatCameraChunks,{type:chatCameraRecorder?.mimeType||type});if(blob.size){messageImageUpload=new File([blob],"snapin-video-"+Date.now()+".webm",{type:blob.type});messageMediaType="video";const s=$("message-upload-status");if(s){s.classList.remove("hidden");s.textContent="Video ready · send to share";}if($("send-message-btn"))$("send-message-btn").disabled=false;}stopChatCamera();};chatCameraRecorder.start(250);chatCameraRecordingStarted=Date.now();$("chat-camera-record-status")?.classList.remove("hidden");$("chat-camera-video").textContent="■ Stop";chatCameraTimer=setInterval(()=>{const sec=Math.floor((Date.now()-chatCameraRecordingStarted)/1000),s=$("chat-camera-record-status");if(s)s.textContent="● REC "+String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");},500);}catch(e){console.error(e);showMessage("Could not start video recording.");}});
+
+async function sendMessage() {
+  if (!currentUser || !activeConversationFriendId) { showMessage("Open a conversation first."); return; }
   if (isSendingMessage) return;
   const input = $("message-input");
   const rawContent = input?.value.trim() || "";
   const content = document.body.classList.contains("desktop-mode") || !window.matchMedia("(max-width: 700px) and (pointer: coarse)").matches
     ? (window.snapInApplyTypingStyle ? window.snapInApplyTypingStyle(rawContent) : rawContent)
     : rawContent;
-  if (!content) return;
-
+  const file = messageImageUpload;
+  const audioFile = window.pendingVoiceMessage || null;
+  if (!content && !messageImageUpload && !window.pendingVoiceMessage) return;
   isSendingMessage = true;
   const sendButton = $("send-message-btn");
   if (sendButton) sendButton.disabled = true;
+  let imagePath = null, audioPath = null;
   try {
+    if (file) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
+      imagePath = `messages/${currentUser.id}/${Date.now()}_${safeName}`;
+      const progress = $("message-upload-status");
+      if (progress) { progress.classList.remove("hidden"); progress.textContent = `Starting upload · ${formatMediaBytes(file.size)}`; }
+      await uploadMessageFileWithProgress(file, imagePath);
+    }
+    if (audioFile) {
+      const extension = audioFile.type.includes("mp4") ? "m4a" : "webm";
+      audioPath = `messages/${currentUser.id}/voice_${Date.now()}.${extension}`;
+      const audioContentType = (audioFile.type || "audio/webm").split(";")[0].trim().toLowerCase();
+      const { error: audioUploadError } = await supabaseClient.storage.from("snappin-media")
+        .upload(audioPath, audioFile, { contentType: audioContentType, upsert: false });
+      if (audioUploadError) throw audioUploadError;
+    }
     const { data: insertedMessage, error } = await supabaseClient.from("messages").insert({
       sender_id: currentUser.id,
       receiver_id: activeConversationFriendId,
       content,
+      image_url: imagePath,
+      media_type: file ? messageMediaType : null,
+      allow_download: file ? messageAllowSave : true,
+      allow_screenshot: file ? messageAllowScreenshot : true,
+      audio_url: audioPath,
       reply_to_id: pendingReplyTo?.id || null
     }).select("*").single();
     if (error) throw error;
-    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) {
-      upsertLiveMessage(insertedMessage);
-    }
+    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) upsertLiveMessage(insertedMessage);
     if (input) input.value = "";
-    pendingReplyTo = null;
+    messageImageUpload = null; messageMediaType = null;
+    messageAllowSave = true; messageAllowScreenshot = true;
+    window.pendingVoiceMessage = null; resetVoiceComposer(); pendingReplyTo = null;
     $("message-reply-preview")?.remove();
+    $("media-permission-panel")?.classList.add("hidden");
+    $("message-upload-status")?.classList.add("hidden");
+    if ($("media-allow-save")) $("media-allow-save").checked = true;
+    if ($("media-allow-screenshot")) $("media-allow-screenshot").checked = true;
     sendTypingState(false);
+    if ($("message-image-input")) $("message-image-input").value = "";
   } catch (error) {
     console.error("Message send failed:", error);
     showMessage("Message could not be sent. " + (error.message || "Check your connection and try again."));
   } finally {
     isSendingMessage = false;
-    if (sendButton) sendButton.disabled = !input?.value.trim();
+    if (sendButton) sendButton.disabled = !(input?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
   }
 }
 
