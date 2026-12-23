@@ -2080,12 +2080,24 @@ async function startPresenceTracking() {
     realtimeChannels.push(channel);
     channel.subscribe(async status => {
       if (status === "SUBSCRIBED" && targetId === currentUser.id && currentUser) {
-        await channel.track({
-          user_id: currentUser.id,
-          online_at: new Date().toISOString()
-        });
+        await setOwnPresence(true);
       }
     });
+  }
+}
+
+async function setOwnPresence(online) {
+  if (!currentUser) return;
+  const channel = presenceChannels.get(currentUser.id);
+  if (!channel) return;
+  try {
+    if (online) {
+      await channel.track({ user_id: currentUser.id, online_at: new Date().toISOString() });
+    } else {
+      await channel.untrack();
+    }
+  } catch (error) {
+    console.warn("Presence state update failed:", error);
   }
 }
 
@@ -2122,13 +2134,15 @@ document.addEventListener("visibilitychange", () => {
   if (!currentUser) return;
   if (document.visibilityState === "visible") {
     setOwnOnlineStatus(true);
+    setOwnPresence(true);
     if (activeConversationFriendId) loadMessages(activeConversationFriendId);
   } else {
+    setOwnPresence(false);
     setOwnOnlineStatus(false);
     sendTypingState(false);
   }
 });
-window.addEventListener("pagehide", () => { setOwnOnlineStatus(false); });
+window.addEventListener("pagehide", () => { setOwnPresence(false); setOwnOnlineStatus(false); });
 
 
 /* 18. CREATE POST AND PHOTO UPLOAD */
