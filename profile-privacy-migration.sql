@@ -33,8 +33,11 @@ create table if not exists public.profile_public_data (
   is_private boolean not null default true,
   location text,
   created_at timestamptz,
+  phone_number text,
   custom_details jsonb not null default '[]'::jsonb
 );
+
+alter table public.profile_public_data add column if not exists phone_number text;
 
 create table if not exists public.profile_private_data (
   user_id uuid primary key references public.profiles(id) on delete cascade,
@@ -89,7 +92,7 @@ begin
   insert into public.profile_public_data (
     user_id, username, display_name, first_name, last_name, date_of_birth,
     status, bio, profile_picture_url, avatar_url, is_private, location,
-    created_at, custom_details
+    created_at, phone_number, custom_details
   )
   values (
     new.id,
@@ -105,6 +108,7 @@ begin
     coalesce(new.is_private, true),
     case when coalesce(new.privacy_settings->>'location','private') = 'public' then new.location else null end,
     case when coalesce(new.privacy_settings->>'member_since','private') = 'public' then new.created_at else null end,
+    case when coalesce(new.privacy_settings->>'phone_number','private') = 'public' then new.phone_number else null end,
     (
       select coalesce(jsonb_agg(d.item order by d.ordinality), '[]'::jsonb)
       from jsonb_array_elements(coalesce(new.custom_details, '[]'::jsonb))
@@ -126,6 +130,7 @@ begin
     is_private = excluded.is_private,
     location = excluded.location,
     created_at = excluded.created_at,
+    phone_number = excluded.phone_number,
     custom_details = excluded.custom_details;
 
   insert into public.profile_private_data (
@@ -239,7 +244,7 @@ select
   p.is_online,
   p.last_seen_at,
   coalesce(pub.date_of_birth, priv.date_of_birth) as date_of_birth,
-  priv.phone_number
+  coalesce(pub.phone_number, priv.phone_number) as phone_number
 from public.profile_public_data pub
 left join public.profile_private_data priv on priv.user_id = pub.user_id
 left join public.profiles p on p.id = pub.user_id;
