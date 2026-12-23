@@ -2074,3 +2074,48 @@ img.my-avatar { object-fit: cover; }
 .voice-record-status:empty { display:none; }
 .audio-call-placeholder { position:absolute; inset:0; display:none; place-content:center; justify-items:center; gap:14px; color:#fff; font-size:58px; background:radial-gradient(circle at center,#273548,#080b10 65%); }
 .audio-call-placeholder span { font-size:16px; letter-spacing:.04em; }
+
+
+/* WhatsApp-style chat interactions */
+.message-reply-quote {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin: 0 0 7px;
+  padding: 7px 9px;
+  border-left: 3px solid var(--wa-accent, #25d366);
+  border-radius: 6px;
+  background: rgba(120, 120, 120, .12);
+  max-width: 100%;
+}
+.message-reply-quote strong { font-size: 11px; color: var(--wa-accent, #25d366); }
+.message-reply-quote span { font-size: 12px; opacity: .82; overflow-wrap: anywhere; }
+.message-reply-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 12px;
+  border-top: 1px solid var(--wa-border);
+  background: var(--wa-input);
+}
+.message-reply-preview > div { display:flex; flex-direction:column; min-width:0; gap:3px; }
+.message-reply-preview strong { color: var(--wa-accent, #25d366); font-size:11px; }
+.message-reply-preview span { font-size:12px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.message-reply-preview button { border:0; background:transparent; color:var(--wa-text); font-size:22px; cursor:pointer; }
+.message-reactions, .message-reaction-picker { display:flex; flex-wrap:wrap; align-items:center; gap:4px; margin-top:6px; }
+.message-reaction, .message-reaction-picker button {
+  border:1px solid var(--wa-border);
+  border-radius:999px;
+  padding:3px 7px;
+  background:var(--wa-input);
+  color:var(--wa-text);
+  font-size:12px;
+  cursor:pointer;
+}
+.message-reaction.mine { border-color:var(--wa-accent, #25d366); background:rgba(37,211,102,.12); }
+.message-reaction-picker { padding-top:3px; }
+.message-receipt { margin-left:4px; font-size:10px; opacity:.72; white-space:nowrap; }
+.message-receipt.read { color:#53a7ff; opacity:1; }
+#active-chat-status { display:block; font-size:11px; color:var(--wa-muted); margin-top:2px; }
+.chat-presence-label { display:block; font-size:10px; opacity:.72; margin-top:3px; }
