@@ -2363,3 +2363,17 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
 .snapin-kb-emoji-grid,.snapin-kb-sticker-grid{max-height:min(42vh,300px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;padding:2px}
 .snapin-kb-emoji-grid button,.snapin-kb-sticker-grid button{touch-action:pan-y}
 .emoji-picker{max-height:min(42vh,300px);overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
+
+
+/* Indian tricolour wordmark: vertical saffron, white and green on IN */
+.brand h2 span,
+.splash-content h1 span,
+.auth-container h1 span,
+.welcome-panel h2 span {
+  display: inline-block;
+  background: linear-gradient(to bottom, #FF9933 0%, #FFFFFF 50%, #138808 100%);
+  background-clip: text;
+  -webkit-background-clip: text;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+}
