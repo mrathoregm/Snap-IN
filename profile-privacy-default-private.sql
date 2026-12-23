@@ -28,7 +28,7 @@ end
 $block$;
 
 update public.profiles
-set privacy_settings = '{"full_name":"private","date_of_birth":"private","status":"private","bio":"private","location":"private","phone_number":"private","profile_picture":"private","member_since":"private"}'::jsonb,
+set privacy_settings = '{"username":"private","full_name":"private","date_of_birth":"private","status":"private","bio":"private","location":"private","phone_number":"private","profile_picture":"private","member_since":"private"}'::jsonb,
     is_private = true,
     custom_details = coalesce((
       select jsonb_agg(jsonb_set(item, '{visibility}', '"private"'::jsonb, true) order by ordinality)
