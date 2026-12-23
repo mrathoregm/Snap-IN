@@ -2035,3 +2035,11 @@ img.my-avatar { object-fit: cover; }
 .public-profile-avatar { width:88px; height:88px; border-radius:50%; object-fit:cover; display:grid; place-items:center; font-size:42px; background:var(--wa-accent-soft, rgba(255,255,255,.1)); }
 .delete-everyone-btn { display:block; margin:7px 0 0 auto; padding:4px 7px; border:0; border-radius:6px; color:#ff8a8a; background:rgba(220,50,50,.10); font-size:10px; cursor:pointer; }
 .delete-everyone-btn:disabled { opacity:.5; cursor:wait; }
+
+
+/* WhatsApp-style message long-press action menu */
+.message-action-menu { position:fixed; z-index:100000; width:198px; max-height:min(75vh,420px); overflow-y:auto; padding:6px; border:1px solid var(--wa-border); border-radius:13px; background:var(--wa-panel); box-shadow:0 12px 36px rgba(0,0,0,.38); }
+.message-action-menu button { display:block; width:100%; min-height:40px; padding:9px 11px; border:0; border-radius:8px; background:transparent; color:var(--wa-text); text-align:left; font-size:12px; }
+.message-action-menu button:hover,.message-action-menu button:focus { background:var(--wa-accent-soft); outline:none; }
+.message-pinned-label { margin-bottom:6px; color:var(--wa-green); font-size:10px; font-weight:700; }
+.message-bubble { touch-action:pan-y; user-select:text; }
