@@ -8,7 +8,7 @@
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261223-profilefix2">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
@@ -463,144 +463,129 @@
 
   <!-- CALL MODAL -->
   <div id="call-modal" class="modal hidden">
-
     <div class="modal-content call-modal-content">
-
       <h3>Snap IN Call</h3>
-
       <p id="call-status">Ready to connect</p>
-
-      <video
-        id="remote-video"
-        autoplay
-        playsinline
-      ></video>
-
-      <video
-        id="local-video"
-        autoplay
-        playsinline
-        muted
-      ></video>
-
+      <video id="remote-video" autoplay playsinline></video>
+      <video id="local-video" autoplay playsinline muted></video>
       <div class="call-controls">
-
-        <button
-          id="mute-btn"
-          class="secondary-btn"
-          type="button"
-        >
-          Mute
-        </button>
-
-        <button
-          id="camera-toggle-btn"
-          class="secondary-btn"
-          type="button"
-        >
-          Camera Off
-        </button>
-
-        <button
-          id="end-call-btn"
-          class="danger-btn"
-          type="button"
-        >
-          End Call
-        </button>
-
-      </div>
-
-    </div>
-
-    <div id="friend-search-modal" class="modal hidden">
-      <div class="modal-content profile-modal-content">
-        <div class="modal-header">
-          <h3>Find Friends</h3>
-          <button id="close-friend-search-btn" class="icon-btn" type="button">✕</button>
-        </div>
-        <div class="profile-search-form">
-          <input
-            id="friend-search-input-modal"
-            type="search"
-            placeholder="Search by username"
-            autocomplete="off"
-          >
-          <button id="friend-search-submit-btn" class="primary-btn" type="button">
-            Search
-          </button>
-        </div>
-        <div id="friend-search-modal-results" class="profile-list"></div>
+        <button id="mute-btn" class="secondary-btn" type="button">Mute</button>
+        <button id="camera-toggle-btn" class="secondary-btn" type="button">Camera Off</button>
+        <button id="end-call-btn" class="danger-btn" type="button">End Call</button>
       </div>
     </div>
+  </div>
 
-    <div id="profile-modal" class="modal hidden">
-      <div class="modal-content profile-modal-content profile-modal-scroll">
-        <div class="modal-header">
-          <h3>Edit Profile</h3>
-          <button id="close-profile-btn" class="icon-btn" type="button">✕</button>
-        </div>
+  <!-- FRIEND SEARCH MODAL -->
+  <div id="friend-search-modal" class="modal hidden">
+    <div class="modal-content profile-modal-content">
+      <div class="modal-header">
+        <h3>Find Friends</h3>
+        <button id="close-friend-search-btn" class="icon-btn" type="button">✕</button>
+      </div>
+      <div class="profile-search-form">
+        <input id="friend-search-input-modal" type="search" placeholder="Search by username" autocomplete="off">
+        <button id="friend-search-submit-btn" class="primary-btn" type="button">Search</button>
+      </div>
+      <div id="friend-search-modal-results" class="profile-list"></div>
+    </div>
+  </div>
 
-        <section class="account-details-card" aria-label="Account details">
-          <h4>My Account Details</h4>
-          <div><span>Linked email</span><strong id="account-email">Loading...</strong></div>
-          <div><span>Username</span><strong id="account-username">Loading...</strong></div>
-          <div><span>Account created</span><strong id="account-created">Loading...</strong></div>
-          <div><span>Account ID</span><small id="account-user-id">Loading...</small></div>
-        </section>
-        <div class="profile-edit-grid">
-          <label>First Name
-            <input id="profile-first-name" type="text" maxlength="60">
-          </label>
-          <label>Last Name
-            <input id="profile-last-name" type="text" maxlength="60">
-          </label>
-          <label>Date of Birth
-            <input id="profile-dob" type="date">
-          </label>
-          <label>Status
-            <input id="profile-status" type="text" maxlength="120" placeholder="Available">
-          </label>
-        </div>
+  <!-- PROFILE EDITOR MODAL -->
+  <div id="profile-modal" class="modal hidden">
+    <div class="modal-content profile-modal-content profile-modal-scroll">
+      <div class="modal-header">
+        <h3>Edit Profile</h3>
+        <button id="close-profile-btn" class="icon-btn" type="button" aria-label="Close profile">✕</button>
+      </div>
 
-        <label class="profile-full-field">Bio or About
-          <textarea id="profile-bio" maxlength="500" rows="4"></textarea>
+      <section class="account-details-card" aria-label="Account details">
+        <h4>My Account Details</h4>
+        <div><span>Linked email</span><strong id="account-email">Loading...</strong></div>
+        <div><span>Username</span><strong id="account-username">Loading...</strong></div>
+        <div><span>Account created</span><strong id="account-created">Loading...</strong></div>
+        <div><span>Account ID</span><small id="account-user-id">Loading...</small></div>
+      </section>
+
+      <div class="profile-edit-grid">
+        <label>First Name
+          <input id="profile-first-name" type="text" maxlength="60">
         </label>
-
-        <label class="profile-full-field">Profile Picture
-          <input id="profile-picture-input" type="file" accept="image/jpeg,image/png,image/webp">
+        <label>Last Name
+          <input id="profile-last-name" type="text" maxlength="60">
         </label>
+        <label>Date of Birth
+          <input id="profile-dob" type="date">
+        </label>
+        <label>Status
+          <input id="profile-status" type="text" maxlength="120" placeholder="Available">
+        </label>
+      </div>
 
-        <div class="profile-custom-details">
-          <div class="profile-custom-header">
-            <strong>Custom Details</strong>
-            <button id="add-custom-detail-btn" class="secondary-btn" type="button">+ Add Details</button>
+      <label class="profile-full-field">Bio or About
+        <textarea id="profile-bio" maxlength="500" rows="4"></textarea>
+      </label>
+
+      <section class="profile-avatar-picker">
+        <h4>Profile Picture</h4>
+        <div class="profile-avatar-picker-row">
+          <div id="profile-avatar-preview" class="profile-avatar-preview" aria-label="Profile picture preview">M</div>
+          <div class="profile-avatar-controls">
+            <label for="profile-emoji-input">Emoji Avatar</label>
+            <input id="profile-emoji-input" type="text" maxlength="8" placeholder="Tap and choose an emoji" autocomplete="off">
+            <div id="emoji-avatar-grid" class="emoji-avatar-grid" aria-label="Quick emoji choices">
+              <button type="button" data-avatar-emoji="😀">😀</button>
+              <button type="button" data-avatar-emoji="😎">😎</button>
+              <button type="button" data-avatar-emoji="🥰">🥰</button>
+              <button type="button" data-avatar-emoji="🤩">🤩</button>
+              <button type="button" data-avatar-emoji="🐱">🐱</button>
+              <button type="button" data-avatar-emoji="🦁">🦁</button>
+              <button type="button" data-avatar-emoji="🌟">🌟</button>
+              <button type="button" data-avatar-emoji="💎">💎</button>
+              <button type="button" data-avatar-emoji="🎧">🎧</button>
+              <button type="button" data-avatar-emoji="🦋">🦋</button>
+              <button type="button" data-avatar-emoji="⚡">⚡</button>
+              <button type="button" data-avatar-emoji="🌈">🌈</button>
+              <button type="button" data-avatar-emoji="🐼">🐼</button>
+              <button type="button" data-avatar-emoji="🦄">🦄</button>
+              <button type="button" data-avatar-emoji="❤️">❤️</button>
+            </div>
+            <label for="profile-picture-input">Or choose a photo from your phone</label>
+            <input id="profile-picture-input" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="clear-profile-avatar-btn" class="secondary-btn" type="button">Remove Profile Picture</button>
           </div>
-          <div id="custom-details-list"></div>
         </div>
+        <p class="profile-avatar-help">Choose an emoji using your phone keyboard or tap one above, or select a JPG, PNG or WEBP photo (max 5 MB).</p>
+      </section>
 
-        <button id="save-profile-btn" class="primary-btn" type="button">Save Profile</button>
+      <div class="profile-custom-details">
+        <div class="profile-custom-header">
+          <strong>Custom Details</strong>
+          <button id="add-custom-detail-btn" class="secondary-btn" type="button">+ Add Details</button>
+        </div>
+        <div id="custom-details-list"></div>
+      </div>
 
-        <p class="account-security-note">Your sign-in email is shown above. To reset your password, use the password reset option on the sign-in screen.</p>
+      <button id="save-profile-btn" class="primary-btn" type="button">Save Profile</button>
+      <p class="account-security-note">Your sign-in email is shown above. To reset your password, use the password reset option on the sign-in screen.</p>
+    </div>
+  </div>
+
+  <!-- INCOMING CALL MODAL -->
+  <div id="incoming-call-modal" class="modal hidden">
+    <div class="modal-content incoming-call-content">
+      <img id="incoming-call-avatar" alt="" class="incoming-call-avatar">
+      <h3 id="incoming-call-name">Incoming call</h3>
+      <p id="incoming-call-type">Audio call</p>
+      <div class="incoming-call-actions">
+        <button id="decline-call-btn" class="danger-btn" type="button">Decline</button>
+        <button id="accept-call-btn" class="primary-btn" type="button">Accept</button>
       </div>
     </div>
-
-    <div id="incoming-call-modal" class="modal hidden">
-      <div class="modal-content incoming-call-content">
-        <img id="incoming-call-avatar" alt="" class="incoming-call-avatar">
-        <h3 id="incoming-call-name">Incoming call</h3>
-        <p id="incoming-call-type">Audio call</p>
-        <div class="incoming-call-actions">
-          <button id="decline-call-btn" class="danger-btn" type="button">Decline</button>
-          <button id="accept-call-btn" class="primary-btn" type="button">Accept</button>
-        </div>
-      </div>
-    </div>
-
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js"></script>
+  <script src="app.js?v=20261223-profilefix2"></script>
 
 </body>
 </html>
