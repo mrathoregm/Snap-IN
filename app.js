@@ -82,6 +82,7 @@ const welcomePanel = $("welcome-panel");
 const friendSearchModal = $("friend-search-modal");
 const friendSearchModalInput = $("friend-search-input-modal");
 const friendSearchModalResults = $("friend-search-modal-results");
+const friendRequestsModalContainer = $("friend-requests-modal-container");
 
 /* 3. APP STATE */
 
@@ -159,6 +160,7 @@ function getDisplayName(profile, fallback = "User") {
   ].filter(Boolean).join(" ").trim();
 
   if (fullName) return fullName;
+  if (profile.display_name) return profile.display_name;
 
   return profile.username || fallback;
 }
@@ -722,6 +724,10 @@ shareWhatsAppBtn?.addEventListener("click", () => {
 friendSearchBtn?.addEventListener("click", searchFriends);
 $("friend-search-btn-new")?.addEventListener("click", () => {
   friendSearchModal?.classList.remove("hidden");
+  loadFriendRequests().catch(error => {
+    console.error("Incoming friend requests failed:", error);
+    showMessage(error.message || "Could not load friend requests.");
+  });
   friendSearchModalInput?.focus();
 });
 
@@ -744,106 +750,85 @@ async function searchFriends() {
     showMessage("Enter a username to search.");
     return;
   }
-
   if (!currentUser) return;
 
-  if (friendSearchBtn) friendSearchBtn.disabled = true;
   const submitButton = $("friend-search-submit-btn");
+  if (friendSearchBtn) friendSearchBtn.disabled = true;
   if (submitButton) {
     submitButton.disabled = true;
     submitButton.textContent = "Searching...";
   }
 
-  const resultsContainer =
-    friendSearchModalResults || friendSearchResults;
-
+  const resultsContainer = friendSearchModalResults || friendSearchResults;
   if (resultsContainer) {
-    resultsContainer.innerHTML =
-      '<p class="profile-search-loading">Searching...</p>';
+    resultsContainer.innerHTML = '<p class="profile-search-loading">Searching...</p>';
   }
 
   try {
+    // Directory contains only user ID, username and display name.
+    // It is available to signed-in users, including accounts set to private.
     const { data, error } = await supabaseClient
-      .from("public_profiles")
-      .select("*")
+      .from("user_directory")
+      .select("id, username, display_name")
       .ilike("username", `%${term}%`)
       .neq("id", currentUser.id)
-      .limit(20);
+      .order("username", { ascending: true })
+      .limit(25);
 
     if (error) throw error;
-
     if (!data?.length) {
-      showEmpty(resultsContainer, "No users found.");
+      showEmpty(resultsContainer, "No users found. Check the username and try again.");
       return;
     }
 
-    const ids = data.map(profile => profile.id);
-    const { data: relationships, error: relationshipError } =
-      await supabaseClient
-        .from("friend_requests")
-        .select("id, sender_id, receiver_id, status")
-        .or(
-          `sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`
-        );
+    const { data: relationships, error: relationshipError } = await supabaseClient
+      .from("friend_requests")
+      .select("id, sender_id, receiver_id, status")
+      .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`);
 
     if (relationshipError) throw relationshipError;
 
     const relationshipMap = new Map();
     relationships?.forEach(request => {
-      if (request.sender_id === currentUser.id) {
-        relationshipMap.set(request.receiver_id, request);
-      } else if (request.receiver_id === currentUser.id) {
-        relationshipMap.set(request.sender_id, request);
-      }
+      const otherId = request.sender_id === currentUser.id
+        ? request.receiver_id
+        : request.sender_id;
+      relationshipMap.set(otherId, request);
     });
 
     resultsContainer.innerHTML = data.map(profile => {
       const relationship = relationshipMap.get(profile.id);
-      let status = "none";
-      let label = "Add Friend";
+      let actionMarkup = '<button type="button" data-send-request="' + escapeHTML(profile.id) + '">Add Friend</button>';
 
       if (relationship?.status === "accepted") {
-        status = "accepted";
-        label = "Friends";
-      } else if (relationship?.status === "pending") {
-        status = "pending";
-        label =
-          relationship.sender_id === currentUser.id
-            ? "Request Sent"
-            : "Accept Request";
+        actionMarkup = '<button type="button" disabled>Friends</button>';
+      } else if (relationship?.status === "pending" && relationship.sender_id === currentUser.id) {
+        actionMarkup = '<button type="button" disabled>Request Sent</button>';
+      } else if (relationship?.status === "pending" && relationship.receiver_id === currentUser.id) {
+        actionMarkup = `
+          <div class="friend-request-actions">
+            <button type="button" data-accept-request="${escapeHTML(relationship.id)}">Accept</button>
+            <button type="button" class="danger-btn" data-reject-request="${escapeHTML(relationship.id)}">Decline</button>
+          </div>`;
       } else if (relationship?.status === "rejected") {
-        status = "none";
-        label = "Add Friend";
+        actionMarkup = '<button type="button" disabled>Request Declined</button>';
       }
-
-      const avatar = renderAvatar(profile, "avatar");
 
       return `
         <div class="profile-search-card">
-          ${avatar}
+          ${renderAvatar(profile, "avatar")}
           <div class="profile-search-info">
             <strong>${escapeHTML(getDisplayName(profile))}</strong>
             <span>@${escapeHTML(profile.username || "user")}</span>
+            <small class="profile-user-id">User ID: ${escapeHTML(profile.id)}</small>
           </div>
-          ${
-            status === "none"
-              ? `<button type="button" data-send-request="${escapeHTML(profile.id)}">${label}</button>`
-              : status === "pending" && relationship.sender_id !== currentUser.id
-                ? `<button type="button" data-accept-request="${escapeHTML(relationship.id)}">${label}</button>`
-                : `<button type="button" disabled>${label}</button>`
-          }
-        </div>
-      `;
+          ${actionMarkup}
+        </div>`;
     }).join("");
 
   } catch (error) {
     console.error("Friend search failed:", error);
-    showEmpty(
-      resultsContainer,
-      "Could not search users. " +
-      (error.message || "Please try again.")
-    );
-
+    showEmpty(resultsContainer, "Could not search users. " + (error.message || "Please try again."));
   } finally {
     if (friendSearchBtn) friendSearchBtn.disabled = false;
     if (submitButton) {
@@ -853,18 +838,20 @@ async function searchFriends() {
   }
 }
 
-friendSearchResults?.addEventListener("click", async event => {
-  await handleFriendSearchResultClick(event);
-});
-
-friendSearchModalResults?.addEventListener("click", async event => {
-  await handleFriendSearchResultClick(event);
+friendSearchBtn?.addEventListener("click", searchFriends);
+$("friend-search-submit-btn")?.addEventListener("click", searchFriends);
+friendSearchModalInput?.addEventListener("keydown", event => {
+  if (event.key === "Enter") searchFriends();
 });
 
 async function handleFriendSearchResultClick(event) {
   const sendButton = event.target.closest("[data-send-request]");
   const acceptButton = event.target.closest("[data-accept-request]");
-  if (!currentUser) return;
+  const rejectButton = event.target.closest("[data-reject-request]");
+  if ((!sendButton && !acceptButton && !rejectButton) || !currentUser) return;
+
+  const clickedButton = sendButton || acceptButton || rejectButton;
+  clickedButton.disabled = true;
 
   try {
     if (sendButton) {
@@ -875,120 +862,94 @@ async function handleFriendSearchResultClick(event) {
           receiver_id: sendButton.dataset.sendRequest,
           status: "pending"
         });
-
       if (error) throw error;
-
-      sendButton.disabled = true;
-      sendButton.textContent = "Request Sent";
       showMessage("Friend request sent.");
-      await loadFriends();
     }
 
-    if (acceptButton) {
+    if (acceptButton || rejectButton) {
+      const requestId = acceptButton
+        ? acceptButton.dataset.acceptRequest
+        : rejectButton.dataset.rejectRequest;
+      const nextStatus = acceptButton ? "accepted" : "rejected";
       const { error } = await supabaseClient
         .from("friend_requests")
-        .update({ status: "accepted" })
-        .eq("id", acceptButton.dataset.acceptRequest)
-        .eq("receiver_id", currentUser.id);
-
+        .update({ status: nextStatus })
+        .eq("id", requestId)
+        .eq("receiver_id", currentUser.id)
+        .eq("status", "pending");
       if (error) throw error;
-
-      acceptButton.disabled = true;
-      acceptButton.textContent = "Friends";
-      showMessage("Friend request accepted.");
-      await loadFriendRequests();
-      await loadFriends();
+      showMessage(acceptButton ? "Friend request accepted." : "Friend request declined.");
     }
+
+    await Promise.all([loadFriendRequests(), loadFriends()]);
+    if (friendSearchModalInput?.value.trim()) await searchFriends();
   } catch (error) {
+    clickedButton.disabled = false;
+    console.error("Friend request action failed:", error);
     showMessage(error.message || "Could not update friend request.");
   }
 }
 
+friendSearchResults?.addEventListener("click", handleFriendSearchResultClick);
+friendSearchModalResults?.addEventListener("click", handleFriendSearchResultClick);
+friendRequestsModalContainer?.addEventListener("click", handleFriendSearchResultClick);
+friendRequestsContainer?.addEventListener("click", handleFriendSearchResultClick);
+
 /* 16. FRIEND REQUESTS */
 
 async function loadFriendRequests() {
-  if (!currentUser || !friendRequestsContainer) return;
+  if (!currentUser) return;
 
   const { data, error } = await supabaseClient
     .from("friend_requests")
     .select("id, sender_id, created_at")
     .eq("receiver_id", currentUser.id)
-    .eq("status", "pending");
+    .eq("status", "pending")
+    .order("created_at", { ascending: false });
 
   if (error) throw error;
 
-  if (!data.length) {
-    showEmpty(friendRequestsContainer, "No pending requests.");
+  const target = friendRequestsModalContainer || friendRequestsContainer;
+  if (!data?.length) {
+    showEmpty(target, "No pending friend requests.");
+    if (friendRequestsContainer && friendRequestsContainer !== target) {
+      showEmpty(friendRequestsContainer, "No pending friend requests.");
+    }
     return;
   }
 
   const senderIds = data.map(item => item.sender_id);
-
-  const { data: profiles, error: profileError } =
-    await supabaseClient
-      .from("public_profiles")
-      .select("*")
-      .in("id", senderIds);
+  const { data: profiles, error: profileError } = await supabaseClient
+    .from("user_directory")
+    .select("id, username, display_name")
+    .in("id", senderIds);
 
   if (profileError) throw profileError;
 
-  const profileMap = Object.fromEntries(
-    profiles.map(profile => [profile.id, getDisplayName(profile)])
-  );
+  const profileMap = Object.fromEntries((profiles || []).map(profile => [profile.id, profile]));
+  const markup = data.map(request => {
+    const profile = profileMap[request.sender_id];
+    const username = profile?.username || "unknown";
+    const displayName = profile ? getDisplayName(profile) : "Snap IN user";
+    return `
+      <div class="friend-card incoming-friend-card">
+        <div class="incoming-friend-info">
+          <strong>${escapeHTML(displayName)}</strong>
+          <span>@${escapeHTML(username)}</span>
+          <small class="profile-user-id">User ID: ${escapeHTML(request.sender_id)}</small>
+        </div>
+        <div class="friend-request-actions">
+          <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
+          <button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button>
+        </div>
+      </div>`;
+  }).join("");
 
-  friendRequestsContainer.innerHTML = data.map(request => `
-    <div class="friend-card">
-      <span>${escapeHTML(profileMap[request.sender_id] || "User")}</span>
-      <button class="action-btn"
-        data-accept-request="${escapeHTML(request.id)}">
-        Accept
-      </button>
-      <button class="danger-btn"
-        data-reject-request="${escapeHTML(request.id)}">
-        Reject
-      </button>
-    </div>
-  `).join("");
-}
-
-friendRequestsContainer?.addEventListener("click", async event => {
-  const accept = event.target.closest("[data-accept-request]");
-  const reject = event.target.closest("[data-reject-request]");
-
-  if ((!accept && !reject) || !currentUser) return;
-
-  try {
-    if (accept) {
-      const { error } = await supabaseClient
-        .from("friend_requests")
-        .update({ status: "accepted" })
-        .eq("id", accept.dataset.acceptRequest)
-        .eq("receiver_id", currentUser.id);
-
-      if (error) throw error;
-
-      showMessage("Friend request accepted.");
-    }
-
-    if (reject) {
-      const { error } = await supabaseClient
-        .from("friend_requests")
-        .update({ status: "rejected" })
-        .eq("id", reject.dataset.rejectRequest)
-        .eq("receiver_id", currentUser.id);
-
-      if (error) throw error;
-
-      showMessage("Friend request rejected.");
-    }
-
-    await loadFriendRequests();
-    await loadFriends();
-
-  } catch (error) {
-    showMessage(error.message);
+  if (target) target.innerHTML = markup;
+  if (friendRequestsContainer && friendRequestsContainer !== target) {
+    friendRequestsContainer.innerHTML = markup;
   }
-});
+}
 
 /* 17. FRIEND LIST */
 
