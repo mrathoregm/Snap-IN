@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.13";
+const APP_BUILD_VERSION = "2026.12.23.14";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -4099,6 +4099,7 @@ async function loadCallHistory() {
       button.classList.toggle("selected", button.dataset.snapinTheme === theme);
     });
     updateDecorations(theme);
+    updateAmbientLayers(theme);
   }
 
   let savedTheme = "male";
@@ -4134,7 +4135,7 @@ async function loadCallHistory() {
     const layer = document.createElement("div");
     layer.id = "snapin-theme-decoration";
     layer.setAttribute("aria-hidden", "true");
-    layer.innerHTML = Array.from({length:72}, (_,i) =>
+    layer.innerHTML = Array.from({length:96}, (_,i) =>
       `<span class="theme-deco deco-${i+1}"></span>`
     ).join("");
     if (conversation) conversation.prepend(layer);
@@ -4157,8 +4158,8 @@ async function loadCallHistory() {
       .theme-description{margin-top:10px;color:var(--wa-muted);font-size:10px;line-height:1.5}
       .messenger-app{position:relative;isolation:isolate;overflow:hidden;background:var(--wa-bg)}
       .conversation-view{position:relative;isolation:isolate}
-      #snapin-theme-decoration{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:.38;contain:paint}
-      #snapin-theme-decoration .theme-deco{position:absolute;display:block;line-height:1;user-select:none;opacity:.28;filter:drop-shadow(0 0 10px var(--wa-green));animation:snapin-gem-float 10s ease-in-out infinite alternate;will-change:transform}
+      #snapin-theme-decoration{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:.78;contain:paint}
+      #snapin-theme-decoration .theme-deco{position:absolute;display:block;line-height:1;user-select:none;opacity:.52;filter:drop-shadow(0 0 13px var(--wa-green)) drop-shadow(0 0 22px #9b5cff);animation:snapin-gem-float 7s ease-in-out infinite alternate;will-change:transform}
       .conversation-view>*:not(#snapin-theme-decoration){position:relative;z-index:1}
       .conversation-view .message-area{background:transparent}
       .conversation-header,.pinned-message-banner,.composer,.voice-recording-panel,.message-upload-status,.media-permission-panel,.emoji-picker{background:color-mix(in srgb,var(--wa-sidebar) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
@@ -4169,14 +4170,66 @@ async function loadCallHistory() {
       .composer{border-top:1px solid color-mix(in srgb,var(--wa-green) 22%,transparent)}
       .brand-icon,.app-logo,.welcome-logo{background:linear-gradient(135deg,var(--wa-green),var(--wa-green-dark),#a855f7);box-shadow:0 0 24px color-mix(in srgb,var(--wa-green) 42%,transparent),0 0 52px color-mix(in srgb,#a855f7 18%,transparent)}
       .send-btn{background:linear-gradient(135deg,var(--wa-green),var(--wa-green-dark));box-shadow:0 0 18px color-mix(in srgb,var(--wa-green) 35%,transparent)}
+
+      .snapin-ambient-host{position:relative!important;isolation:isolate!important;overflow:hidden}
+      .snapin-ambient-host>.snapin-ambient-layer{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:paint}
+      .snapin-ambient-layer .ambient-gem{position:absolute;display:block;line-height:1;opacity:.36;filter:drop-shadow(0 0 12px var(--wa-green)) drop-shadow(0 0 24px #8b5cf6);animation:snapin-gem-float 8s ease-in-out infinite alternate;will-change:transform}
+      .snapin-ambient-host>.splash-content,.snapin-ambient-host>.auth-container,.snapin-ambient-host>.welcome-art,.snapin-ambient-host>.welcome-panel-content{position:relative;z-index:2}
+      #splash-screen,#auth-screen,.welcome-panel{background-color:transparent!important}
+      #auth-screen{background-image:radial-gradient(ellipse at 15% 15%,rgba(0,210,255,.12),transparent 42%),radial-gradient(ellipse at 85% 80%,rgba(164,85,255,.13),transparent 45%)!important}
+      .auth-container{position:relative;z-index:2;background:color-mix(in srgb,var(--wa-sidebar) 82%,transparent);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-color:color-mix(in srgb,var(--wa-green) 28%,transparent)}
+      .welcome-panel{background-image:radial-gradient(ellipse at 50% 42%,color-mix(in srgb,var(--wa-green) 13%,transparent),transparent 48%),radial-gradient(ellipse at 15% 80%,rgba(143,74,255,.12),transparent 45%)!important}
+      .welcome-panel>*:not(.snapin-ambient-layer){position:relative;z-index:2}
+      #splash-screen .app-logo,#auth-screen .app-logo,.welcome-logo,.brand-icon{transform-origin:center;animation:snapin-logo-spin 18s linear infinite;will-change:transform}
+      .app-logo,.welcome-logo{box-shadow:0 0 25px color-mix(in srgb,var(--wa-green) 55%,transparent),0 0 65px rgba(143,74,255,.3),inset 0 0 18px rgba(255,255,255,.18)}
+      .brand-icon{animation-duration:24s}
+      body[data-theme="kids"] #snapin-theme-decoration{opacity:.88}
+      body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.7;font-size:clamp(25px,4vw,46px)!important;filter:drop-shadow(0 0 12px #ffd447) drop-shadow(0 0 20px #ff66c4);animation-duration:6s!important}
+      body[data-theme="kids"] .snapin-ambient-layer .ambient-gem{opacity:.55;filter:drop-shadow(0 0 14px #ffd447) drop-shadow(0 0 22px #ff66c4)}
+      body[data-theme="amoled"] .snapin-ambient-layer .ambient-gem{opacity:.48;filter:drop-shadow(0 0 14px #9c75ff) drop-shadow(0 0 26px #2858ff)}
+      @keyframes snapin-logo-spin{to{transform:rotate(360deg)}}
       @keyframes snapin-gem-float{0%{transform:translate3d(0,-12px,0) rotate(-12deg) scale(.85)}50%{transform:translate3d(13px,8px,0) rotate(8deg) scale(1.12)}100%{transform:translate3d(-10px,18px,0) rotate(18deg) scale(.94)}}
-      @media(max-width:600px){#snapin-theme-decoration{opacity:.28}#snapin-theme-decoration .theme-deco{opacity:.22}.message-area::before{font-size:27px;letter-spacing:13px}.theme-gem-grid{gap:5px}.theme-gem-chip{padding:7px 3px}}
-      @media(prefers-reduced-motion:reduce){#snapin-theme-decoration .theme-deco{animation:none;will-change:auto}}
+      @media(max-width:600px){#snapin-theme-decoration{opacity:.62}#snapin-theme-decoration .theme-deco{opacity:.38}.message-area::before{font-size:29px;letter-spacing:15px}.theme-gem-grid{gap:5px}.theme-gem-chip{padding:7px 3px}}
+      @media(prefers-reduced-motion:reduce){#snapin-theme-decoration .theme-deco,.snapin-ambient-layer .ambient-gem,#splash-screen .app-logo,#auth-screen .app-logo,.welcome-logo,.brand-icon{animation:none;will-change:auto}}
     `;
     document.head.appendChild(style);
   }
 
+  function createAmbientLayer(host, themeKey, count = 34) {
+    if (!host || host.querySelector(":scope > .snapin-ambient-layer")) return;
+    host.classList.add("snapin-ambient-host");
+    const layer = document.createElement("div");
+    layer.className = "snapin-ambient-layer";
+    layer.setAttribute("aria-hidden", "true");
+    const symbols = themeDecorations[themeKey] || themeDecorations.amoled;
+    layer.innerHTML = Array.from({length:count}, (_,i) => {
+      const left = (i * 47 + 7) % 97;
+      const top = (i * 67 + 3) % 94;
+      const delay = (i % 15) * -0.85;
+      const duration = 7 + (i % 8);
+      const size = 15 + (i % 5) * 7;
+      return `<span class="ambient-gem" style="left:${left}%;top:${top}%;font-size:${size}px;animation-delay:${delay}s;animation-duration:${duration}s">${symbols[i % symbols.length]}</span>`;
+    }).join("");
+    host.prepend(layer);
+  }
+
+  function updateAmbientLayers(theme) {
+    ["splash-screen","auth-screen","welcome-panel"].forEach(id => {
+      const host = $(id);
+      if (!host) return;
+      const layer = host.querySelector(":scope > .snapin-ambient-layer");
+      if (!layer) return;
+      const symbols = themeDecorations[theme] || themeDecorations.amoled;
+      layer.querySelectorAll(".ambient-gem").forEach((node,index) => {
+        node.textContent = symbols[index % symbols.length];
+      });
+    });
+  }
+
   createDecorationLayer();
+  createAmbientLayer($("splash-screen"), savedTheme, 42);
+  createAmbientLayer($("auth-screen"), savedTheme, 42);
+  createAmbientLayer(welcome, savedTheme, 48);
   applyTheme(savedTheme);
 
   document.querySelectorAll('[data-chat^="demo"], .demo-chat, .demo-message').forEach(element => element.remove());
