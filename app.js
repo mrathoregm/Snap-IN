@@ -1232,11 +1232,15 @@ async function loadFriends() {
     .from("friend_presence").select("id,is_online,last_seen_at").in("id", friendIds);
   if (presenceError) console.warn("Friend presence details could not be loaded:", presenceError);
   const presenceMap = new Map((presenceProfiles || []).map(item => [item.id, item]));
-  currentFriends = (profiles || []).map(profile => ({
-    ...profile,
-    is_online: false,
-    last_seen_at: presenceMap.get(profile.id)?.last_seen_at || null
-  }));
+  currentFriends = (profiles || []).map(profile => {
+    const presence = presenceMap.get(profile.id);
+    const lastSeen = presence?.last_seen_at || profile.last_seen_at || null;
+    const freshHeartbeat = lastSeen && (Date.now() - new Date(lastSeen).getTime()) < 90000;
+    const dbOnline = presence?.is_online === true && freshHeartbeat;
+    if (presenceUserIds.has(profile.id) || dbOnline) presenceUserIds.add(profile.id);
+    else presenceUserIds.delete(profile.id);
+    return { ...profile, is_online: presenceUserIds.has(profile.id), last_seen_at: lastSeen };
+  });
 
   const { data: recentMessages, error: messagesError } = await supabaseClient
     .from("messages")
@@ -1324,11 +1328,15 @@ function renderChatList() {
   const friendsMarkup = currentFriends.map(friend => {
     const lastMessage = latestChatMessages.get(friend.id);
     const preview = lastMessage
-      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || "📎 Attachment")
+      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || (lastMessage.audio_url ? "🎤 Voice message" : "📎 Attachment"))
       : "Tap to start chatting";
     const time = lastMessage?.created_at
       ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
       : "New chat";
+    const online = presenceUserIds.has(friend.id) || friend.is_online === true;
+    const statusMarkup = online
+      ? '<small class="chat-presence-label is-online"><span class="presence-dot"></span>Online</small>'
+      : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
     return `
       <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
         <button type="button" class="chat-avatar-open" data-view-profile="${escapeHTML(friend.id)}" aria-label="View ${escapeHTML(getDisplayName(friend))} profile">
@@ -1341,7 +1349,7 @@ function renderChatList() {
           </div>
           <div class="chat-item-bottom">
             <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
-            <small class="chat-presence-label">${presenceUserIds.has(friend.id) ? "● Online" : escapeHTML(formatLastSeen(friend.last_seen_at))}</small>
+            ${statusMarkup}
           </div>
         </div>
       </div>
@@ -1353,11 +1361,9 @@ function renderChatList() {
       <div class="empty-chat-list">
         <strong>No chats yet</strong>
         <p>Add a friend to start a conversation.</p>
-      </div>
-    `;
+      </div>`;
     return;
   }
-
   chatList.innerHTML = requestMarkup + friendsMarkup;
 }
 
@@ -1474,52 +1480,105 @@ async function loadMessages(friendId) {
   }
 }
 
+function messageRowMarkup(message, messageMap) {
+  const outgoing = message.sender_id === currentUser.id;
+  const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
+  const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
+  const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
+  const imageHTML = message.image_url ? `<img class="message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Message image" loading="lazy">` : "";
+  const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
+  const version = JSON.stringify([message.content, message.image_url, message.audio_url, message.reply_to_id, message.edited_at, message.pinned_at]);
+  return `
+    <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
+      <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
+        ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
+        ${replyHTML}
+        ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
+        ${imageHTML}
+        ${audioHTML}
+        <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
+        <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
+      </div>
+    </div>`;
+}
+
 function renderMessages(messages) {
   const messageArea = $("message-area");
   if (!messageArea) return;
   if (!messages.length) {
-    messageArea.innerHTML = `
-      <div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>`;
+    if (!messageArea.querySelector(".empty-conversation")) {
+      messageArea.innerHTML = '<div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>';
+    }
     return;
   }
 
+  const wasNearBottom = messageArea.scrollHeight - messageArea.scrollTop - messageArea.clientHeight < 140;
   const messageMap = new Map(messages.map(message => [message.id, message]));
-  let html = "";
-  let lastDate = "";
+  const existingRows = new Map([...messageArea.querySelectorAll(".message-row[data-message-id]")].map(row => [row.dataset.messageId, row]));
+  const existingIds = new Set(existingRows.keys());
+  const addedMessages = [];
+
+  // Remove only messages that disappeared; keep every unaffected bubble and media player mounted.
+  for (const [id, row] of existingRows) {
+    if (!messageMap.has(id)) row.remove();
+  }
+
+  const datesPresent = new Set([...messageArea.querySelectorAll(".date-divider")].map(node => node.dataset.dateKey || node.textContent));
   for (const message of messages) {
     const date = new Date(message.created_at).toLocaleDateString();
-    if (date !== lastDate) {
-      html += `<div class="date-divider">${escapeHTML(date)}</div>`;
+    if (!datesPresent.has(date)) {
+      const divider = document.createElement("div");
+      divider.className = "date-divider";
+      divider.dataset.dateKey = date;
+      divider.textContent = date;
+      messageArea.appendChild(divider);
+      datesPresent.add(date);
+    }
+
+    const markup = messageRowMarkup(message, messageMap);
+    const temp = document.createElement("div");
+    temp.innerHTML = markup.trim();
+    const freshRow = temp.firstElementChild;
+    const oldRow = existingRows.get(message.id);
+    if (!oldRow) {
+      messageArea.appendChild(freshRow);
+      addedMessages.push(message);
+    } else if (oldRow.dataset.messageVersion !== freshRow.dataset.messageVersion) {
+      oldRow.replaceWith(freshRow);
+      addedMessages.push(message);
+    } else {
+      // Receipt changes update only the timestamp; the audio/image element is left untouched.
+      const oldTime = oldRow.querySelector("time");
+      const newTime = freshRow.querySelector("time");
+      if (oldTime && newTime && oldTime.innerHTML !== newTime.innerHTML) oldTime.innerHTML = newTime.innerHTML;
+    }
+  }
+
+  // Keep chronological order without rebuilding the message area.
+  const rows = [...messageArea.querySelectorAll(".message-row[data-message-id]")];
+  const orderedIds = messages.map(message => String(message.id));
+  const actualIds = rows.map(row => row.dataset.messageId);
+  if (orderedIds.join("|") !== actualIds.join("|")) {
+    // This is only needed for out-of-order inserts/deletes; normal new messages append in place.
+    const fragment = document.createDocumentFragment();
+    const dateNodes = new Map([...messageArea.querySelectorAll(".date-divider")].map(node => [node.dataset.dateKey || node.textContent, node]));
+    let lastDate = "";
+    for (const message of messages) {
+      const date = new Date(message.created_at).toLocaleDateString();
+      if (date !== lastDate && dateNodes.has(date)) fragment.appendChild(dateNodes.get(date));
+      const row = messageArea.querySelector(`.message-row[data-message-id="${CSS.escape(String(message.id))}"]`);
+      if (row) fragment.appendChild(row);
       lastDate = date;
     }
-    const outgoing = message.sender_id === currentUser.id;
-    const parentMessage = message.reply_to_id ? messageMap.get(message.reply_to_id) : null;
-    const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
-    const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
-    const imageHTML = message.image_url
-      ? `<img class="message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Message image" loading="lazy">`
-      : "";
-    const audioHTML = message.audio_url
-      ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>`
-      : "";
-    html += `
-      <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
-        <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
-          ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
-          ${replyHTML}
-          ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
-          ${imageHTML}
-          ${audioHTML}
-          <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
-          <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
-        </div>
-      </div>`;
+    messageArea.appendChild(fragment);
   }
-  messageArea.innerHTML = html;
-  messageArea.scrollTop = messageArea.scrollHeight;
 
-  // Media and reactions load after text bubbles are already visible.
-  hydrateMessageExtras(messages).catch(error => console.warn("Message extras could not be loaded:", error));
+  if (wasNearBottom || addedMessages.some(message => message.sender_id === currentUser.id)) {
+    messageArea.scrollTop = messageArea.scrollHeight;
+  }
+  if (addedMessages.length) {
+    hydrateMessageExtras(addedMessages).catch(error => console.warn("New message media could not be loaded:", error));
+  }
 }
 
 async function hydrateMessageExtras(messages) {
@@ -2021,6 +2080,21 @@ async function sendMessage() {
   }
 }
 
+function updateLatestChatPreview(message) {
+  if (!message || !currentUser) return;
+  const otherId = message.sender_id === currentUser.id ? message.receiver_id : message.sender_id;
+  if (!currentFriends.some(friend => friend.id === otherId)) return;
+  const previous = latestChatMessages.get(otherId);
+  if (!previous || new Date(message.created_at) >= new Date(previous.created_at)) {
+    latestChatMessages.set(otherId, message);
+    currentFriends.sort((left, right) =>
+      new Date(latestChatMessages.get(right.id)?.created_at || 0) -
+      new Date(latestChatMessages.get(left.id)?.created_at || 0)
+    );
+    renderChatList();
+  }
+}
+
 function upsertLiveMessage(message) {
   if (!message || !currentUser || !activeConversationFriendId) return;
   const belongsToOpenChat =
@@ -2032,6 +2106,7 @@ function upsertLiveMessage(message) {
   else activeMessages.push(message);
   activeMessages.sort((x, y) => new Date(x.created_at) - new Date(y.created_at));
   renderMessages(activeMessages);
+  updateLatestChatPreview(message);
   if (message.sender_id !== currentUser.id && document.visibilityState === "visible") {
     supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: message.sender_id })
       .then(({ error }) => { if (error) console.warn("Live delivery receipt failed:", error); })
@@ -2057,7 +2132,7 @@ function subscribeToMessages() {
         (message.sender_id === activeConversationFriendId && message.receiver_id === currentUser.id)
       ) {
         upsertLiveMessage(message);
-        loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
+        updateLatestChatPreview(message);
       }
     })
     .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, payload => {
@@ -2151,9 +2226,15 @@ function updateConversationStatus(typing = false) {
   const status = $("active-chat-status");
   if (!status || !activeConversationFriendId) return;
   const friend = currentFriends.find(item => item.id === activeConversationFriendId);
-  if (typing) status.textContent = "typing…";
-  else if (presenceUserIds.has(activeConversationFriendId)) status.textContent = "Online";
-  else status.textContent = formatLastSeen(friend?.last_seen_at);
+  if (typing) {
+    status.textContent = "typing…";
+  } else if (presenceUserIds.has(activeConversationFriendId) || friend?.is_online === true) {
+    status.innerHTML = '<span class="presence-dot"></span><span class="presence-online-text">Online</span>';
+    status.classList.add("is-online");
+  } else {
+    status.textContent = formatLastSeen(friend?.last_seen_at);
+    status.classList.remove("is-online");
+  }
   status.style.display = "block";
 }
 
@@ -2180,10 +2261,11 @@ async function startPresenceTracking() {
     if (message.receiver_id === currentUser.id) {
       supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: message.sender_id })
         .then(({ error }) => { if (error) console.warn("Delivery receipt update failed:", error); });
-      loadFriends().catch(error => console.warn("Chat list refresh failed:", error));
+      updateLatestChatPreview(message);
     }
   }).subscribe();
   realtimeChannels.push(deliveryChannel);
+
   const { data: pendingDeliveryRows, error: pendingDeliveryError } = await supabaseClient
     .from("messages").select("sender_id").eq("receiver_id", currentUser.id).is("delivered_at", null);
   if (!pendingDeliveryError) {
@@ -2191,15 +2273,14 @@ async function startPresenceTracking() {
       await supabaseClient.rpc("snapin_mark_chat_delivered", { p_sender_id: senderId });
     }
   }
+
   await setOwnOnlineStatus(true);
   if (onlineHeartbeat) clearInterval(onlineHeartbeat);
   onlineHeartbeat = setInterval(() => {
     if (currentUser && document.visibilityState === "visible") setOwnOnlineStatus(true);
   }, 45000);
 
-  for (const channel of presenceChannels.values()) {
-    await supabaseClient.removeChannel(channel);
-  }
+  for (const channel of presenceChannels.values()) await supabaseClient.removeChannel(channel);
   presenceChannels.clear();
   const targetIds = [...new Set([currentUser.id, ...currentFriends.map(friend => friend.id)])];
   for (const targetId of targetIds) {
@@ -2209,21 +2290,41 @@ async function startPresenceTracking() {
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState();
       const online = Object.values(state).flat().some(item => item.user_id === targetId);
-      if (online) {
-        presenceUserIds.add(targetId);
-      } else if (presenceUserIds.has(targetId)) {
-        presenceUserIds.delete(targetId);
-        const friend = currentFriends.find(item => item.id === targetId);
-        if (friend) friend.last_seen_at = new Date().toISOString();
-      }
       const friend = currentFriends.find(item => item.id === targetId);
-      if (friend) friend.is_online = online;
+      if (online) presenceUserIds.add(targetId);
+      else presenceUserIds.delete(targetId);
+      if (friend) {
+        friend.is_online = online;
+        if (!online) friend.last_seen_at = friend.last_seen_at || new Date().toISOString();
+      }
       renderChatList();
       updateConversationStatus();
+    });
+    channel.on("presence", { event: "join" }, ({ newPresences }) => {
+      if ((newPresences || []).some(item => item.user_id === targetId)) {
+        presenceUserIds.add(targetId);
+        const friend = currentFriends.find(item => item.id === targetId);
+        if (friend) friend.is_online = true;
+        renderChatList();
+        updateConversationStatus();
+      }
+    });
+    channel.on("presence", { event: "leave" }, ({ leftPresences }) => {
+      if ((leftPresences || []).some(item => item.user_id === targetId)) {
+        presenceUserIds.delete(targetId);
+        const friend = currentFriends.find(item => item.id === targetId);
+        if (friend) {
+          friend.is_online = false;
+          friend.last_seen_at = new Date().toISOString();
+        }
+        renderChatList();
+        updateConversationStatus();
+      }
     });
     presenceChannels.set(targetId, channel);
     realtimeChannels.push(channel);
     channel.subscribe(async status => {
+      console.info("Snap IN presence channel", targetId, status);
       if (status === "SUBSCRIBED" && targetId === currentUser.id && currentUser) {
         await setOwnPresence(true);
       }
