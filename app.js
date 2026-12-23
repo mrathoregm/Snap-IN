@@ -93,6 +93,7 @@ let currentProfile = null;
 let currentStream = null;
 let currentCamera = "environment";
 let currentFriends = [];
+let latestChatMessages = new Map();
 let currentIncomingRequests = [];
 let realtimeChannels = [];
 let selectedPostImage = null;
@@ -1194,14 +1195,14 @@ async function loadFriends() {
     .order("created_at", { ascending: false })
     .limit(500);
   if (messagesError) console.warn("Recent chat previews could not be loaded:", messagesError);
-  const latestByFriend = new Map();
+  latestChatMessages = new Map();
   (recentMessages || []).forEach(message => {
     const otherId = message.sender_id === currentUser.id ? message.receiver_id : message.sender_id;
-    if (friendIds.includes(otherId) && !latestByFriend.has(otherId)) latestByFriend.set(otherId, message);
+    if (friendIds.includes(otherId) && !latestChatMessages.has(otherId)) latestChatMessages.set(otherId, message);
   });
   currentFriends.sort((left, right) =>
-    new Date(latestByFriend.get(right.id)?.created_at || 0) -
-    new Date(latestByFriend.get(left.id)?.created_at || 0)
+    new Date(latestChatMessages.get(right.id)?.created_at || 0) -
+    new Date(latestChatMessages.get(left.id)?.created_at || 0)
   );
 
   if (friendsContainer) {
@@ -1271,17 +1272,23 @@ function renderChatList() {
     </section>` : "";
 
   const friendsMarkup = currentFriends.map(friend => {
-    const lastMessage = friend.id ? null : null;
+    const lastMessage = latestChatMessages.get(friend.id);
+    const preview = lastMessage
+      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || "📎 Attachment")
+      : "Tap to start chatting";
+    const time = lastMessage?.created_at
+      ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      : "New chat";
     return `
       <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
         ${renderAvatar(friend, "chat-item-profile")}
         <div class="chat-item-content">
           <div class="chat-item-top">
             <strong>${escapeHTML(getDisplayName(friend))}</strong>
-            <time>Friend</time>
+            <time>${escapeHTML(time)}</time>
           </div>
           <div class="chat-item-bottom">
-            <span>Tap to open chat</span>
+            <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
           </div>
         </div>
       </div>
