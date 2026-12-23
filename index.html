@@ -3,13 +3,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.24.20">
+  <meta name="app-version" content="2026.12.24.21">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=2026.12.24.20">
+  <link rel="stylesheet" href="style.css?v=2026.12.24.21">
   <link rel="manifest" href="manifest.json?v=2026122415">
   <link rel="icon" type="image/svg+xml" href="./app-icon.svg?v=2026122415">
   <link rel="apple-touch-icon" sizes="192x192" href="./app-icon.svg?v=2026122415">
@@ -136,7 +136,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.24.20</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.24.21</small>
 
             </div>
           </div>
@@ -311,10 +311,13 @@
           <div class="composer">
             <button id="emoji-picker-btn" class="composer-icon" type="button" aria-label="Choose emoji" title="Emoji">😊</button>
             <input id="message-input" type="text" inputmode="text" placeholder="Type a message">
-            <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
-            <button id="chat-camera-btn" class="composer-icon" type="button" aria-label="Open full-screen camera" title="Camera">📷</button>
-            <button id="attach-message-image-btn" class="composer-icon" type="button" aria-label="Attach photo or video">📎</button>
-            <button id="voice-record-btn" class="composer-icon voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message">🎙</button>
+            <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="attach-message-image-btn" class="composer-icon composer-svg-btn" type="button" aria-label="Attach image or file" title="Attach image or file">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.5 6.5 8.9 14.1a2.12 2.12 0 0 0 3 3l7.1-7.1a4.24 4.24 0 0 0-6-6L5.2 11.8a6.36 6.36 0 0 0 9 9l6.1-6.1"/></svg>
+            </button>
+            <button id="voice-record-btn" class="composer-icon composer-svg-btn voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5a6.5 6.5 0 0 0 13 0M12 17v4m-4 0h8"/></svg>
+            </button>
             <button id="send-message-btn" class="send-btn" type="button" disabled aria-label="Send message">➤</button>
           </div>
           <div id="message-upload-status" class="message-upload-status hidden" aria-live="polite"></div>
@@ -454,13 +457,6 @@
     </div>
 
   </div>
-
-  <div id="chat-camera-modal" class="chat-camera-modal hidden" role="dialog" aria-modal="true" aria-label="Chat camera">
-    <div class="chat-camera-stage"><video id="chat-camera-preview" autoplay playsinline muted></video><canvas id="chat-camera-canvas" class="hidden"></canvas>
-      <div class="chat-camera-topbar"><button id="chat-camera-close" type="button">✕</button><select id="chat-camera-filter" aria-label="Camera filter">
-        <option value="none">Original</option><option value="contrast(1.18) saturate(1.35)">Vivid</option><option value="sepia(.22) saturate(1.2)">Warm</option><option value="saturate(.75) hue-rotate(12deg)">Cool</option><option value="grayscale(1)">Mono</option><option value="sepia(.48) contrast(1.08)">Vintage</option><option value="brightness(1.08) contrast(.92) saturate(1.12)">Soft</option><option value="brightness(1.08) saturate(1.45) contrast(1.08)">Glow</option>
-      </select></div><div class="chat-camera-controls"><button id="chat-camera-flip" type="button">↻ Flip</button><button id="chat-camera-photo" class="chat-camera-shutter" type="button">●</button><button id="chat-camera-video" type="button">● Video</button></div><div id="chat-camera-record-status" class="chat-camera-record-status hidden">● REC 00:00</div>
-    </div></div>
 
   <!-- FULL-SCREEN CALL UI -->
   <div id="call-modal" class="modal hidden call-fullscreen-modal">
@@ -644,7 +640,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=2026.12.24.20"></script>
+  <script src="app.js?v=2026.12.24.21"></script>
 
 </body>
 </html>
