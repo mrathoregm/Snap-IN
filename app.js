@@ -8,6 +8,9 @@
 
 /* 1. SUPABASE CONFIGURATION */
 
+// Keep this value aligned with the app-version meta tag in index.html.
+const APP_BUILD_VERSION = "2026.12.23.11";
+
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
 
@@ -838,7 +841,7 @@ appUpdateBtn?.addEventListener("click", async () => {
     const latestHtml = await response.text();
     const parsed = new DOMParser().parseFromString(latestHtml, "text/html");
     const latestVersion = parsed.querySelector('meta[name="app-version"]')?.getAttribute("content") || "";
-    const currentVersion = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "";
+    const currentVersion = APP_BUILD_VERSION;
     const latestScript = parsed.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     if (!latestVersion || !latestScript) throw new Error("Latest app version information is unavailable.");
@@ -2085,6 +2088,20 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
     }
   };
 
+  const closeOpenChat = () => {
+    const messenger = document.querySelector(".messenger-app");
+    const conversation = document.getElementById("conversation-view");
+    const welcome = document.getElementById("welcome-panel");
+
+    if (!messenger?.classList.contains("chat-open")) return false;
+
+    messenger.classList.remove("chat-open");
+    conversation?.classList.remove("active");
+    if (welcome) welcome.style.display = "";
+    document.querySelectorAll(".chat-item").forEach(item => item.classList.remove("selected"));
+    return true;
+  };
+
   const showChatsTab = () => {
     const chatsTab = document.querySelector('.chat-tab[data-tab="chats"]');
     if (chatsTab && !chatsTab.classList.contains("active")) chatsTab.click();
@@ -2092,15 +2109,9 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
 
   addBackGuard();
   window.addEventListener("popstate", () => {
-    const messenger = document.querySelector(".messenger-app");
-    const conversation = document.querySelector(".conversation-view");
-    const welcome = document.querySelector(".welcome-panel");
-
-    if (messenger?.classList.contains("chat-open")) {
-      messenger.classList.remove("chat-open");
-      conversation?.classList.remove("active");
-      if (welcome) welcome.style.display = "";
-      document.querySelectorAll(".chat-item").forEach(item => item.classList.remove("selected"));
+    // The chat-opening action adds its own history entry. Android Back therefore
+    // returns to the existing app page instead of closing the browser/PWA.
+    if (closeOpenChat()) {
       addBackGuard();
       return;
     }
@@ -2112,9 +2123,9 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
       return;
     }
 
-    if (!window.confirm("Do you want to exit Snap IN?")) {
-      addBackGuard();
-    }
+    // Keep the app on its home screen; the browser may close it only after
+    // the user presses Back again from the app's home screen.
+    addBackGuard();
   });
 })();
 
@@ -4248,6 +4259,13 @@ async function loadCallHistory() {
     });
 
     chat.classList.add("selected");
+
+    // Give Android/browser Back a real in-app history step for the open chat.
+    if (!messenger.classList.contains("chat-open")) {
+      try { history.pushState({ snapInView: "chat" }, "", location.href); } catch (error) {
+        console.warn("Could not add chat history state:", error);
+      }
+    }
 
     messenger.classList.add("chat-open");
     conversation?.classList.add("active");
