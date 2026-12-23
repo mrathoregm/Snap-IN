@@ -553,3 +553,8 @@ using (
   (select auth.uid()) = sender_id
   and status in ('pending', 'rejected')
 );
+
+-- 16) Allow friend-list profile view to read only the fields it exposes.
+-- Keep phone_number and other private columns unavailable to authenticated users.
+grant select (status, bio, profile_picture_url, is_private)
+  on table public.profiles to authenticated;
