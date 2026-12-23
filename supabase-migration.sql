@@ -601,7 +601,7 @@ on public.messages for delete to authenticated
 using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
 
 
-// 20) Message actions: edit, pin, and per-user delete.
+-- 20) Message actions: edit, pin, and per-user delete.
 alter table public.messages
   add column if not exists edited_at timestamptz,
   add column if not exists pinned_at timestamptz,
@@ -636,7 +636,7 @@ create policy snapin_hidden_messages_delete_own on public.hidden_messages
 for delete to authenticated using ((select auth.uid()) = user_id);
 
 
-// 21) Voice message attachments.
+-- 21) Voice message attachments.
 alter table public.messages add column if not exists audio_url text;
 drop policy if exists snapin_audio_message_read on storage.objects;
 create policy snapin_audio_message_read on storage.objects
