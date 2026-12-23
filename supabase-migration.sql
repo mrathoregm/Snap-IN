@@ -1,46 +1,68 @@
--- Snap IN migration for profile, messaging, calls, RLS and Realtime.
--- Run this in the Supabase SQL editor while connected as the project owner.
+-- Snap IN canonical database migration
+-- Idempotent, additive, and aligned with app.js. Keep snappin-media private.
+-- Apply with the Supabase migration runner; never run the old public-bucket script.
 
--- Keep profiles created for every Supabase Auth registration.
-create or replace function public.handle_new_user()
-returns trigger
-language plpgsql
-security definer set search_path = public
-as $$
-begin
-  insert into public.profiles (id, username)
-  values (
-    new.id,
-    coalesce(
-      nullif(new.raw_user_meta_data->>'username', ''),
-      split_part(new.email, '@', 1)
-    )
-  )
-  on conflict (id) do update
-  set username = coalesce(profiles.username, excluded.username);
-  return new;
-end;
-$$;
+begin;
 
-drop trigger if exists on_auth_user_created on auth.users;
-create trigger on_auth_user_created
-  after insert on auth.users
-  for each row execute procedure public.handle_new_user();
-
+-- 1) Profile fields used by app.js and the profile view.
 alter table public.profiles
   add column if not exists first_name text,
   add column if not exists last_name text,
+  add column if not exists display_name text,
+  add column if not exists date_of_birth date,
+  add column if not exists status text,
+  add column if not exists bio text,
+  add column if not exists custom_details jsonb not null default '[]'::jsonb,
   add column if not exists profile_picture_url text,
   add column if not exists avatar_url text,
-  add column if not exists date_of_birth date,
-  add column if not exists bio text,
-  add column if not exists status text,
-  add column if not exists custom_details jsonb not null default '[]'::jsonb,
-  add column if not exists updated_at timestamptz;
+  add column if not exists is_private boolean not null default true,
+  add column if not exists updated_at timestamptz not null default now();
 
-create unique index if not exists profiles_username_unique_idx
-  on public.profiles (lower(username))
-  where username is not null;
+create unique index if not exists profiles_username_lower_uidx
+  on public.profiles (lower(username)) where username is not null;
+
+-- 2) Tables used by app.js. Existing rows are retained.
+create table if not exists public.posts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  content text,
+  image_url text,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.friend_requests (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  receiver_id uuid not null references auth.users(id) on delete cascade,
+  status text not null default 'pending'
+    check (status in ('pending','accepted','rejected')),
+  created_at timestamptz not null default now(),
+  constraint friend_requests_no_self check (sender_id <> receiver_id)
+);
+
+create table if not exists public.private_location_shares (
+  id uuid primary key default gen_random_uuid(),
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  receiver_id uuid not null references auth.users(id) on delete cascade,
+  latitude double precision not null check (latitude between -90 and 90),
+  longitude double precision not null check (longitude between -180 and 180),
+  updated_at timestamptz not null default now(),
+  expires_at timestamptz not null,
+  constraint private_location_shares_no_self check (sender_id <> receiver_id),
+  constraint private_location_shares_sender_receiver_key unique(sender_id, receiver_id)
+);
+
+create table if not exists public.notifications (
+  id uuid primary key default gen_random_uuid(),
+  recipient_id uuid not null references auth.users(id) on delete cascade,
+  sender_id uuid references auth.users(id) on delete set null,
+  notification_type text not null,
+  title text not null,
+  message text,
+  data jsonb not null default '{}'::jsonb,
+  is_read boolean not null default false,
+  created_at timestamptz not null default now()
+);
 
 create table if not exists public.messages (
   id uuid primary key default gen_random_uuid(),
@@ -48,230 +70,412 @@ create table if not exists public.messages (
   receiver_id uuid not null references auth.users(id) on delete cascade,
   content text not null default '',
   image_url text,
-  created_at timestamptz not null default timezone('utc', now())
+  created_at timestamptz not null default now(),
+  constraint messages_no_self check (sender_id <> receiver_id)
 );
-
-create index if not exists messages_participants_created_idx
-  on public.messages (sender_id, receiver_id, created_at desc);
-
-create index if not exists messages_receiver_created_idx
-  on public.messages (receiver_id, created_at desc);
-
-alter table public.messages enable row level security;
-
-drop policy if exists snapin_messages_select on public.messages;
-create policy snapin_messages_select
-  on public.messages for select
-  using (auth.uid() = sender_id or auth.uid() = receiver_id);
-
-drop policy if exists snapin_messages_insert on public.messages;
-create policy snapin_messages_insert
-  on public.messages for insert
-  with check (
-    auth.uid() = sender_id
-    and exists (
-      select 1
-      from public.friend_requests fr
-      where fr.status = 'accepted'
-        and (
-          (fr.sender_id = auth.uid() and fr.receiver_id = receiver_id)
-          or
-          (fr.receiver_id = auth.uid() and fr.sender_id = receiver_id)
-        )
-    )
-  );
-
-drop policy if exists snapin_messages_delete on public.messages;
-create policy snapin_messages_delete
-  on public.messages for delete
-  using (auth.uid() = sender_id);
 
 create table if not exists public.call_sessions (
   id uuid primary key default gen_random_uuid(),
   caller_id uuid not null references auth.users(id) on delete cascade,
   receiver_id uuid not null references auth.users(id) on delete cascade,
-  call_type text not null check (call_type in ('audio', 'video')),
+  call_type text not null check (call_type in ('audio','video')),
   status text not null default 'ringing'
-    check (status in ('ringing', 'answered', 'declined', 'missed', 'ended', 'failed')),
-  started_at timestamptz not null default timezone('utc', now()),
+    check (status in ('ringing','answered','declined','missed','ended','failed')),
+  started_at timestamptz not null default now(),
   answered_at timestamptz,
   ended_at timestamptz,
-  created_at timestamptz not null default timezone('utc', now())
+  created_at timestamptz not null default now(),
+  constraint call_sessions_no_self check (caller_id <> receiver_id)
 );
-
-create index if not exists call_sessions_participants_created_idx
-  on public.call_sessions (caller_id, receiver_id, created_at desc);
-
-alter table public.call_sessions enable row level security;
-
-drop policy if exists snapin_call_sessions_select on public.call_sessions;
-create policy snapin_call_sessions_select
-  on public.call_sessions for select
-  using (auth.uid() = caller_id or auth.uid() = receiver_id);
-
-drop policy if exists snapin_call_sessions_insert on public.call_sessions;
-create policy snapin_call_sessions_insert
-  on public.call_sessions for insert
-  with check (
-    auth.uid() = caller_id
-    and exists (
-      select 1
-      from public.friend_requests fr
-      where fr.status = 'accepted'
-        and (
-          (fr.sender_id = auth.uid() and fr.receiver_id = receiver_id)
-          or
-          (fr.receiver_id = auth.uid() and fr.sender_id = receiver_id)
-        )
-    )
-  );
-
-drop policy if exists snapin_call_sessions_update on public.call_sessions;
-create policy snapin_call_sessions_update
-  on public.call_sessions for update
-  using (auth.uid() = caller_id or auth.uid() = receiver_id)
-  with check (auth.uid() = caller_id or auth.uid() = receiver_id);
 
 create table if not exists public.call_signals (
   id uuid primary key default gen_random_uuid(),
   call_id uuid not null references public.call_sessions(id) on delete cascade,
   sender_id uuid not null references auth.users(id) on delete cascade,
-  receiver_id uuid not null references auth.users(id) on delete cascade,
-  signal_type text not null check (signal_type in ('offer', 'answer', 'ice')),
-  payload jsonb not null,
-  created_at timestamptz not null default timezone('utc', now())
+  receiver_id uuid references auth.users(id) on delete cascade,
+  signal_type text not null check (signal_type in ('offer','answer','ice','end')),
+  payload jsonb,
+  created_at timestamptz not null default now()
 );
 
-create index if not exists call_signals_call_created_idx
-  on public.call_signals (call_id, created_at);
+-- Location upsert in app.js depends on this unique pair.
+create unique index if not exists private_location_shares_sender_receiver_uidx
+  on public.private_location_shares(sender_id, receiver_id);
 
+create index if not exists posts_created_at_idx on public.posts(created_at desc);
+create index if not exists friend_requests_receiver_status_idx
+  on public.friend_requests(receiver_id, status);
+create index if not exists messages_pair_created_idx
+  on public.messages(sender_id, receiver_id, created_at desc);
+create index if not exists call_sessions_participants_created_idx
+  on public.call_sessions(caller_id, receiver_id, created_at desc);
+create index if not exists call_signals_call_created_idx
+  on public.call_signals(call_id, created_at);
+create index if not exists notifications_recipient_created_idx
+  on public.notifications(recipient_id, created_at desc);
+
+-- 3) Enable RLS on every app table.
+alter table public.profiles enable row level security;
+alter table public.posts enable row level security;
+alter table public.friend_requests enable row level security;
+alter table public.private_location_shares enable row level security;
+alter table public.notifications enable row level security;
+alter table public.messages enable row level security;
+alter table public.call_sessions enable row level security;
 alter table public.call_signals enable row level security;
 
-drop policy if exists snapin_call_signals_select on public.call_signals;
-create policy snapin_call_signals_select
-  on public.call_signals for select
-  using (
-    auth.uid() = sender_id
-    or auth.uid() = receiver_id
-  );
-
-drop policy if exists snapin_call_signals_insert on public.call_signals;
-create policy snapin_call_signals_insert
-  on public.call_signals for insert
-  with check (
-    auth.uid() = sender_id
-    and exists (
-      select 1
-      from public.call_sessions cs
-      where cs.id = call_id
-        and (cs.caller_id = auth.uid() or cs.receiver_id = auth.uid())
-        and (cs.caller_id = receiver_id or cs.receiver_id = receiver_id)
-    )
-  );
-
--- Safe public profile view. It intentionally excludes private fields and custom details.
-drop view if exists public.public_profiles;
+-- 4) Replace the public profile view without dropping it (avoids dependency breakage).
 create or replace view public.public_profiles
-  with (security_invoker = true) as
-  select
-    id,
-    username,
-    first_name,
-    last_name,
-    profile_picture_url,
-    avatar_url,
-    status,
-    is_private,
-    created_at
-  from public.profiles;
+with (security_invoker = true) as
+select id, username, display_name, first_name, last_name, status,
+       bio, profile_picture_url, is_private
+from public.profiles;
+grant select on public.public_profiles to authenticated;
 
-grant select on public.public_profiles to anon, authenticated;
-
--- Allow each user to update their own profile.
-drop policy if exists snapin_profiles_update_own on public.profiles;
-create policy snapin_profiles_update_own
-  on public.profiles for update
-  using (auth.uid() = id)
-  with check (auth.uid() = id);
-
--- Add a public/participant profile read policy only if it does not already exist.
+-- 5) Profiles: private fields remain visible only to owner; view exposes the safe subset.
+drop policy if exists "Users can view permitted profiles" on public.profiles;
 drop policy if exists snapin_profiles_read_public on public.profiles;
-create policy snapin_profiles_read_public
-  on public.profiles for select
-  using (
-    auth.uid() = id
-    or coalesce(is_private, false) = false
-    or exists (
-      select 1
-      from public.friend_requests fr
-      where fr.status = 'accepted'
-        and (
-          (fr.sender_id = auth.uid() and fr.receiver_id = id)
-          or
-          (fr.receiver_id = auth.uid() and fr.sender_id = id)
-        )
-    )
-  );
+drop policy if exists "Users can update own profile" on public.profiles;
+drop policy if exists snapin_profiles_update_own on public.profiles;
+drop policy if exists "Users can insert own profile" on public.profiles;
 
--- Storage bucket and policies for profile pictures and message/post media.
+create policy snapin_profiles_select on public.profiles
+for select to authenticated
+using (
+  (select auth.uid()) = id
+  or coalesce(is_private, true) = false
+  or exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = profiles.id)
+        or (fr.receiver_id = (select auth.uid()) and fr.sender_id = profiles.id))
+  )
+);
+create policy snapin_profiles_update on public.profiles
+for update to authenticated
+using ((select auth.uid()) = id)
+with check ((select auth.uid()) = id);
+create policy snapin_profiles_insert on public.profiles
+for insert to authenticated
+with check ((select auth.uid()) = id);
+
+-- 6) Posts: own posts, public posts, and accepted-friend posts.
+drop policy if exists "Users can create own posts" on public.posts;
+drop policy if exists "Users can delete own posts" on public.posts;
+drop policy if exists "Users can update own posts" on public.posts;
+drop policy if exists "Users can view posts based on privacy" on public.posts;
+drop policy if exists snapin_posts_select on public.posts;
+drop policy if exists snapin_posts_insert on public.posts;
+drop policy if exists snapin_posts_update on public.posts;
+drop policy if exists snapin_posts_delete on public.posts;
+
+create policy snapin_posts_select on public.posts
+for select to authenticated
+using (
+  (select auth.uid()) = user_id
+  or exists (
+    select 1 from public.profiles p
+    where p.id = posts.user_id
+      and (
+        coalesce(p.is_private, true) = false
+        or exists (
+          select 1 from public.friend_requests fr
+          where fr.status = 'accepted'
+            and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = posts.user_id)
+              or (fr.receiver_id = (select auth.uid()) and fr.sender_id = posts.user_id))
+        )
+      )
+  )
+);
+create policy snapin_posts_insert on public.posts
+for insert to authenticated with check ((select auth.uid()) = user_id);
+create policy snapin_posts_update on public.posts
+for update to authenticated using ((select auth.uid()) = user_id)
+with check ((select auth.uid()) = user_id);
+create policy snapin_posts_delete on public.posts
+for delete to authenticated using ((select auth.uid()) = user_id);
+
+-- 7) Friend requests.
+drop policy if exists "Users can view their own friend requests" on public.friend_requests;
+drop policy if exists "Receivers can respond to friend requests" on public.friend_requests;
+drop policy if exists "Senders can cancel pending requests" on public.friend_requests;
+drop policy if exists snapin_friend_requests_select on public.friend_requests;
+drop policy if exists snapin_friend_requests_insert on public.friend_requests;
+drop policy if exists snapin_friend_requests_update on public.friend_requests;
+drop policy if exists snapin_friend_requests_delete on public.friend_requests;
+
+create policy snapin_friend_requests_select on public.friend_requests
+for select to authenticated
+using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
+create policy snapin_friend_requests_insert on public.friend_requests
+for insert to authenticated
+with check ((select auth.uid()) = sender_id and sender_id <> receiver_id and status = 'pending');
+create policy snapin_friend_requests_update on public.friend_requests
+for update to authenticated
+using ((select auth.uid()) = receiver_id and status = 'pending')
+with check ((select auth.uid()) = receiver_id and status in ('accepted','rejected'));
+create policy snapin_friend_requests_delete on public.friend_requests
+for delete to authenticated
+using ((select auth.uid()) = sender_id and status = 'pending');
+
+-- 8) Messages: only accepted friends can message; only participants can read.
+drop policy if exists snapin_messages_select on public.messages;
+drop policy if exists snapin_messages_insert on public.messages;
+drop policy if exists snapin_messages_delete on public.messages;
+create policy snapin_messages_select on public.messages
+for select to authenticated
+using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
+create policy snapin_messages_insert on public.messages
+for insert to authenticated
+with check (
+  (select auth.uid()) = sender_id and sender_id <> receiver_id
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = messages.sender_id and fr.receiver_id = messages.receiver_id)
+        or (fr.receiver_id = messages.sender_id and fr.sender_id = messages.receiver_id))
+  )
+);
+create policy snapin_messages_delete on public.messages
+for delete to authenticated using ((select auth.uid()) = sender_id);
+
+-- 9) Notifications are recipient-private. Sender notification inserts require accepted friendship.
+drop policy if exists "Users can view own notifications" on public.notifications;
+drop policy if exists "Users can update own notifications" on public.notifications;
+drop policy if exists "Users can delete own notifications" on public.notifications;
+drop policy if exists snapin_notifications_select on public.notifications;
+drop policy if exists snapin_notifications_insert on public.notifications;
+drop policy if exists snapin_notifications_update on public.notifications;
+drop policy if exists snapin_notifications_delete on public.notifications;
+create policy snapin_notifications_select on public.notifications
+for select to authenticated using ((select auth.uid()) = recipient_id);
+create policy snapin_notifications_insert on public.notifications
+for insert to authenticated
+with check (
+  sender_id = (select auth.uid()) and sender_id <> recipient_id
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = notifications.sender_id and fr.receiver_id = notifications.recipient_id)
+        or (fr.receiver_id = notifications.sender_id and fr.sender_id = notifications.recipient_id))
+  )
+);
+create policy snapin_notifications_update on public.notifications
+for update to authenticated
+using ((select auth.uid()) = recipient_id)
+with check ((select auth.uid()) = recipient_id);
+create policy snapin_notifications_delete on public.notifications
+for delete to authenticated using ((select auth.uid()) = recipient_id);
+
+-- 10) Location sharing: sender controls it; accepted recipient can read until expiry.
+drop policy if exists snapin_location_select on public.private_location_shares;
+drop policy if exists snapin_location_insert on public.private_location_shares;
+drop policy if exists snapin_location_update on public.private_location_shares;
+drop policy if exists snapin_location_delete on public.private_location_shares;
+create policy snapin_location_select on public.private_location_shares
+for select to authenticated
+using (
+  (select auth.uid()) = sender_id
+  or (
+    (select auth.uid()) = receiver_id and expires_at > now()
+    and exists (
+      select 1 from public.friend_requests fr
+      where fr.status = 'accepted'
+        and ((fr.sender_id = private_location_shares.sender_id and fr.receiver_id = private_location_shares.receiver_id)
+          or (fr.receiver_id = private_location_shares.sender_id and fr.sender_id = private_location_shares.receiver_id))
+    )
+  )
+);
+create policy snapin_location_insert on public.private_location_shares
+for insert to authenticated
+with check (
+  (select auth.uid()) = sender_id and sender_id <> receiver_id and expires_at > now()
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = private_location_shares.sender_id and fr.receiver_id = private_location_shares.receiver_id)
+        or (fr.receiver_id = private_location_shares.sender_id and fr.sender_id = private_location_shares.receiver_id))
+  )
+);
+create policy snapin_location_update on public.private_location_shares
+for update to authenticated
+using ((select auth.uid()) = sender_id)
+with check (
+  (select auth.uid()) = sender_id and sender_id <> receiver_id and expires_at > now()
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = private_location_shares.sender_id and fr.receiver_id = private_location_shares.receiver_id)
+        or (fr.receiver_id = private_location_shares.sender_id and fr.sender_id = private_location_shares.receiver_id))
+  )
+);
+create policy snapin_location_delete on public.private_location_shares
+for delete to authenticated using ((select auth.uid()) = sender_id);
+
+-- 11) Calls: participants only; calls/signals only between accepted friends.
+drop policy if exists snapin_call_sessions_select on public.call_sessions;
+drop policy if exists snapin_call_sessions_insert on public.call_sessions;
+drop policy if exists snapin_call_sessions_update on public.call_sessions;
+drop policy if exists snapin_call_sessions_delete on public.call_sessions;
+create policy snapin_call_sessions_select on public.call_sessions
+for select to authenticated
+using ((select auth.uid()) = caller_id or (select auth.uid()) = receiver_id);
+create policy snapin_call_sessions_insert on public.call_sessions
+for insert to authenticated
+with check (
+  (select auth.uid()) = caller_id and caller_id <> receiver_id
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and ((fr.sender_id = call_sessions.caller_id and fr.receiver_id = call_sessions.receiver_id)
+        or (fr.receiver_id = call_sessions.caller_id and fr.sender_id = call_sessions.receiver_id))
+  )
+);
+create policy snapin_call_sessions_update on public.call_sessions
+for update to authenticated
+using ((select auth.uid()) = caller_id or (select auth.uid()) = receiver_id)
+with check ((select auth.uid()) = caller_id or (select auth.uid()) = receiver_id);
+create policy snapin_call_sessions_delete on public.call_sessions
+for delete to authenticated
+using ((select auth.uid()) = caller_id or (select auth.uid()) = receiver_id);
+
+drop policy if exists snapin_call_signals_select on public.call_signals;
+drop policy if exists snapin_call_signals_insert on public.call_signals;
+drop policy if exists snapin_call_signals_delete on public.call_signals;
+create policy snapin_call_signals_select on public.call_signals
+for select to authenticated
+using (
+  exists (
+    select 1 from public.call_sessions cs
+    where cs.id = call_signals.call_id
+      and ((select auth.uid()) = cs.caller_id or (select auth.uid()) = cs.receiver_id)
+  )
+);
+create policy snapin_call_signals_insert on public.call_signals
+for insert to authenticated
+with check (
+  (select auth.uid()) = sender_id and receiver_id is not null and sender_id <> receiver_id
+  and exists (
+    select 1 from public.call_sessions cs
+    where cs.id = call_signals.call_id
+      and (
+        (cs.caller_id = call_signals.sender_id and cs.receiver_id = call_signals.receiver_id)
+        or (cs.receiver_id = call_signals.sender_id and cs.caller_id = call_signals.receiver_id)
+      )
+  )
+);
+create policy snapin_call_signals_delete on public.call_signals
+for delete to authenticated using ((select auth.uid()) = sender_id);
+
+-- 12) Private storage. Paths: <uid>/<file> for posts/profile media,
+-- messages/<uid>/<file> for message attachments.
 insert into storage.buckets (id, name, public)
-values ('snappin-media', 'snappin-media', true)
-on conflict (id) do update set public = true;
+values ('snappin-media', 'snappin-media', false)
+on conflict (id) do update set public = false;
 
 drop policy if exists snapin_media_read on storage.objects;
-create policy snapin_media_read
-  on storage.objects for select
-  using (bucket_id = 'snappin-media');
-
 drop policy if exists snapin_media_insert on storage.objects;
-create policy snapin_media_insert
-  on storage.objects for insert
-  with check (
-    bucket_id = 'snappin-media'
-    and auth.role() = 'authenticated'
-  );
-
 drop policy if exists snapin_media_update on storage.objects;
-create policy snapin_media_update
-  on storage.objects for update
-  using (
-    bucket_id = 'snappin-media'
-    and auth.role() = 'authenticated'
-  );
-
 drop policy if exists snapin_media_delete on storage.objects;
-create policy snapin_media_delete
-  on storage.objects for delete
-  using (
-    bucket_id = 'snappin-media'
-    and auth.role() = 'authenticated'
-  );
+create policy snapin_media_read on storage.objects
+for select to authenticated
+using (
+  bucket_id = 'snappin-media'
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or exists (
+      select 1 from public.posts p
+      join public.profiles pr on pr.id = p.user_id
+      where p.image_url = objects.name
+        and (
+          p.user_id = (select auth.uid())
+          or coalesce(pr.is_private, true) = false
+          or exists (
+            select 1 from public.friend_requests fr
+            where fr.status = 'accepted'
+              and ((fr.sender_id = (select auth.uid()) and fr.receiver_id = p.user_id)
+                or (fr.receiver_id = (select auth.uid()) and fr.sender_id = p.user_id))
+          )
+        )
+    )
+    or exists (
+      select 1 from public.messages m
+      where m.image_url = objects.name
+        and ((m.sender_id = (select auth.uid())) or (m.receiver_id = (select auth.uid())))
+    )
+  )
+);
+create policy snapin_media_insert on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'snappin-media'
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or ((storage.foldername(name))[1] = 'messages'
+        and (storage.foldername(name))[2] = (select auth.uid())::text)
+  )
+);
+create policy snapin_media_update on storage.objects
+for update to authenticated
+using (
+  bucket_id = 'snappin-media'
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or ((storage.foldername(name))[1] = 'messages'
+        and (storage.foldername(name))[2] = (select auth.uid())::text)
+  )
+)
+with check (
+  bucket_id = 'snappin-media'
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or ((storage.foldername(name))[1] = 'messages'
+        and (storage.foldername(name))[2] = (select auth.uid())::text)
+  )
+);
+create policy snapin_media_delete on storage.objects
+for delete to authenticated
+using (
+  bucket_id = 'snappin-media'
+  and (
+    (storage.foldername(name))[1] = (select auth.uid())::text
+    or ((storage.foldername(name))[1] = 'messages'
+        and (storage.foldername(name))[2] = (select auth.uid())::text)
+  )
+);
 
--- Enable Realtime publications where each table is not already enabled.
+-- 13) Realtime used by the app (all eight data tables).
 do $$
+declare t text;
 begin
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'messages'
-  ) then
-    alter publication supabase_realtime add table public.messages;
-  end;
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'call_sessions'
-  ) then
-    alter publication supabase_realtime add table public.call_sessions;
-  end;
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'call_signals'
-  ) then
-    alter publication supabase_realtime add table public.call_signals;
-  end;
-  if not exists (
-    select 1 from pg_publication_tables
-    where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'friend_requests'
-  ) then
-    alter publication supabase_realtime add table public.friend_requests;
-  end;
+  foreach t in array array[
+    'profiles','posts','friend_requests','private_location_shares',
+    'notifications','messages','call_sessions','call_signals'
+  ] loop
+    if not exists (
+      select 1 from pg_publication_tables
+      where pubname = 'supabase_realtime'
+        and schemaname = 'public'
+        and tablename = t
+    ) then
+      execute format('alter publication supabase_realtime add table public.%I', t);
+    end if;
+  end loop;
 end $$;
+
+-- 14) Profile RPC remains invoker-security and authenticated-only.
+create or replace function public.get_my_profile()
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $$
+  select to_jsonb(p)
+  from public.profiles as p
+  where p.id = (select auth.uid())
+  limit 1;
+$$;
+revoke all on function public.get_my_profile() from public, anon;
+grant execute on function public.get_my_profile() to authenticated;
+
+commit;
