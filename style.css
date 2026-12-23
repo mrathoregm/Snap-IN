@@ -2298,3 +2298,14 @@ body[data-theme="amoled"] .chat-sidebar{background:#030308}
 body[data-theme="amoled"] .message-area{background:#000}
 body[data-theme="male"] .app-logo,body[data-theme="male"] .brand-icon,body[data-theme="male"] .welcome-logo,body[data-theme="female"] .app-logo,body[data-theme="female"] .brand-icon,body[data-theme="female"] .welcome-logo,body[data-theme="kids"] .app-logo,body[data-theme="kids"] .brand-icon,body[data-theme="kids"] .welcome-logo,body[data-theme="amoled"] .app-logo,body[data-theme="amoled"] .brand-icon,body[data-theme="amoled"] .welcome-logo,body[data-theme="sapphire"] .app-logo,body[data-theme="sapphire"] .brand-icon,body[data-theme="sapphire"] .welcome-logo,body[data-theme="emerald"] .app-logo,body[data-theme="emerald"] .brand-icon,body[data-theme="emerald"] .welcome-logo,body[data-theme="ruby"] .app-logo,body[data-theme="ruby"] .brand-icon,body[data-theme="ruby"] .welcome-logo,body[data-theme="amethyst"] .app-logo,body[data-theme="amethyst"] .brand-icon,body[data-theme="amethyst"] .welcome-logo,body[data-theme="rainbow"] .app-logo,body[data-theme="rainbow"] .brand-icon,body[data-theme="rainbow"] .welcome-logo{background:linear-gradient(135deg,var(--wa-green),var(--wa-green-dark),#a855f7);box-shadow:0 0 22px color-mix(in srgb,var(--wa-green) 40%,transparent)}
 
+
+/* Premium animated home-screen backdrop and visible kids wallpaper */
+#splash-screen,#auth-screen,.welcome-panel{isolation:isolate;overflow:hidden}
+#splash-screen{background-color:#03030a!important;background-image:radial-gradient(ellipse at 50% 35%,rgba(91,52,180,.22),transparent 48%),radial-gradient(ellipse at 12% 85%,rgba(0,190,255,.12),transparent 42%),#03030a!important}
+#auth-screen{background-color:#03030a!important}
+.welcome-panel{background-color:#03030a!important}
+#snapin-theme-decoration{opacity:.76!important}
+#snapin-theme-decoration .theme-deco{opacity:.56!important;font-size:clamp(21px,3vw,42px)!important;filter:drop-shadow(0 0 13px var(--wa-green)) drop-shadow(0 0 23px #8b5cf6)!important}
+body[data-theme="kids"] #snapin-theme-decoration{opacity:.96!important}
+body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!important;font-size:clamp(27px,4.4vw,52px)!important;filter:drop-shadow(0 0 14px #ffd447) drop-shadow(0 0 24px #ff66c4)!important}
+@media(max-width:600px){#snapin-theme-decoration{opacity:.68!important}#snapin-theme-decoration .theme-deco{opacity:.48!important}body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.68!important}}
