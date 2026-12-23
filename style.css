@@ -2137,3 +2137,11 @@ img.my-avatar { object-fit: cover; }
 .voice-record-btn.recording { color:#fff; background:#c62828; border-radius:50%; animation:snapin-record-pulse 1s infinite; }
 @keyframes snapin-wave { from { transform:scaleY(.45); } to { transform:scaleY(1.2); } }
 @media (max-width:520px) { .composer { gap:6px; padding:9px 10px; } .composer-icon { width:35px; height:38px; } .voice-recording-panel { gap:7px; padding:8px 10px; } .voice-preview-audio { width:min(150px,38vw); } }
+
+
+/* Live online / last-seen indicators */
+.chat-presence-label { display:inline-flex; align-items:center; justify-content:flex-end; gap:5px; white-space:nowrap; }
+.chat-presence-label.is-online, #active-chat-status.is-online { color:#22c55e !important; opacity:1; font-weight:700; }
+.presence-dot { display:inline-block; width:7px; height:7px; min-width:7px; border-radius:50%; background:#22c55e; box-shadow:0 0 0 3px rgba(34,197,94,.14); vertical-align:middle; }
+#active-chat-status.is-online { display:flex !important; align-items:center; gap:7px; }
+.presence-online-text { color:#22c55e; }
