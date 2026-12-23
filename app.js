@@ -1770,8 +1770,14 @@ async function refreshChatRetentionMenu(friendId){
    .or("and(user_id.eq."+currentUser.id+",friend_id.eq."+friendId+"),and(user_id.eq."+friendId+",friend_id.eq."+currentUser.id+")");
   if(error)throw error;if(activeConversationFriendId!==friendId)return;
   const rows=data||[],mine=rows.find(r=>r.user_id===currentUser.id),theirs=rows.find(r=>r.user_id===friendId);
-  let label=mine?.keep_forever?"Kept indefinitely":mine?.retention_days?"Auto-delete: "+(mine.retention_days===180?"6 months":mine.retention_days+" days"):"Auto-delete: 30 days";
-  if(theirs?.keep_forever)label+=" · Friend keeps chat";if(status)status.textContent=label;
+  const mineDays=mine?.keep_forever?Infinity:(mine?.retention_days||30);
+  const theirDays=theirs?.keep_forever?Infinity:(theirs?.retention_days||30);
+  const effectiveDays=Math.max(mineDays,theirDays);
+  const prettyDays=effectiveDays===Infinity?"indefinitely":effectiveDays===180?"6 months":effectiveDays+" days";
+  let label=mine?.keep_forever?"Kept indefinitely":"Your setting: "+(mine?.retention_days?(mine.retention_days===180?"6 months":mine.retention_days+" days"):"30 days");
+  if(theirs?.keep_forever&&!mine?.keep_forever)label+=" · Friend keeps indefinitely";
+  else if(!mine?.keep_forever&&effectiveDays>mineDays)label+=" · Chat retained at least "+prettyDays+" by the other setting";
+  if(status)status.textContent=label;
   menu.querySelectorAll("[data-chat-retention]").forEach(b=>{const v=b.dataset.chatRetention;const selected=v==="keep"?!!mine?.keep_forever:v==="default"?!mine:!mine?.keep_forever&&Number(v)===Number(mine?.retention_days);b.classList.toggle("selected",selected);b.setAttribute("aria-pressed",String(selected));});
  }catch(e){console.warn("Chat retention status unavailable",e);if(status)status.textContent="Retention status unavailable";}
 }
