@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.20";
+const APP_BUILD_VERSION = "2026.12.24.10";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -2250,7 +2250,12 @@ let isSendingMessage = false;
 const CHAT_EMOJIS = ["😀","😃","😄","😁","😆","😅","😂","🤣","😊","🙂","😉","😍","🥰","😘","😎","🤩","🥳","😭","😢","😡","👍","👎","👏","🙏","❤️","💙","💚","🔥","✨","🎉","🤝","💯","🌹","🌟","😇","🤔","🙌","💪","🤗","😴","🤤","😋","😜","🤪","😱","🤐","😷","🤒","🤧","🐱","🐶","🌈","☀️","🌙"];
 const emojiPicker = $("emoji-picker");
 if (emojiPicker) emojiPicker.innerHTML = CHAT_EMOJIS.map(emoji => `<button type="button" data-insert-emoji="${emoji}" aria-label="Insert ${emoji}">${emoji}</button>`).join("");
-$("emoji-picker-btn")?.addEventListener("click", () => emojiPicker?.classList.toggle("hidden"));
+$("emoji-picker-btn")?.addEventListener("click", () => {
+  const willOpen = !!emojiPicker?.classList.contains("hidden");
+  document.getElementById("snapin-keyboard-panel")?.classList.add("hidden");
+  if (willOpen) $("message-input")?.blur();
+  emojiPicker?.classList.toggle("hidden", !willOpen);
+});
 emojiPicker?.addEventListener("click", event => {
   const button = event.target.closest("[data-insert-emoji]");
   if (!button) return;
@@ -2267,6 +2272,125 @@ emojiPicker?.addEventListener("click", event => {
   const composer = document.querySelector(".composer");
   const menu = $("settings-menu");
   if (!input || !composer) return;
+  const mount = $("snapin-keyboard-mount");
+  if (!mount) return;
+  const panel = document.createElement("div");
+  panel.id = "snapin-keyboard-panel";
+  panel.className = "snapin-keyboard hidden";
+  panel.setAttribute("aria-label", "Snap IN keyboard");
+  const toolbar = document.createElement("div");
+  toolbar.className = "snapin-kb-toolbar";
+  toolbar.innerHTML = '<div class="snapin-kb-tabs"><button type="button" data-kb-tab="keys">Keys</button><button type="button" data-kb-tab="emoji">Emoji</button><button type="button" data-kb-tab="stickers">Stickers</button><button type="button" data-kb-tab="gif">GIF</button></div><button type="button" data-kb-hide aria-label="Hide keyboard">⌄</button>';
+  const content = document.createElement("div");
+  content.className = "snapin-kb-content";
+  panel.append(toolbar, content);
+  mount.replaceChildren(panel);
+
+  function isMobileKeyboardDevice() {
+    return window.matchMedia("(max-width: 800px)").matches ||
+      ("ontouchstart" in window && navigator.maxTouchPoints > 0);
+  }
+  function placeText(value) {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.setRangeText(String(value), start, end, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus({ preventScroll: true });
+  }
+  function eraseOne() {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    if (start !== end) input.setRangeText("", start, end, "end");
+    else if (start > 0) input.setRangeText("", start - 1, start, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus({ preventScroll: true });
+  }
+  function makeKey(label, insert, className = "snapin-kb-key") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = className;
+    button.textContent = label;
+    if (insert !== null) button.dataset.kbInsert = insert;
+    return button;
+  }
+  function renderKeys() {
+    content.innerHTML = "";
+    const rows = document.createElement("div");
+    rows.className = "snapin-kb-keyrows";
+    ["qwertyuiop", "asdfghjkl", "zxcvbnm"].forEach((letters, rowIndex) => {
+      const row = document.createElement("div");
+      row.className = "snapin-kb-keyrow";
+      if (rowIndex === 2) {
+        const shift = makeKey("⇧", null, "snapin-kb-special");
+        shift.dataset.kbAction = "shift";
+        row.appendChild(shift);
+      }
+      [...letters].forEach(letter => {
+        const key = makeKey(shiftOn ? letter.toUpperCase() : letter, null);
+        key.dataset.kbLetter = letter;
+        row.appendChild(key);
+      });
+      if (rowIndex === 2) {
+        const back = makeKey("⌫", null, "snapin-kb-special");
+        back.dataset.kbAction = "backspace";
+        row.appendChild(back);
+      }
+      rows.appendChild(row);
+    });
+    const bottom = document.createElement("div");
+    bottom.className = "snapin-kb-keyrow snapin-kb-bottomrow";
+    const symbols = makeKey("?123", null, "snapin-kb-special");
+    symbols.dataset.kbAction = "numbers";
+    bottom.appendChild(symbols);
+    bottom.appendChild(makeKey(",", ",", "snapin-kb-special"));
+    bottom.appendChild(makeKey("English (US)", " ", "snapin-kb-space"));
+    bottom.appendChild(makeKey(".", ".", "snapin-kb-special"));
+    const enter = makeKey("↵", null, "snapin-kb-special");
+    enter.dataset.kbAction = "enter";
+    bottom.appendChild(enter);
+    rows.appendChild(bottom);
+    content.appendChild(rows);
+  }
+  function showTab(tabName) {
+    activeTab = tabName;
+    toolbar.querySelectorAll("[data-kb-tab]").forEach(button =>
+      button.classList.toggle("active", button.dataset.kbTab === tabName)
+    );
+    if (tabName === "keys") {
+      renderKeys();
+    } else if (tabName === "emoji") {
+      content.innerHTML = '<div class="snapin-kb-emoji-grid" aria-label="Emoji list"></div>';
+      const grid = content.firstElementChild;
+      CHAT_EMOJIS.concat(["🫶","🫡","🫠","🥹","🤍","🩷","🩵","🩶","🖤","💜","💛","🧡","💔","💐","🌻","🌺","🍀","⚽","🏏","🎂","🎁","🚀","⭐"]).forEach(emoji => {
+        const button = document.createElement("button");
+        button.type = "button"; button.dataset.kbInsert = emoji; button.textContent = emoji;
+        grid.appendChild(button);
+      });
+    } else if (tabName === "stickers") {
+      content.innerHTML = '<div class="snapin-kb-sticker-grid" aria-label="Sticker collection"></div>';
+      const grid = content.firstElementChild;
+      ["😂","🥰","😍","😎","🤩","🥳","😭","😡","🤔","🙄","😴","🤗","👍","👏","🙏","❤️","💖","🔥","✨","🎉","🌹","💯","🐱","🐼","🦄","🚀","👑","💎","🫶","🤝","😇","🤪"].forEach(sticker => {
+        const button = document.createElement("button");
+        button.type = "button"; button.dataset.kbInsert = sticker; button.textContent = sticker;
+        grid.appendChild(button);
+      });
+    } else {
+      content.innerHTML = '<div class="snapin-kb-gif-info"><strong>GIF</strong><p>GIF search is not connected yet.</p></div>';
+    }
+  }
+  function hideKeyboard() {
+    panel.classList.add("hidden");
+    input.blur();
+  }
+  function updateInputMode() {
+    if (isMobileKeyboardDevice()) {
+      input.setAttribute("inputmode", "none");
+    } else {
+      input.setAttribute("inputmode", "text");
+      panel.classList.add("hidden");
+    }
+  }
+
 
   const styles = {
     normal: { label: "Normal", convert: value => value },
@@ -2295,6 +2419,13 @@ emojiPicker?.addEventListener("click", event => {
   glideSuggestions.setAttribute("aria-live", "polite");
   panel.insertBefore(glideSuggestions, content);
 
+  input.addEventListener("focus", () => {
+    if (isMobileKeyboardDevice()) {
+      emojiPicker?.classList.add("hidden");
+      panel.classList.remove("hidden");
+      showTab("keys");
+    }
+  });
   function getGlideKeyCenters() {
     const panelRect = panel.getBoundingClientRect();
     const map = {};
@@ -2454,8 +2585,26 @@ emojiPicker?.addEventListener("click", event => {
     if (action === "period") placeText(".");
     if (action === "enter") sendMessage();
     if (action === "backspace") eraseOne();
-    if (action === "numbers") {
-      content.innerHTML = '<div class="snapin-kb-keyrows"><div class="snapin-kb-keyrow">' + [..."1234567890"].map(v => `<button class="snapin-kb-key" type="button" data-kb-insert="${v}">${v}</button>`).join("") + '</div><div class="snapin-kb-keyrow">' + [..."@#$%&-*+()"].map(v => `<button class="snapin-kb-key" type="button" data-kb-insert="${v}">${v}</button>`).join("") + '</div><button type="button" data-kb-tab="keys" class="snapin-kb-special">ABC</button></div>';
+    if (action === "numbers" || action === "moreSymbols") {
+      const pageTwo = action === "moreSymbols";
+      content.innerHTML = "";
+      const rows = document.createElement("div"); rows.className = "snapin-kb-keyrows";
+      const symbolRows = pageTwo
+        ? ["~`|•√π÷×¶∆","£€¥¢^°={}\\\\","%©®™✓[]<>"]
+        : ["1234567890","@#$%&-*+()","?!:;'\" ,./"];
+      symbolRows.forEach(chars => {
+        const row = document.createElement("div"); row.className = "snapin-kb-keyrow";
+        [...chars].forEach(ch => row.appendChild(makeKey(ch, ch)));
+        rows.appendChild(row);
+      });
+      const bottom = document.createElement("div"); bottom.className = "snapin-kb-keyrow snapin-kb-bottomrow";
+      const abc = makeKey("ABC", null, "snapin-kb-special"); abc.dataset.kbTab = "keys"; bottom.appendChild(abc);
+      const more = makeKey(pageTwo ? "?123" : "=\\<", null, "snapin-kb-special"); more.dataset.kbAction = pageTwo ? "numbers" : "moreSymbols"; bottom.appendChild(more);
+      bottom.appendChild(makeKey(",", ",", "snapin-kb-special"));
+      bottom.appendChild(makeKey("Space", " ", "snapin-kb-space"));
+      bottom.appendChild(makeKey(".", ".", "snapin-kb-special"));
+      const enter = makeKey("↵", null, "snapin-kb-special"); enter.dataset.kbAction = "enter"; bottom.appendChild(enter);
+      rows.appendChild(bottom); content.appendChild(rows);
     }
   });
 
