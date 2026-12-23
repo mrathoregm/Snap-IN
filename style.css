@@ -2382,7 +2382,7 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
 /* Snap IN opening mark: quick, theme-aware entrance; never delays app startup */
 #splash-screen .app-logo{
   position:relative;
-  animation:snapin-logo-intro 1.25s cubic-bezier(.2,.8,.2,1) both;
+  animation:snapin-logo-intro 1.45s cubic-bezier(.2,.8,.2,1) both;
   will-change:transform,opacity,filter;
 }
 #splash-screen .app-logo::after{
@@ -2392,7 +2392,7 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
   border:2px solid color-mix(in srgb,var(--wa-green) 62%,transparent);
   border-radius:27px;
   opacity:0;
-  animation:snapin-logo-aura 1.25s ease-out both;
+  animation:snapin-logo-aura 1.45s ease-out both;
   pointer-events:none;
 }
 #splash-screen .splash-content h1,
@@ -2420,3 +2420,7 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
     animation:none!important;will-change:auto
   }
 }
+
+/* Splash timing: keep the intro visible while the app initializes. */
+#splash-screen .splash-content{animation:snapin-wordmark-intro .7s ease-out both}
+#splash-screen .app-logo{transform-origin:50% 50%;}
