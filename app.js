@@ -218,10 +218,6 @@ let incomingCallSession = null;
 let customProfileDetails = [];
 let clearProfileAvatar = false;
 let profilePreviewObjectUrl = null;
-let messageImageUpload = null;
-let messageMediaType = null;
-let messageAllowSave = true;
-let messageAllowScreenshot = true;
 let outgoingCallTimeout = null;
 let pendingIceCandidates = [];
 let messageActionTarget = null;
@@ -229,12 +225,6 @@ let messageActionMenu = null;
 let messageLongPressTimer = null;
 let messageLoadToken = 0;
 let activeMessages = [];
-let voiceRecorder = null;
-let voiceChunks = [];
-let voiceRecording = false;
-let voiceRecordingStartedAt = 0;
-let voiceTimerInterval = null;
-let pendingVoiceObjectUrl = null;
 let callScreenStream = null;
 let callCameraFacing = 'user';
 let callMicMuted = false;
@@ -2752,7 +2742,7 @@ $("send-message-btn")?.addEventListener("click", sendMessage);
 $("message-input")?.addEventListener("input", () => {
   sendTypingState(true);
   const send = $("send-message-btn");
-  if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
+  if (send) send.disabled = !($("message-input")?.value.trim());
 });
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
@@ -2761,197 +2751,7 @@ $("message-input")?.addEventListener("keydown", event => {
   }
 });
 
-$("attach-message-image-btn")?.addEventListener("click", () => {
-  $("message-image-input")?.click();
-});
 
-$("message-image-input")?.addEventListener("change", event => {
-  const file = event.target.files?.[0];
-  if (!file) return;
-  const isImage = ["image/jpeg","image/png","image/webp"].includes(file.type);
-  const isVideo = ["video/mp4","video/webm","video/quicktime"].includes(file.type);
-  if (!isImage && !isVideo) {
-    showMessage("Choose an image or video file.");
-    event.target.value = "";
-    return;
-  }
-  if (file.size > 50 * 1024 * 1024) {
-    showMessage("Media must be 50 MB or smaller.");
-    event.target.value = "";
-    return;
-  }
-  messageImageUpload = file;
-  messageMediaType = isVideo ? "video" : "image";
-  messageAllowSave = $("media-allow-save")?.checked !== false;
-  messageAllowScreenshot = $("media-allow-screenshot")?.checked !== false;
-  $("media-permission-panel")?.classList.remove("hidden");
-  const status = $("message-upload-status");
-  if (status) {
-    status.classList.remove("hidden");
-    status.textContent = `${isVideo ? "Video" : "Photo"} ready · ${formatMediaBytes(file.size)} · permissions set by you`;
-  }
-  const send = $("send-message-btn");
-  if (send) send.disabled = false;
-});
-$("media-allow-save")?.addEventListener("change", event => { messageAllowSave = !!event.target.checked; });
-$("media-allow-screenshot")?.addEventListener("change", event => {
-  messageAllowScreenshot = !!event.target.checked;
-  if (!messageAllowScreenshot) showMessage("Note: web browsers cannot reliably block Android or system screenshots.");
-});
-function formatMediaBytes(bytes) {
-  if (bytes < 1024) return bytes + " B";
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + " KB";
-  return (bytes / (1024 * 1024)).toFixed(2) + " MB";
-}
-function showMediaUploadProgress(file, loaded, total) {
-  const box = $("message-upload-status");
-  if (!box) return;
-  const percent = total ? Math.min(100, Math.round(loaded / total * 100)) : 0;
-  box.classList.remove("hidden");
-  box.innerHTML = `Uploading ${escapeHTML(file.name)} · ${formatMediaBytes(loaded)} / ${formatMediaBytes(total || file.size)} (${percent}%)<div class="message-upload-track"><span style="width:${percent}%"></span></div>`;
-}
-async function uploadMessageFileWithProgress(file, path) {
-  const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
-  if (sessionError || !sessionData?.session?.access_token) throw sessionError || new Error("Please sign in again.");
-  const encodedPath = path.split("/").map(encodeURIComponent).join("/");
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", `${SUPABASE_URL}/storage/v1/object/snappin-media/${encodedPath}`);
-    xhr.setRequestHeader("apikey", SUPABASE_ANON_KEY);
-    xhr.setRequestHeader("Authorization", `Bearer ${sessionData.session.access_token}`);
-    xhr.setRequestHeader("Content-Type", file.type || "application/octet-stream");
-    xhr.setRequestHeader("x-upsert", "false");
-    xhr.upload.onprogress = event => showMediaUploadProgress(file, event.loaded, event.total || file.size);
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve();
-      else {
-        let detail = xhr.responseText;
-        try { detail = JSON.parse(xhr.responseText).message || detail; } catch {}
-        reject(new Error(detail || `Upload failed (${xhr.status})`));
-      }
-    };
-    xhr.onerror = () => reject(new Error("Network error during media upload."));
-    xhr.onabort = () => reject(new Error("Media upload cancelled."));
-    xhr.send(file);
-  });
-}
-
-function formatVoiceDuration(milliseconds) {
-  const total = Math.max(0, Math.floor(milliseconds / 1000));
-  return String(Math.floor(total / 60)).padStart(2, "0") + ":" + String(total % 60).padStart(2, "0");
-}
-function updateVoiceTimer() {
-  const status = $("voice-record-status");
-  if (status && voiceRecordingStartedAt) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
-}
-function resetVoiceComposer() {
-  if (voiceTimerInterval) clearInterval(voiceTimerInterval);
-  voiceTimerInterval = null;
-  voiceRecordingStartedAt = 0;
-  voiceRecording = false;
-  voiceChunks = [];
-  if (pendingVoiceObjectUrl) URL.revokeObjectURL(pendingVoiceObjectUrl);
-  pendingVoiceObjectUrl = null;
-  window.pendingVoiceMessage = null;
-  const panel = $("voice-recording-panel");
-  const status = $("voice-record-status");
-  const preview = $("voice-preview-audio");
-  const button = $("voice-record-btn");
-  panel?.classList.add("hidden");
-  if (status) status.textContent = "";
-  if (preview) { preview.pause(); preview.removeAttribute("src"); preview.load(); }
-  if (button) {
-    button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>';
-    button.classList.remove("recording");
-    button.setAttribute("aria-label", "Record voice message");
-    button.title = "Record voice message";
-  }
-}
-function cancelVoiceRecording() {
-  if (voiceRecorder && voiceRecorder.state !== "inactive") {
-    const recorder = voiceRecorder;
-    recorder.onstop = () => {
-      recorder.stream.getTracks().forEach(track => track.stop());
-      if (voiceRecorder === recorder) voiceRecorder = null;
-    };
-    recorder.stop();
-  }
-  resetVoiceComposer();
-  const send = $("send-message-btn");
-  if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload);
-}
-async function toggleVoiceRecording() {
-  const button = $("voice-record-btn");
-  const panel = $("voice-recording-panel");
-  const status = $("voice-record-status");
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-    showMessage("Voice recording is not supported in this browser. Use the latest Chrome over HTTPS.");
-    return;
-  }
-  if (voiceRecording && voiceRecorder) {
-    voiceRecorder.stop();
-    voiceRecording = false;
-    if (voiceTimerInterval) clearInterval(voiceTimerInterval);
-    voiceTimerInterval = null;
-    if (button) {
-      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>';
-      button.classList.remove("recording");
-      button.setAttribute("aria-label", "Record voice message");
-    }
-    if (status) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
-    return;
-  }
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
-      ? "audio/webm;codecs=opus"
-      : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
-    voiceChunks = [];
-    voiceRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-    voiceRecorder.ondataavailable = event => { if (event.data?.size) voiceChunks.push(event.data); };
-    voiceRecorder.onerror = event => {
-      console.error("Voice recorder error:", event.error);
-      stream.getTracks().forEach(track => track.stop());
-      resetVoiceComposer();
-      showMessage("Voice recording failed. Check microphone permission.");
-    };
-    voiceRecorder.onstop = () => {
-      const type = voiceRecorder?.mimeType || mimeType || "audio/webm";
-      const blob = new Blob(voiceChunks, { type });
-      stream.getTracks().forEach(track => track.stop());
-      voiceChunks = [];
-      voiceRecorder = null;
-      if (!blob.size) { resetVoiceComposer(); return; }
-      const extension = type.includes("mp4") ? "m4a" : "webm";
-      window.pendingVoiceMessage = new File([blob], `voice-${Date.now()}.${extension}`, { type });
-      if (pendingVoiceObjectUrl) URL.revokeObjectURL(pendingVoiceObjectUrl);
-      pendingVoiceObjectUrl = URL.createObjectURL(blob);
-      const preview = $("voice-preview-audio");
-      if (preview) preview.src = pendingVoiceObjectUrl;
-      if (panel) panel.classList.remove("hidden");
-      if (status) status.textContent = formatVoiceDuration(Date.now() - voiceRecordingStartedAt);
-      const send = $("send-message-btn");
-      if (send) send.disabled = false;
-    };
-    voiceRecordingStartedAt = Date.now();
-    voiceRecorder.start(250);
-    voiceRecording = true;
-    if (panel) panel.classList.remove("hidden");
-    if (status) status.textContent = "00:00";
-    if (button) {
-      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
-      button.classList.add("recording");
-      button.setAttribute("aria-label", "Stop recording");
-      button.title = "Stop recording";
-    }
-    voiceTimerInterval = setInterval(updateVoiceTimer, 250);
-  } catch (error) {
-    console.error("Microphone permission failed:", error);
-    showMessage("Could not access microphone. Allow microphone permission for Snap IN.");
-  }
-}
-$("voice-record-btn")?.addEventListener("click", toggleVoiceRecording);
-$("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
 
 
 async function sendMessage() {
