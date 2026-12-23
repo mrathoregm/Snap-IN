@@ -2042,9 +2042,24 @@ async function startPresenceTracking() {
   });
   realtimeChannels.push(presenceChannel);
   presenceChannel
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "profiles" }, payload => {
+      const profile = payload.new;
+      const friend = currentFriends.find(item => item.id === profile.id);
+      if (!friend) return;
+      friend.is_online = presenceUserIds.has(friend.id);
+      friend.last_seen_at = profile.last_seen_at || friend.last_seen_at;
+      renderChatList();
+      updateConversationStatus();
+    })
     .on("presence", { event: "sync" }, () => {
       const state = presenceChannel.presenceState();
-      presenceUserIds = new Set(Object.values(state).flat().map(item => item.user_id).filter(Boolean));
+      const nextOnlineIds = new Set(Object.values(state).flat().map(item => item.user_id).filter(Boolean));
+      const justWentOffline = [...presenceUserIds].filter(id => !nextOnlineIds.has(id));
+      justWentOffline.forEach(id => {
+        const friend = currentFriends.find(item => item.id === id);
+        if (friend) friend.last_seen_at = new Date().toISOString();
+      });
+      presenceUserIds = nextOnlineIds;
       currentFriends.forEach(friend => { friend.is_online = presenceUserIds.has(friend.id); });
       renderChatList();
       updateConversationStatus();
