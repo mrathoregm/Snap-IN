@@ -99,20 +99,28 @@ create table if not exists public.call_signals (
 );
 
 -- Location upsert in app.js depends on this unique pair.
-create unique index if not exists private_location_shares_sender_receiver_uidx
-  on public.private_location_shares(sender_id, receiver_id);
 
 create index if not exists posts_created_at_idx on public.posts(created_at desc);
 create index if not exists friend_requests_receiver_status_idx
   on public.friend_requests(receiver_id, status);
-create index if not exists messages_pair_created_idx
-  on public.messages(sender_id, receiver_id, created_at desc);
 create index if not exists call_sessions_participants_created_idx
   on public.call_sessions(caller_id, receiver_id, created_at desc);
 create index if not exists call_signals_call_created_idx
   on public.call_signals(call_id, created_at);
 create index if not exists notifications_recipient_created_idx
   on public.notifications(recipient_id, created_at desc);
+create index if not exists call_sessions_receiver_created_idx
+  on public.call_sessions(receiver_id, created_at desc);
+create index if not exists call_signals_sender_created_idx
+  on public.call_signals(sender_id, created_at desc);
+create index if not exists call_signals_receiver_created_idx
+  on public.call_signals(receiver_id, created_at desc);
+create index if not exists notifications_sender_created_idx
+  on public.notifications(sender_id, created_at desc);
+create index if not exists posts_user_created_idx
+  on public.posts(user_id, created_at desc);
+create index if not exists private_location_shares_receiver_expiry_idx
+  on public.private_location_shares(receiver_id, expires_at);
 
 -- 3) Enable RLS on every app table.
 alter table public.profiles enable row level security;
