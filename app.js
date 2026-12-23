@@ -1371,6 +1371,8 @@ async function openConversation(friendId) {
   if (!friend) return;
 
   activeConversationFriendId = friendId;
+  pendingReplyTo = null;
+  $("message-reply-preview")?.remove();
 
   const nameElement = $("active-chat-name");
   const avatarElement = $("active-chat-avatar");
