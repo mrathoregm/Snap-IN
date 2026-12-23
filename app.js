@@ -114,6 +114,15 @@ let pendingIceCandidates = [];
 let messageActionTarget = null;
 let messageActionMenu = null;
 let messageLongPressTimer = null;
+let voiceRecorder = null;
+let voiceChunks = [];
+let voiceRecording = false;
+let callScreenStream = null;
+let callCameraFacing = 'user';
+let callMicMuted = false;
+let callCameraEnabled = true;
+let callSpeakerEnabled = true;
+let remoteAudioElement = null;
 
 /* 4. GENERAL HELPERS */
 
@@ -1425,12 +1434,22 @@ async function renderMessages(messages) {
       }
       if (imageUrl) imageHTML = `<img class="message-image" src="${escapeHTML(imageUrl)}" alt="Message image">`;
     }
+    let audioHTML = "";
+    if (message.audio_url) {
+      let audioUrl = message.audio_url;
+      if (!audioUrl.startsWith("https://") && !audioUrl.startsWith("http://")) {
+        const { data: signedAudio } = await supabaseClient.storage.from("snappin-media").createSignedUrl(audioUrl, 3600);
+        audioUrl = signedAudio?.signedUrl || "";
+      }
+      if (audioUrl) audioHTML = `<audio class="message-audio" controls preload="metadata" src="${escapeHTML(audioUrl)}"></audio>`;
+    }
     html += `
       <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
         <div class="message-bubble">
           ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
           ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
           ${imageHTML}
+          ${audioHTML}
           <time>${escapeHTML(formatDate(message.created_at))}${message.edited_at ? " · edited" : ""}</time>
         </div>
       </div>`;
@@ -1639,6 +1658,58 @@ $("message-image-input")?.addEventListener("change", event => {
   showMessage("Image ready. Add text if needed, then send.");
 });
 
+async function toggleVoiceRecording() {
+  const button = $("voice-record-btn");
+  const status = $("voice-record-status");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    showMessage("Voice recording is not supported in this browser. Use the latest Chrome over HTTPS.");
+    return;
+  }
+  if (voiceRecording && voiceRecorder) {
+    voiceRecorder.stop();
+    voiceRecording = false;
+    if (button) { button.textContent = "🎙"; button.classList.remove("recording"); }
+    if (status) status.textContent = "Preparing voice message…";
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mimeType = MediaRecorder.isTypeSupported("audio/webm;codecs=opus")
+      ? "audio/webm;codecs=opus"
+      : (MediaRecorder.isTypeSupported("audio/mp4") ? "audio/mp4" : "");
+    voiceChunks = [];
+    voiceRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    voiceRecorder.ondataavailable = event => {
+      if (event.data?.size) voiceChunks.push(event.data);
+    };
+    voiceRecorder.onerror = event => {
+      console.error("Voice recorder error:", event.error);
+      showMessage("Voice recording failed. Check microphone permission.");
+    };
+    voiceRecorder.onstop = () => {
+      const type = voiceRecorder?.mimeType || "audio/webm";
+      const blob = new Blob(voiceChunks, { type });
+      stream.getTracks().forEach(track => track.stop());
+      voiceChunks = [];
+      voiceRecorder = null;
+      if (blob.size) {
+        window.pendingVoiceMessage = new File([blob], `voice-${Date.now()}.webm`, { type });
+        if (status) status.textContent = "Voice ready — press Send.";
+        const send = $("send-message-btn");
+        if (send) send.disabled = false;
+      } else if (status) status.textContent = "";
+    };
+    voiceRecorder.start();
+    voiceRecording = true;
+    if (button) { button.textContent = "■"; button.classList.add("recording"); }
+    if (status) status.textContent = "Recording… tap ■ to stop";
+  } catch (error) {
+    console.error("Microphone permission failed:", error);
+    showMessage("Could not access microphone. Allow microphone permission for Snap IN.");
+  }
+}
+$("voice-record-btn")?.addEventListener("click", toggleVoiceRecording);
+
 async function sendMessage() {
   if (!currentUser || !activeConversationFriendId) {
     showMessage("Open a conversation first.");
@@ -1650,8 +1721,9 @@ async function sendMessage() {
   const input = $("message-input");
   const content = input?.value.trim() || "";
   const file = messageImageUpload;
+  const audioFile = window.pendingVoiceMessage || null;
 
-  if (!content && !file) return;
+  if (!content && !file && !audioFile) return;
 
   isSendingMessage = true;
   const sendButton = $("send-message-btn");
@@ -1660,6 +1732,7 @@ async function sendMessage() {
   }
 
   let imagePath = null;
+  let audioPath = null;
 
   try {
     if (file) {
@@ -1680,19 +1753,30 @@ async function sendMessage() {
       imagePath = `messages/${imagePath}`;
     }
 
+    if (audioFile) {
+      const extension = audioFile.type.includes("mp4") ? "m4a" : "webm";
+      audioPath = `messages/${currentUser.id}/voice_${Date.now()}.${extension}`;
+      const { error: audioUploadError } = await supabaseClient.storage
+        .from("snappin-media")
+        .upload(audioPath, audioFile, { contentType: audioFile.type || "audio/webm", upsert: false });
+      if (audioUploadError) throw audioUploadError;
+    }
+
     const { error } = await supabaseClient
       .from("messages")
       .insert({
         sender_id: currentUser.id,
         receiver_id: activeConversationFriendId,
         content,
-        image_url: imagePath
+        image_url: imagePath,
+        audio_url: audioPath
       });
 
     if (error) throw error;
 
     if (input) input.value = "";
     messageImageUpload = null;
+    window.pendingVoiceMessage = null;
     if ($("message-image-input")) {
       $("message-image-input").value = "";
     }
@@ -2327,7 +2411,8 @@ muteBtn?.addEventListener("click", () => {
   audioTracks.forEach(track => {
     track.enabled = nextMuted;
   });
-  muteBtn.textContent = nextMuted ? "Mute" : "Unmute";
+  callMicMuted = !nextMuted;
+  muteBtn.textContent = nextMuted ? "🎙 Unmute" : "🔇 Muted";
 });
 
 async function endCurrentCall(updateStatus = true) {
@@ -2369,6 +2454,17 @@ async function endCurrentCall(updateStatus = true) {
 
   if (localVideo) localVideo.srcObject = null;
   if (remoteVideo) remoteVideo.srcObject = null;
+  const remoteAudio = $("remote-audio");
+  if (remoteAudio) remoteAudio.srcObject = null;
+  if (callScreenStream) {
+    callScreenStream.getTracks().forEach(track => track.stop());
+    callScreenStream = null;
+  }
+  const screenButton = $("share-screen-btn");
+  if (screenButton) screenButton.textContent = "▣ Share";
+  callMicMuted = false;
+  callCameraEnabled = true;
+  callSpeakerEnabled = true;
 
   activeCall = null;
   incomingCallSession = null;
@@ -2416,15 +2512,76 @@ $("camera-toggle-btn")?.addEventListener("click", () => {
   videoTracks.forEach(track => {
     track.enabled = nextEnabled;
   });
+  callCameraEnabled = nextEnabled;
   $("camera-toggle-btn").textContent =
-    nextEnabled ? "Camera Off" : "Camera On";
+    nextEnabled ? "📷 Camera" : "🚫 Camera Off";
 });
+
+$("switch-call-camera-btn")?.addEventListener("click", async () => {
+  if (!localMediaStream || activeCall?.call_type !== "video") return;
+  try {
+    callCameraFacing = callCameraFacing === "user" ? "environment" : "user";
+    const replacement = await navigator.mediaDevices.getUserMedia({
+      audio: false, video: { facingMode: { ideal: callCameraFacing } }
+    });
+    const nextTrack = replacement.getVideoTracks()[0];
+    const sender = peerConnection?.getSenders().find(item => item.track?.kind === "video");
+    if (sender && nextTrack) await sender.replaceTrack(nextTrack);
+    localMediaStream.getVideoTracks().forEach(track => track.stop());
+    const audioTracks = localMediaStream.getAudioTracks();
+    localMediaStream = new MediaStream([...audioTracks, nextTrack].filter(Boolean));
+    if (localVideo) localVideo.srcObject = localMediaStream;
+  } catch (error) {
+    console.error("Camera switch failed:", error);
+    showMessage("Could not switch camera on this device.");
+  }
+});
+
+$("share-screen-btn")?.addEventListener("click", async () => {
+  if (!peerConnection || !navigator.mediaDevices?.getDisplayMedia) {
+    showMessage("Screen sharing is not supported in this browser.");
+    return;
+  }
+  try {
+    if (callScreenStream) {
+      callScreenStream.getTracks().forEach(track => track.stop());
+      return;
+    }
+    callScreenStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+    const screenTrack = callScreenStream.getVideoTracks()[0];
+    const sender = peerConnection.getSenders().find(item => item.track?.kind === "video");
+    if (!sender || !screenTrack) throw new Error("No video sender available.");
+    const cameraTrack = localMediaStream?.getVideoTracks()[0] || null;
+    await sender.replaceTrack(screenTrack);
+    if (localVideo) localVideo.srcObject = callScreenStream;
+    $("share-screen-btn").textContent = "Stop Share";
+    screenTrack.onended = async () => {
+      if (cameraTrack && peerConnection) await sender.replaceTrack(cameraTrack);
+      if (localVideo && localMediaStream) localVideo.srcObject = localMediaStream;
+      callScreenStream = null;
+      $("share-screen-btn").textContent = "▣ Share";
+    };
+  } catch (error) {
+    console.error("Screen share failed:", error);
+    showMessage(error.message || "Could not share screen.");
+  }
+});
+
+$("speaker-toggle-btn")?.addEventListener("click", () => {
+  callSpeakerEnabled = !callSpeakerEnabled;
+  if (remoteVideo) remoteVideo.muted = !callSpeakerEnabled;
+  const audio = $("remote-audio");
+  if (audio) audio.muted = !callSpeakerEnabled;
+  $("speaker-toggle-btn").textContent = callSpeakerEnabled ? "🔊 Speaker" : "🔇 Silent";
+});
+
 
 function createPeerConnection(callId) {
   const rtc = new RTCPeerConnection({
     iceServers: [
       { urls: "stun:stun.l.google.com:19302" },
-      { urls: "stun:stun1.l.google.com:19302" }
+      { urls: "stun:stun1.l.google.com:19302" },
+      ...(Array.isArray(window.SNAPIN_TURN_SERVERS) ? window.SNAPIN_TURN_SERVERS : [])
     ]
   });
 
@@ -2446,24 +2603,34 @@ function createPeerConnection(callId) {
   };
 
   rtc.ontrack = event => {
-    if (remoteVideo) {
-      remoteVideo.srcObject = event.streams[0];
+    const remoteStream = event.streams[0] || new MediaStream([event.track]);
+    if (activeCall?.call_type === "video") {
+      if (remoteVideo && remoteVideo.srcObject !== remoteStream) {
+        remoteVideo.srcObject = remoteStream;
+        remoteVideo.play?.().catch(() => {});
+      }
+    } else {
+      remoteAudioElement = $("remote-audio");
+      if (remoteAudioElement && remoteAudioElement.srcObject !== remoteStream) {
+        remoteAudioElement.srcObject = remoteStream;
+        remoteAudioElement.play?.().catch(() => {});
+      }
     }
   };
 
   rtc.onconnectionstatechange = () => {
-    if (
-      ["failed", "disconnected", "closed"].includes(
-        rtc.connectionState
-      )
-    ) {
-      if (callStatus) {
-        callStatus.textContent =
-          rtc.connectionState === "failed"
-            ? "Connection failed."
-            : "Call ended.";
-      }
+    const state = rtc.connectionState;
+    if (callStatus) {
+      callStatus.textContent = state === "connected" ? "Connected"
+        : state === "connecting" ? "Connecting…"
+        : state === "disconnected" ? "Network interrupted — reconnecting…"
+        : state === "failed" ? "Connection failed — check network or TURN server"
+        : state === "closed" ? "Call ended" : "Setting up call…";
     }
+  };
+  rtc.oniceconnectionstatechange = () => {
+    if (callStatus && rtc.iceConnectionState === "checking") callStatus.textContent = "Connecting media…";
+    if (callStatus && rtc.iceConnectionState === "connected") callStatus.textContent = "Connected";
   };
 
   if (localMediaStream) {
@@ -2543,6 +2710,7 @@ async function startCall(friendId, callType) {
     }, 60000);
 
     const rtc = createPeerConnection(call.id);
+    await subscribeToCallSignals(call.id);
     const offer = await rtc.createOffer();
     await rtc.setLocalDescription(offer);
 
@@ -2553,15 +2721,9 @@ async function startCall(friendId, callType) {
         sender_id: currentUser.id,
         receiver_id: friendId,
         signal_type: "offer",
-        payload: {
-          type: offer.type,
-          sdp: offer.sdp
-        }
+        payload: { type: offer.type, sdp: offer.sdp }
       });
-
     if (signalError) throw signalError;
-
-    subscribeToCallSignals(call.id);
   } catch (error) {
     console.error("Call start failed:", error);
     await endCurrentCall();
@@ -2574,54 +2736,49 @@ async function startCall(friendId, callType) {
 }
 
 async function subscribeToCallSignals(callId) {
-  if (callSignalChannel) {
-    await supabaseClient.removeChannel(callSignalChannel);
-  }
-
-  callSignalChannel = supabaseClient
-    .channel(`snap-in-call-signals-${callId}`)
-    .on(
-      "postgres_changes",
-      {
-        event: "*",
-        schema: "public",
-        table: "call_signals",
+  if (callSignalChannel) await supabaseClient.removeChannel(callSignalChannel);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const channel = supabaseClient
+      .channel(`snap-in-call-signals-${callId}`)
+      .on("postgres_changes", {
+        event: "INSERT", schema: "public", table: "call_signals",
         filter: `call_id=eq.${callId}`
-      },
-      async payload => {
+      }, async payload => {
         const signal = payload.new;
-        if (!signal || signal.sender_id === currentUser?.id) return;
-
-        if (signal.signal_type === "answer" && peerConnection) {
-          await peerConnection.setRemoteDescription(
-            new RTCSessionDescription(signal.payload)
-          );
-          for (const candidate of pendingIceCandidates) {
-            await peerConnection.addIceCandidate(
-              new RTCIceCandidate(candidate)
-            );
+        if (!signal || signal.sender_id === currentUser?.id || activeCall?.id !== callId) return;
+        try {
+          if (signal.signal_type === "answer" && peerConnection && !peerConnection.remoteDescription) {
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(signal.payload));
+            for (const candidate of pendingIceCandidates.splice(0)) {
+              await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+          } else if (signal.signal_type === "ice" && peerConnection) {
+            if (peerConnection.remoteDescription?.type) {
+              await peerConnection.addIceCandidate(new RTCIceCandidate(signal.payload));
+            } else {
+              pendingIceCandidates.push(signal.payload);
+            }
+          } else if (signal.signal_type === "end") {
+            await endCurrentCall(false);
+            callModal?.classList.add("hidden");
           }
-          pendingIceCandidates = [];
-          if (callStatus) callStatus.textContent = "Connected";
+        } catch (error) {
+          console.error("Call signal handling failed:", error);
+          if (callStatus) callStatus.textContent = "Call connection error.";
         }
-
-        if (signal.signal_type === "ice" && peerConnection) {
-          if (
-            peerConnection.remoteDescription &&
-            peerConnection.remoteDescription.type
-          ) {
-            await peerConnection.addIceCandidate(
-              new RTCIceCandidate(signal.payload)
-            );
-          } else {
-            pendingIceCandidates.push(signal.payload);
-          }
+      })
+      .subscribe(status => {
+        if (status === "SUBSCRIBED" && !settled) {
+          settled = true; callSignalChannel = channel; realtimeChannels.push(channel); resolve(channel);
+        } else if (["CHANNEL_ERROR", "TIMED_OUT", "CLOSED"].includes(status) && !settled) {
+          settled = true; reject(new Error("Could not connect to the call signalling service. Check Supabase Realtime."));
         }
-      }
-    )
-    .subscribe();
-
-  realtimeChannels.push(callSignalChannel);
+      });
+    setTimeout(() => {
+      if (!settled) { settled = true; reject(new Error("Call signalling timed out. Try again.")); }
+    }, 12000);
+  });
 }
 
 async function handleCallSessionEvent(payload) {
@@ -2723,7 +2880,7 @@ $("accept-call-btn")?.addEventListener("click", async () => {
     if (callStatus) callStatus.textContent = "Connecting...";
 
     const rtc = createPeerConnection(call.id);
-    subscribeToCallSignals(call.id);
+    await subscribeToCallSignals(call.id);
 
     const { data: signals } = await supabaseClient
       .from("call_signals")
@@ -2735,15 +2892,10 @@ $("accept-call-btn")?.addEventListener("click", async () => {
 
     const offer = signals?.[0]?.payload;
     if (offer) {
-      await rtc.setRemoteDescription(
-        new RTCSessionDescription(offer)
-      );
-      for (const candidate of pendingIceCandidates) {
-        await rtc.addIceCandidate(
-          new RTCIceCandidate(candidate)
-        );
+      await rtc.setRemoteDescription(new RTCSessionDescription(offer));
+      for (const candidate of pendingIceCandidates.splice(0)) {
+        await rtc.addIceCandidate(new RTCIceCandidate(candidate));
       }
-      pendingIceCandidates = [];
       const answer = await rtc.createAnswer();
       await rtc.setLocalDescription(answer);
 
