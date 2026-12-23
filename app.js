@@ -321,7 +321,137 @@ async function loadProfile() {
     value: detail.value || "",
     visible: detail.visible !== false
   }));
+  refreshAccountDetails();
 }
+
+/* PROFILE EDITOR + ACCOUNT DETAILS */
+const profileBtn = $("profile-btn");
+const profileModal = $("profile-modal");
+const closeProfileBtn = $("close-profile-btn");
+const saveProfileBtn = $("save-profile-btn");
+
+function refreshAccountDetails() {
+  const setText = (id, value) => { const el = $(id); if (el) el.textContent = value || "Not available"; };
+  setText("account-email", currentUser?.email);
+  setText("account-username", currentProfile?.username || getUsername(currentUser));
+  setText("account-created", currentUser?.created_at ? new Date(currentUser.created_at).toLocaleDateString() : "");
+  setText("account-user-id", currentUser?.id);
+}
+
+function renderCustomProfileDetails() {
+  const container = $("custom-details-list");
+  if (!container) return;
+  container.innerHTML = customProfileDetails.map((detail, index) => `
+    <div class="custom-detail-row" data-custom-detail="${index}">
+      <input type="text" data-detail-title maxlength="40" placeholder="Label" value="${escapeHTML(detail.title)}">
+      <input type="text" data-detail-value maxlength="100" placeholder="Value" value="${escapeHTML(detail.value)}">
+      <label><input type="checkbox" data-detail-visible ${detail.visible ? "checked" : ""}> Visible</label>
+      <button type="button" data-remove-detail="${index}">Remove</button>
+    </div>`).join("") || '<p class="empty-message">No extra details added.</p>';
+}
+
+function openProfileEditor() {
+  if (!currentUser || !profileModal) return;
+  $("profile-first-name").value = currentProfile?.first_name || "";
+  $("profile-last-name").value = currentProfile?.last_name || "";
+  $("profile-dob").value = currentProfile?.date_of_birth || "";
+  $("profile-status").value = currentProfile?.status || "";
+  $("profile-bio").value = currentProfile?.bio || "";
+  const file = $("profile-picture-input");
+  if (file) file.value = "";
+  refreshAccountDetails();
+  renderCustomProfileDetails();
+  profileModal.classList.remove("hidden");
+  settingsMenu?.classList.add("hidden");
+}
+
+profileBtn?.addEventListener("click", openProfileEditor);
+closeProfileBtn?.addEventListener("click", () => profileModal?.classList.add("hidden"));
+profileModal?.addEventListener("click", event => {
+  if (event.target === profileModal) profileModal.classList.add("hidden");
+});
+$("add-custom-detail-btn")?.addEventListener("click", () => {
+  customProfileDetails.push({ title: "", value: "", visible: true });
+  renderCustomProfileDetails();
+});
+$("custom-details-list")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-remove-detail]");
+  if (!button) return;
+  customProfileDetails.splice(Number(button.dataset.removeDetail), 1);
+  renderCustomProfileDetails();
+});
+$("custom-details-list")?.addEventListener("input", event => {
+  const row = event.target.closest("[data-custom-detail]");
+  if (!row) return;
+  const item = customProfileDetails[Number(row.dataset.customDetail)];
+  if (!item) return;
+  if (event.target.matches("[data-detail-title]")) item.title = event.target.value;
+  if (event.target.matches("[data-detail-value]")) item.value = event.target.value;
+  if (event.target.matches("[data-detail-visible]")) item.visible = event.target.checked;
+});
+
+saveProfileBtn?.addEventListener("click", async () => {
+  if (!currentUser) return;
+  saveProfileBtn.disabled = true;
+  const oldLabel = saveProfileBtn.textContent;
+  saveProfileBtn.textContent = "Saving...";
+  try {
+    const updates = {
+      first_name: $("profile-first-name")?.value.trim() || null,
+      last_name: $("profile-last-name")?.value.trim() || null,
+      date_of_birth: $("profile-dob")?.value || null,
+      status: $("profile-status")?.value.trim() || null,
+      bio: $("profile-bio")?.value.trim() || null,
+      custom_details: customProfileDetails.filter(item => item.title.trim() && item.value.trim()),
+      updated_at: new Date().toISOString()
+    };
+    const file = $("profile-picture-input")?.files?.[0];
+    if (file) {
+      if (!["image/jpeg","image/png","image/webp"].includes(file.type)) throw new Error("Choose a JPG, PNG or WEBP image.");
+      if (file.size > 5 * 1024 * 1024) throw new Error("Profile picture must be smaller than 5 MB.");
+      const ext = file.type === "image/jpeg" ? "jpg" : file.type.split("/")[1];
+      const path = `${currentUser.id}/profile_${Date.now()}.${ext}`;
+      const { error: uploadError } = await supabaseClient.storage.from("snappin-media")
+        .upload(path, file, { contentType: file.type, upsert: true });
+      if (uploadError) throw uploadError;
+      const { data: signed, error: signedError } = await supabaseClient.storage
+        .from("snappin-media").createSignedUrl(path, 31536000);
+      if (signedError) throw signedError;
+      updates.profile_picture_url = signed.signedUrl;
+      updates.avatar_url = signed.signedUrl;
+    }
+    const { error } = await supabaseClient.from("profiles").update(updates).eq("id", currentUser.id);
+    if (error) throw error;
+    await loadProfile();
+    profileModal?.classList.add("hidden");
+    showMessage("Profile updated successfully.");
+  } catch (error) {
+    console.error("Profile save failed:", error);
+    showMessage(error.message || "Could not save profile.");
+  } finally {
+    saveProfileBtn.disabled = false;
+    saveProfileBtn.textContent = oldLabel;
+  }
+});
+
+privacySelect?.addEventListener("change", async () => {
+  if (!currentUser) return;
+  const nextPrivate = privacySelect.value === "private";
+  privacySelect.disabled = true;
+  try {
+    const { error } = await supabaseClient.from("profiles")
+      .update({ is_private: nextPrivate, updated_at: new Date().toISOString() })
+      .eq("id", currentUser.id);
+    if (error) throw error;
+    if (currentProfile) currentProfile.is_private = nextPrivate;
+    showMessage(nextPrivate ? "Your account is now private." : "Your account is now public.");
+  } catch (error) {
+    privacySelect.value = currentProfile?.is_private === false ? "public" : "private";
+    showMessage(error.message || "Could not update privacy.");
+  } finally {
+    privacySelect.disabled = false;
+  }
+});
 
 /* 8. MAIN INTERFACE */
 
