@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.14";
+const APP_BUILD_VERSION = "2026.12.23.15";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -2229,6 +2229,190 @@ emojiPicker?.addEventListener("click", event => {
   input.setRangeText(button.dataset.insertEmoji, start, end, "end");
   input.focus(); input.dispatchEvent(new Event("input", { bubbles: true }));
 });
+
+// Snap IN in-app keyboard: keeps the Android system keyboard hidden in chat.
+(function initSnapInKeyboard() {
+  const input = $("message-input");
+  const composer = document.querySelector(".composer");
+  const menu = $("settings-menu");
+  if (!input || !composer) return;
+
+  const styles = {
+    normal: { label: "Normal", convert: value => value },
+    cursive: { label: "Cursive", convert: value => value.replace(/[A-Za-z]/g, ch => {
+      const upper = "ABCDEFGHIJKLMNOPQRSTUVWXYZ", lower = "abcdefghijklmnopqrstuvwxyz";
+      const cursiveUpper = [..."𝒜ℬ𝒞𝒟ℰℱ𝒢ℋℐ𝒥𝒦ℒℳ𝒩𝒪𝒫𝒬ℛ𝒮𝒯𝒰𝒱𝒲𝒳𝒴𝒵"];
+      const cursiveLower = [..."𝒶𝒷𝒸𝒹ℯ𝒻ℊ𝒽𝒾𝒿𝓀𝓁𝓂𝓃ℴ𝓅𝓆𝓇𝓈𝓉𝓊𝓋𝓌𝓍𝓎𝓏"];
+      const i = upper.indexOf(ch); return i >= 0 ? cursiveUpper[i] : cursiveLower[lower.indexOf(ch)];
+    }) },
+    bold: { label: "Bold", convert: value => value.replace(/[A-Za-z]/g, ch => String.fromCodePoint(ch >= "a" ? 0x1D41A + ch.charCodeAt(0)-97 : 0x1D400 + ch.charCodeAt(0)-65)) },
+    typewriter: { label: "Typewriter", convert: value => value.replace(/[A-Za-z0-9]/g, ch => {
+      const base = ch >= "a" && ch <= "z" ? 0x1D68A : ch >= "A" && ch <= "Z" ? 0x1D670 : 0x1D7F6;
+      const start = ch >= "a" && ch <= "z" ? 97 : ch >= "A" && ch <= "Z" ? 65 : 48;
+      return String.fromCodePoint(base + ch.charCodeAt(0) - start);
+    }) }
+  };
+  let selectedStyle = "normal";
+  let activeTab = "keys";
+  let shiftOn = false;
+  let keyboardVisible = false;
+  try {
+    const saved = localStorage.getItem("snapin-keyboard-style");
+    if (styles[saved]) selectedStyle = saved;
+  } catch (_) {}
+
+  const panel = document.createElement("section");
+  panel.id = "snapin-keyboard";
+  panel.className = "snapin-keyboard hidden";
+  panel.setAttribute("aria-label", "Snap IN keyboard");
+  panel.innerHTML = `
+    <div class="snapin-kb-toolbar">
+      <div class="snapin-kb-tabs">
+        <button type="button" data-kb-tab="keys" class="active">⌨ Keys</button>
+        <button type="button" data-kb-tab="emoji">😊 Emoji</button>
+        <button type="button" data-kb-tab="stickers">✦ Stickers</button>
+        <button type="button" data-kb-tab="gifs">GIF</button>
+      </div>
+      <button type="button" data-kb-hide aria-label="Hide keyboard">⌄</button>
+    </div>
+    <div class="snapin-kb-style-row">
+      <label for="snapin-kb-style">Typing style</label>
+      <select id="snapin-kb-style">
+        ${Object.entries(styles).map(([key, value]) => `<option value="${key}">${value.label}</option>`).join("")}
+      </select>
+    </div>
+    <div class="snapin-kb-content" id="snapin-kb-content"></div>
+  `;
+  composer.insertAdjacentElement("afterend", panel);
+  const content = panel.querySelector("#snapin-kb-content");
+  const styleSelect = panel.querySelector("#snapin-kb-style");
+  styleSelect.value = selectedStyle;
+
+  function updateInputState() {
+    input.readOnly = true;
+    input.setAttribute("inputmode", "none");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("aria-label", "Message input. Use the Snap IN keyboard below.");
+  }
+  function placeText(text) {
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    input.setRangeText(text, start, end, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function renderKeys() {
+    const rows = ["qwertyuiop","asdfghjkl","zxcvbnm"];
+    content.innerHTML = `
+      <div class="snapin-kb-keyrows">
+        ${rows.map((row, rowIndex) => `<div class="snapin-kb-keyrow">
+          ${rowIndex === 2 ? '<button type="button" data-kb-action="shift" class="snapin-kb-special">⇧</button>' : ""}
+          ${[...row].map(letter => `<button type="button" class="snapin-kb-key" data-kb-letter="${letter}">${shiftOn ? letter.toUpperCase() : letter}</button>`).join("")}
+          ${rowIndex === 2 ? '<button type="button" data-kb-action="backspace" class="snapin-kb-special">⌫</button>' : ""}
+        </div>`).join("")}
+        <div class="snapin-kb-keyrow snapin-kb-bottomrow">
+          <button type="button" data-kb-action="numbers" class="snapin-kb-special">?123</button>
+          <button type="button" data-kb-action="comma" class="snapin-kb-special">,</button>
+          <button type="button" data-kb-action="space" class="snapin-kb-space">English · Space</button>
+          <button type="button" data-kb-action="period" class="snapin-kb-special">.</button>
+          <button type="button" data-kb-action="enter" class="snapin-kb-special">↵</button>
+        </div>
+      </div>`;
+  }
+  function renderEmoji() {
+    const choices = ["😀","😃","😄","😁","😆","😅","😂","🤣","😊","😉","😍","🥰","😘","😎","🤩","🥳","😭","😢","😡","👍","🙏","❤️","💙","💚","🔥","✨","🎉","🤝","💯","🌹","🌟","🤔","🙌","💪","🤗","😴","🐱","🐶","🌈","☀️","🌙","🦋","🚀","💎","🐼","🦄","🎧","🍀"];
+    content.innerHTML = '<div class="snapin-kb-emoji-grid">' + choices.map(value => `<button type="button" data-kb-insert="${value}">${value}</button>`).join("") + '</div>';
+  }
+  function renderStickers() {
+    const packs = ["🥹💖","😂🤣","😎🔥","🫶✨","🐼💗","🐻🌸","🐸🍀","🦄🌈","🐱💕","🎉🥳","🤝💯","🌙⭐","💎👑","🧸🎀","🚀🌌","🌹❤️"];
+    content.innerHTML = '<div class="snapin-kb-sticker-grid">' + packs.map(value => `<button type="button" data-kb-insert="${value}" aria-label="Send sticker">${value}</button>`).join("") + '</div><p class="snapin-kb-note">Sticker pack · Tap a sticker to send it as a chat message.</p>';
+  }
+  function renderGifs() {
+    content.innerHTML = '<div class="snapin-kb-gif-info"><strong>GIF search</strong><p>Animated GIF search needs a GIF provider connection. The in-app GIF panel is ready; Tenor integration/API access is the next step.</p></div>';
+  }
+  function showTab(tab) {
+    activeTab = tab;
+    panel.querySelectorAll("[data-kb-tab]").forEach(button => button.classList.toggle("active", button.dataset.kbTab === tab));
+    if (tab === "keys") renderKeys();
+    else if (tab === "emoji") renderEmoji();
+    else if (tab === "stickers") renderStickers();
+    else renderGifs();
+  }
+  function showKeyboard() {
+    keyboardVisible = true;
+    panel.classList.remove("hidden");
+    updateInputState();
+  }
+  function hideKeyboard() {
+    keyboardVisible = false;
+    panel.classList.add("hidden");
+    input.blur();
+  }
+  input.addEventListener("click", showKeyboard);
+  input.addEventListener("focus", showKeyboard);
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); sendMessage(); }
+  });
+  panel.addEventListener("click", event => {
+    const tab = event.target.closest("[data-kb-tab]");
+    if (tab) { showTab(tab.dataset.kbTab); return; }
+    if (event.target.closest("[data-kb-hide]")) { hideKeyboard(); return; }
+    const letter = event.target.closest("[data-kb-letter]");
+    if (letter) {
+      const raw = shiftOn ? letter.dataset.kbLetter.toUpperCase() : letter.dataset.kbLetter;
+      placeText(styles[selectedStyle].convert(raw));
+      if (shiftOn) { shiftOn = false; renderKeys(); }
+      return;
+    }
+    const insert = event.target.closest("[data-kb-insert]");
+    if (insert) { placeText(insert.dataset.kbInsert); showTab("keys"); return; }
+    const action = event.target.closest("[data-kb-action]")?.dataset.kbAction;
+    if (!action) return;
+    if (action === "shift") { shiftOn = !shiftOn; renderKeys(); }
+    if (action === "space") placeText(" ");
+    if (action === "comma") placeText(",");
+    if (action === "period") placeText(".");
+    if (action === "enter") sendMessage();
+    if (action === "backspace") {
+      const start = input.selectionStart ?? input.value.length;
+      const end = input.selectionEnd ?? start;
+      if (start !== end) input.setRangeText("", start, end, "end");
+      else if (start > 0) {
+        const chars = Array.from(input.value.slice(0, start));
+        const remove = chars.pop() || "";
+        input.setRangeText("", start - remove.length, start, "end");
+      }
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+    if (action === "numbers") {
+      content.innerHTML = '<div class="snapin-kb-keyrows"><div class="snapin-kb-keyrow">' + [..."1234567890"].map(v => `<button class="snapin-kb-key" type="button" data-kb-insert="${v}">${v}</button>`).join("") + '</div><div class="snapin-kb-keyrow">' + [..."@#$%&-*+()"].map(v => `<button class="snapin-kb-key" type="button" data-kb-insert="${v}">${v}</button>`).join("") + '</div><button type="button" data-kb-tab="keys" class="snapin-kb-special">ABC</button></div>';
+    }
+  });
+  styleSelect.addEventListener("change", () => {
+    selectedStyle = styles[styleSelect.value] ? styleSelect.value : "normal";
+    try { localStorage.setItem("snapin-keyboard-style", selectedStyle); } catch (_) {}
+  });
+  if (menu && !menu.querySelector("#snapin-keyboard-settings")) {
+    const settings = document.createElement("div");
+    settings.id = "snapin-keyboard-settings";
+    settings.className = "snapin-kb-settings";
+    settings.innerHTML = '<strong>⌨ Snap IN Keyboard</strong><label><input id="snapin-kb-enabled" type="checkbox" checked> Use Snap IN keyboard in chats</label><small>When enabled, the phone keyboard stays hidden in the chat composer.</small>';
+    menu.appendChild(settings);
+    settings.querySelector("#snapin-kb-enabled").addEventListener("change", event => {
+      const enabled = event.target.checked;
+      try { localStorage.setItem("snapin-keyboard-enabled", enabled ? "true" : "false"); } catch (_) {}
+      input.readOnly = enabled;
+      if (enabled) { input.setAttribute("inputmode", "none"); showKeyboard(); }
+      else { input.removeAttribute("inputmode"); hideKeyboard(); }
+    });
+    let enabled = true;
+    try { enabled = localStorage.getItem("snapin-keyboard-enabled") !== "false"; } catch (_) {}
+    settings.querySelector("#snapin-kb-enabled").checked = enabled;
+    input.readOnly = enabled;
+    if (enabled) input.setAttribute("inputmode", "none");
+  }
+  showTab("keys");
+})();
+
 document.addEventListener("click", event => {
   if (!event.target.closest("#emoji-picker") && !event.target.closest("#emoji-picker-btn")) emojiPicker?.classList.add("hidden");
 });
