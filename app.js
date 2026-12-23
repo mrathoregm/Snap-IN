@@ -595,7 +595,6 @@ $("custom-details-list")?.addEventListener("change", event => {
   const item = customProfileDetails[Number(row.dataset.customDetail)];
   if (item) {
     item.visibility = event.target.value === "private" ? "private" : "public";
-    item.visible = item.visibility === "public";
   }
 });
 
