@@ -2339,3 +2339,13 @@ body[data-theme="kids"] #snapin-theme-decoration .theme-deco{opacity:.78!importa
 .snapin-kb-settings small{color:var(--wa-muted);font-size:10px;line-height:1.4}
 .snapin-kb-settings input{accent-color:var(--wa-green)}
 @media(max-width:520px){.snapin-kb-key{height:39px;font-size:16px}.snapin-kb-keyrow{gap:3px}.snapin-kb-emoji-grid{grid-template-columns:repeat(7,minmax(0,1fr))}}
+
+
+/* Snap IN keyboard: touch-first interaction without accidental text selection */
+.snapin-keyboard,.snapin-keyboard *{ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none }
+.snapin-kb-key,.snapin-kb-special,.snapin-kb-space,.snapin-kb-emoji-grid button,.snapin-kb-sticker-grid button{touch-action:none}
+.snapin-kb-settings select{width:100%;min-height:38px;padding:7px 10px;border:1px solid var(--wa-border);border-radius:9px;background:var(--wa-input);color:var(--wa-text);font:inherit}
+.snapin-kb-toolbar [data-kb-paste],.snapin-kb-toolbar [data-kb-dictate]{border:1px solid var(--wa-border);border-radius:8px;padding:7px 9px;background:var(--wa-panel);color:var(--wa-text);font-size:11px}
+.voice-record-btn{display:grid;place-items:center;border-radius:50%;background:transparent;color:var(--wa-text)}
+.voice-record-btn svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.voice-record-btn.recording svg{stroke:#fff}
