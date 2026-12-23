@@ -2768,3 +2768,55 @@ body[data-theme="christmas"] .message-area>*:not(#christmas-chat-effects){
 .voice-record-btn.recording svg {
   stroke: #ff5c67;
 }
+
+
+/* Premium modern audio/video call actions in conversation header */
+.conversation-actions .call-action-btn {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  display: inline-grid;
+  place-items: center;
+  border: 1px solid rgba(110, 160, 190, .22);
+  border-radius: 15px;
+  color: #f4fbff;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, .13), inset 0 1px 0 rgba(255,255,255,.16);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease;
+}
+.conversation-actions .call-action-btn svg {
+  width: 21px;
+  height: 21px;
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.conversation-actions .audio-call-action {
+  background: linear-gradient(145deg, #18b77a, #087e61);
+}
+.conversation-actions .video-call-action {
+  background: linear-gradient(145deg, #398cf5, #5852d8);
+}
+.conversation-actions .call-action-btn:hover {
+  color: #fff;
+  transform: translateY(-2px) scale(1.045);
+  filter: brightness(1.1);
+  box-shadow: 0 8px 22px rgba(24, 130, 190, .25), inset 0 1px 0 rgba(255,255,255,.2);
+}
+.conversation-actions .call-action-btn:active {
+  transform: scale(.96);
+}
+.conversation-actions .call-action-btn:focus-visible {
+  outline: 2px solid var(--wa-green);
+  outline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .conversation-actions .call-action-btn {
+    width: 41px;
+    height: 41px;
+    min-width: 41px;
+    border-radius: 14px;
+  }
+}
