@@ -522,3 +522,34 @@ where (select auth.uid()) is not null;
 
 revoke all on public.user_directory from public, anon;
 grant select on public.user_directory to authenticated;
+
+
+-- 15) Friend request cancellation/resend and profile details/update fields.
+alter table public.profiles
+  add column if not exists location text,
+  add column if not exists phone_number text;
+
+grant select (first_name, last_name, location, created_at)
+  on table public.profiles to authenticated;
+
+create or replace view public.user_directory
+with (security_barrier = true, security_invoker = true)
+as
+select p.id, p.username, p.display_name, p.first_name, p.last_name,
+       p.location, p.created_at
+from public.profiles p
+where (select auth.uid()) is not null;
+
+revoke all on public.user_directory from public, anon;
+grant select on public.user_directory to authenticated;
+
+grant update on table public.friend_requests to authenticated;
+
+drop policy if exists snapin_friend_requests_delete on public.friend_requests;
+create policy snapin_friend_requests_delete
+on public.friend_requests
+for delete to authenticated
+using (
+  (select auth.uid()) = sender_id
+  and status in ('pending', 'rejected')
+);
