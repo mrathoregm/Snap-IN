@@ -746,3 +746,66 @@ begin
     alter publication supabase_realtime add table public.profiles;
   end if;
 end $$;
+
+
+-- 23) Restrict Realtime presence and typing to accepted friends.
+drop policy if exists snapin_presence_read_friends on realtime.messages;
+create policy snapin_presence_read_friends on realtime.messages
+for select to authenticated using (
+  extension = 'presence'
+  and (select realtime.topic()) like 'snapin-presence:%'
+  and (
+    split_part((select realtime.topic()), ':', 2)::uuid = (select auth.uid())
+    or exists (
+      select 1 from public.friend_requests fr
+      where fr.status = 'accepted'
+        and (
+          (fr.sender_id = (select auth.uid()) and fr.receiver_id = split_part((select realtime.topic()), ':', 2)::uuid)
+          or (fr.receiver_id = (select auth.uid()) and fr.sender_id = split_part((select realtime.topic()), ':', 2)::uuid)
+        )
+    )
+  )
+);
+drop policy if exists snapin_presence_write_own on realtime.messages;
+create policy snapin_presence_write_own on realtime.messages
+for insert to authenticated with check (
+  extension = 'presence'
+  and (select realtime.topic()) = 'snapin-presence:' || (select auth.uid())::text
+);
+
+drop policy if exists snapin_typing_read_friends on realtime.messages;
+create policy snapin_typing_read_friends on realtime.messages
+for select to authenticated using (
+  extension = 'broadcast'
+  and (select realtime.topic()) like 'snapin-typing:%'
+  and (select auth.uid()) in (
+    split_part((select realtime.topic()), ':', 2)::uuid,
+    split_part((select realtime.topic()), ':', 3)::uuid
+  )
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and (
+        (fr.sender_id = split_part((select realtime.topic()), ':', 2)::uuid and fr.receiver_id = split_part((select realtime.topic()), ':', 3)::uuid)
+        or (fr.receiver_id = split_part((select realtime.topic()), ':', 2)::uuid and fr.sender_id = split_part((select realtime.topic()), ':', 3)::uuid)
+      )
+  )
+);
+drop policy if exists snapin_typing_write_friends on realtime.messages;
+create policy snapin_typing_write_friends on realtime.messages
+for insert to authenticated with check (
+  extension = 'broadcast'
+  and (select realtime.topic()) like 'snapin-typing:%'
+  and (select auth.uid()) in (
+    split_part((select realtime.topic()), ':', 2)::uuid,
+    split_part((select realtime.topic()), ':', 3)::uuid
+  )
+  and exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and (
+        (fr.sender_id = split_part((select realtime.topic()), ':', 2)::uuid and fr.receiver_id = split_part((select realtime.topic()), ':', 3)::uuid)
+        or (fr.receiver_id = split_part((select realtime.topic()), ':', 2)::uuid and fr.sender_id = split_part((select realtime.topic()), ':', 3)::uuid)
+      )
+  )
+);
