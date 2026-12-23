@@ -2916,66 +2916,42 @@ $("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
 
 
 async function sendMessage() {
-  if (!currentUser || !activeConversationFriendId) { showMessage("Open a conversation first."); return; }
+  if (!currentUser || !activeConversationFriendId) {
+    showMessage("Open a conversation first.");
+    return;
+  }
   if (isSendingMessage) return;
   const input = $("message-input");
   const rawContent = input?.value.trim() || "";
   const content = document.body.classList.contains("desktop-mode") || !window.matchMedia("(max-width: 700px) and (pointer: coarse)").matches
     ? (window.snapInApplyTypingStyle ? window.snapInApplyTypingStyle(rawContent) : rawContent)
     : rawContent;
-  const file = messageImageUpload;
-  const audioFile = window.pendingVoiceMessage || null;
   if (!content) return;
+
   isSendingMessage = true;
   const sendButton = $("send-message-btn");
   if (sendButton) sendButton.disabled = true;
-  let imagePath = null, audioPath = null;
   try {
-    if (file) {
-      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-      imagePath = `messages/${currentUser.id}/${Date.now()}_${safeName}`;
-      const progress = $("message-upload-status");
-      if (progress) { progress.classList.remove("hidden"); progress.textContent = `Starting upload · ${formatMediaBytes(file.size)}`; }
-      await uploadMessageFileWithProgress(file, imagePath);
-    }
-    if (audioFile) {
-      const extension = audioFile.type.includes("mp4") ? "m4a" : "webm";
-      audioPath = `messages/${currentUser.id}/voice_${Date.now()}.${extension}`;
-      const audioContentType = (audioFile.type || "audio/webm").split(";")[0].trim().toLowerCase();
-      const { error: audioUploadError } = await supabaseClient.storage.from("snappin-media")
-        .upload(audioPath, audioFile, { contentType: audioContentType, upsert: false });
-      if (audioUploadError) throw audioUploadError;
-    }
     const { data: insertedMessage, error } = await supabaseClient.from("messages").insert({
       sender_id: currentUser.id,
       receiver_id: activeConversationFriendId,
       content,
-      image_url: imagePath,
-      media_type: file ? messageMediaType : null,
-      allow_download: file ? messageAllowSave : true,
-      allow_screenshot: file ? messageAllowScreenshot : true,
-      audio_url: audioPath,
       reply_to_id: pendingReplyTo?.id || null
     }).select("*").single();
     if (error) throw error;
-    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) upsertLiveMessage(insertedMessage);
+    if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) {
+      upsertLiveMessage(insertedMessage);
+    }
     if (input) input.value = "";
-    messageImageUpload = null; messageMediaType = null;
-    messageAllowSave = true; messageAllowScreenshot = true;
-    window.pendingVoiceMessage = null; resetVoiceComposer(); pendingReplyTo = null;
+    pendingReplyTo = null;
     $("message-reply-preview")?.remove();
-    $("media-permission-panel")?.classList.add("hidden");
-    $("message-upload-status")?.classList.add("hidden");
-    if ($("media-allow-save")) $("media-allow-save").checked = true;
-    if ($("media-allow-screenshot")) $("media-allow-screenshot").checked = true;
     sendTypingState(false);
-    if ($("message-image-input")) $("message-image-input").value = "";
   } catch (error) {
     console.error("Message send failed:", error);
     showMessage("Message could not be sent. " + (error.message || "Check your connection and try again."));
   } finally {
     isSendingMessage = false;
-    if (sendButton) sendButton.disabled = !(input?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
+    if (sendButton) sendButton.disabled = !input?.value.trim();
   }
 }
 
