@@ -8,8 +8,8 @@
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=20261223-profile-settings-v3">
-  <link rel="manifest" href="manifest.json?v=20261223-profile-settings-v3">
+  <link rel="stylesheet" href="style.css?v=20261223-friends-v4">
+  <link rel="manifest" href="manifest.json?v=20261223-friends-v4">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
 
@@ -479,6 +479,12 @@
         <h3>Find Friends</h3>
         <button id="close-friend-search-btn" class="icon-btn" type="button">✕</button>
       </div>
+      <section class="incoming-requests-section">
+        <h4>Incoming Friend Requests</h4>
+        <div id="friend-requests-modal-container" class="profile-list">
+          <p class="empty-message">Loading requests...</p>
+        </div>
+      </section>
       <div class="profile-search-form">
         <input id="friend-search-input-modal" type="search" placeholder="Search by username" autocomplete="off">
         <button id="friend-search-submit-btn" class="primary-btn" type="button">Search</button>
@@ -581,7 +587,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=20261223-profile-settings-v3"></script>
+  <script src="app.js?v=20261223-friends-v4"></script>
 
 </body>
 </html>
