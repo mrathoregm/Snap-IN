@@ -8,8 +8,8 @@
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=20261223-profilefix2">
-  <link rel="manifest" href="manifest.json?v=20261223-profilefix2">
+  <link rel="stylesheet" href="style.css?v=20261223-profile-settings-v3">
+  <link rel="manifest" href="manifest.json?v=20261223-profile-settings-v3">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
 
@@ -104,14 +104,6 @@
             >＋</button>
 
             <button
-              id="profile-btn"
-              class="icon-btn"
-              type="button"
-              aria-label="Edit profile"
-              title="Edit profile"
-            >👤</button>
-
-            <button
               id="settings-btn"
               class="icon-btn"
               type="button"
@@ -127,6 +119,10 @@
                   <option value="public">Public Account</option>
                 </select>
               </div>
+
+              <button id="edit-profile-settings-btn" type="button">
+                👤 Edit Profile
+              </button>
 
               <button id="toggle-device-mode" type="button">
                 Toggle Device Mode
@@ -585,7 +581,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=20261223-profilefix2"></script>
+  <script src="app.js?v=20261223-profile-settings-v3"></script>
 
 </body>
 </html>
