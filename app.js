@@ -236,21 +236,21 @@ const PROFILE_PRIVACY_FIELDS = [
   { key: "member_since", label: "Member Since" }
 ];
 
-function defaultProfilePrivacy(isPrivate = true) {
+function defaultProfilePrivacy() {
   return {
-    full_name: isPrivate ? "private" : "public",
+    full_name: "private",
     date_of_birth: "private",
-    status: isPrivate ? "private" : "public",
-    bio: isPrivate ? "private" : "public",
-    location: isPrivate ? "private" : "public",
+    status: "private",
+    bio: "private",
+    location: "private",
     phone_number: "private",
-    profile_picture: isPrivate ? "private" : "public",
-    member_since: isPrivate ? "private" : "public"
+    profile_picture: "private",
+    member_since: "private"
   };
 }
 
 function getProfilePrivacy(profile = currentProfile) {
-  return { ...defaultProfilePrivacy(profile?.is_private !== false), ...(profile?.privacy_settings || {}) };
+  return { ...defaultProfilePrivacy(), ...(profile?.privacy_settings || {}) };
 }
 
 function getCustomDetails(profile) {
@@ -468,7 +468,7 @@ function renderCustomProfileDetails() {
       <input type="text" data-detail-value maxlength="100" placeholder="Value" value="${escapeHTML(detail.value)}">
       <label class="custom-detail-privacy">Privacy
         <select data-detail-visibility>
-          <option value="public" ${detail.visibility !== "private" ? "selected" : ""}>Public</option>
+          <option value="public" ${detail.visibility === "public" ? "selected" : ""}>Public</option>
           <option value="private" ${detail.visibility === "private" ? "selected" : ""}>Private</option>
         </select>
       </label>
@@ -575,7 +575,7 @@ profileModal?.addEventListener("click", event => {
   if (event.target === profileModal) profileModal.classList.add("hidden");
 });
 $("add-custom-detail-btn")?.addEventListener("click", () => {
-  customProfileDetails.push({ title: "", value: "", visible: true });
+  customProfileDetails.push({ title: "", value: "", visible: true, visibility: "private" });
   renderCustomProfileDetails();
 });
 $("custom-details-list")?.addEventListener("click", event => {
@@ -816,7 +816,17 @@ document.addEventListener("click", event => {
 
 /* APP UPDATE CHECK */
 
+let availableAppUpdateSrc = null;
+
 appUpdateBtn?.addEventListener("click", async () => {
+  if (availableAppUpdateSrc) {
+    const version = availableAppUpdateSrc.split("?")[1] || Date.now();
+    if (confirm("A new Snap IN update is available. Install it now?")) {
+      window.location.replace("./index.html?app-update=" + encodeURIComponent(version) + "&t=" + Date.now());
+    }
+    return;
+  }
+
   const oldLabel = appUpdateBtn.textContent;
   appUpdateBtn.disabled = true;
   appUpdateBtn.textContent = "Checking...";
@@ -829,16 +839,14 @@ appUpdateBtn?.addEventListener("click", async () => {
     const latestScript = parsed.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     if (!latestScript) throw new Error("Latest app version information is unavailable.");
+
     if (latestScript !== currentScript) {
-      if (appUpdateStatus) appUpdateStatus.textContent = "🟢 New update available — tap the button again to install.";
+      availableAppUpdateSrc = latestScript;
+      if (appUpdateStatus) appUpdateStatus.textContent = "🟢 App update available. Tap the button again to install.";
       appUpdateBtn.textContent = "⬆ Update Available";
-      if (confirm("A new Snap IN update is available. Update now?")) {
-        const version = latestScript.split("?")[1] || Date.now();
-        window.location.replace("./index.html?app-update=" + encodeURIComponent(version));
-        return;
-      }
+      showMessage("App update available. Tap 'Update Available' to install.");
     } else {
-      if (appUpdateStatus) appUpdateStatus.textContent = "You are using the latest version.";
+      if (appUpdateStatus) appUpdateStatus.textContent = "✓ App is already updated.";
       showMessage("Snap IN is already up to date.");
     }
   } catch (error) {
@@ -847,7 +855,8 @@ appUpdateBtn?.addEventListener("click", async () => {
     showMessage(error.message || "Could not check for updates.");
   } finally {
     appUpdateBtn.disabled = false;
-    appUpdateBtn.textContent = oldLabel;
+    if (!availableAppUpdateSrc) appUpdateBtn.textContent = oldLabel;
+    else appUpdateBtn.textContent = "⬆ Update Available";
   }
 });
 
