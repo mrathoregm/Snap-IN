@@ -2278,3 +2278,5 @@ img.my-avatar { object-fit: cover; }
 .message-media{display:block;max-width:min(320px,65vw);max-height:360px;border-radius:10px;margin:6px 0}
 .message-media-download{display:inline-block;margin-top:5px;padding:5px 8px;border:1px solid var(--wa-border);border-radius:7px;color:var(--wa-text);font-size:10px;text-decoration:none}
 @media(max-width:600px){.composer{gap:5px;padding:9px 8px}.composer-icon{width:34px;height:38px}.composer input{padding:0 10px}.media-permission-panel{font-size:9px}}
+
+.media-privacy-note{margin-top:5px;padding:5px 7px;border-radius:6px;background:rgba(255,190,70,.09);color:var(--wa-muted);font-size:9px;line-height:1.4}
