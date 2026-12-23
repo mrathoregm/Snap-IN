@@ -1257,7 +1257,6 @@ async function loadFriendRequests() {
             <strong>${escapeHTML(displayName)}</strong>
             <span>@${escapeHTML(profile?.username || "unknown")}</span>
             <small>${location} · Joined ${escapeHTML(joined)}</small>
-            <button type="button" class="profile-details-link" data-view-profile="${escapeHTML(request.sender_id)}">View Profile</button>
           </div>
           <div class="friend-request-actions">
             <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
