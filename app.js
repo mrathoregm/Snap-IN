@@ -973,6 +973,7 @@ friendSearchResults?.addEventListener("click", handleFriendSearchResultClick);
 friendSearchModalResults?.addEventListener("click", handleFriendSearchResultClick);
 friendRequestsModalContainer?.addEventListener("click", handleFriendSearchResultClick);
 friendRequestsContainer?.addEventListener("click", handleFriendSearchResultClick);
+$("sent-friend-requests-container")?.addEventListener("click", handleFriendSearchResultClick);
 
 
 /* PUBLIC PROFILE DETAILS */
