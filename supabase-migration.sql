@@ -565,3 +565,37 @@ grant select (status, bio, profile_picture_url, is_private)
 
 
 -- 17) Either participant can remove an accepted friendship; one shared row represents the relationship for both sides.
+
+
+-- 18) Expose avatar and visible profile details to privacy-filtered friend profiles.
+grant select (avatar_url, profile_picture_url, location, created_at, custom_details)
+  on table public.profiles to authenticated;
+
+create or replace view public.public_profiles
+with (security_barrier = true, security_invoker = true)
+as
+select p.id, p.username, p.display_name, p.first_name, p.last_name,
+       p.status, p.bio, p.profile_picture_url, p.is_private,
+       p.avatar_url, p.location, p.created_at, p.custom_details
+from public.profiles p
+where (
+  p.id = (select auth.uid())
+  or coalesce(p.is_private, true) = false
+  or exists (
+    select 1 from public.friend_requests fr
+    where fr.status = 'accepted'
+      and (
+        (fr.sender_id = (select auth.uid()) and fr.receiver_id = p.id)
+        or (fr.receiver_id = (select auth.uid()) and fr.sender_id = p.id)
+      )
+  )
+);
+
+revoke all on public.public_profiles from public, anon;
+grant select on public.public_profiles to authenticated;
+
+-- 19) Either participant can delete a message for both sides.
+drop policy if exists snapin_messages_delete on public.messages;
+create policy snapin_messages_delete
+on public.messages for delete to authenticated
+using ((select auth.uid()) = sender_id or (select auth.uid()) = receiver_id);
