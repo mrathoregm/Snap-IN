@@ -983,6 +983,9 @@ $("sent-friend-requests-container")?.addEventListener("click", handleFriendSearc
 
 const publicProfileModal = $("public-profile-modal");
 const publicProfileDetails = $("public-profile-details");
+$("active-chat-avatar")?.addEventListener("click", () => {
+  if (activeConversationFriendId) openPublicProfile(activeConversationFriendId);
+});
 $("close-public-profile-btn")?.addEventListener("click", () => publicProfileModal?.classList.add("hidden"));
 publicProfileModal?.addEventListener("click", event => {
   if (event.target === publicProfileModal) publicProfileModal.classList.add("hidden");
@@ -1025,8 +1028,8 @@ async function openPublicProfile(userId) {
   publicProfileModal.classList.remove("hidden");
   try {
     const { data: profile, error } = await supabaseClient
-      .from("user_directory")
-      .select("id, username, display_name, first_name, last_name, location, created_at")
+      .from("public_profiles")
+      .select("id, username, display_name, first_name, last_name, location, created_at, profile_picture_url, avatar_url, status, bio, custom_details")
       .eq("id", userId)
       .maybeSingle();
     if (error) throw error;
@@ -1041,12 +1044,17 @@ async function openPublicProfile(userId) {
       .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${userId}),and(sender_id.eq.${userId},receiver_id.eq.${currentUser.id})`)
       .maybeSingle();
     if (relationshipError) throw relationshipError;
+    const visibleDetails = getCustomDetails(profile).filter(detail => detail && detail.visible !== false && detail.title && detail.value);
     publicProfileDetails.innerHTML = `
+      <div class="public-profile-avatar-wrap">${renderAvatar(profile, "public-profile-avatar")}</div>
       <div class="public-profile-name">${escapeHTML(getDisplayName(profile))}</div>
       <div class="public-profile-row"><span>Username</span><strong>@${escapeHTML(profile.username || "user")}</strong></div>
+      <div class="public-profile-row"><span>Status</span><strong>${escapeHTML(profile.status || "Not added")}</strong></div>
+      <div class="public-profile-row"><span>Bio</span><strong>${escapeHTML(profile.bio || "Not added")}</strong></div>
       <div class="public-profile-row"><span>Full Name</span><strong>${escapeHTML([profile.first_name, profile.last_name].filter(Boolean).join(" ") || profile.display_name || "Not added")}</strong></div>
       <div class="public-profile-row"><span>Location</span><strong>${escapeHTML(profile.location || "Not added")}</strong></div>
       <div class="public-profile-row"><span>Member Since</span><strong>${escapeHTML(joined)}</strong></div>
+      ${visibleDetails.map(detail => `<div class="public-profile-row"><span>${escapeHTML(detail.title)}</span><strong>${escapeHTML(detail.value)}</strong></div>`).join("")}
       ${relationship ? `<button type="button" class="danger-btn remove-friend-profile-btn" data-remove-friend="${escapeHTML(userId)}" data-relationship-id="${escapeHTML(relationship.id)}">Remove Friend</button>` : ""}
     `;
   } catch (error) {
@@ -1282,7 +1290,9 @@ function renderChatList() {
       : "New chat";
     return `
       <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
-        ${renderAvatar(friend, "chat-item-profile")}
+        <button type="button" class="chat-avatar-open" data-view-profile="${escapeHTML(friend.id)}" aria-label="View ${escapeHTML(getDisplayName(friend))} profile">
+          ${renderAvatar(friend, "chat-item-profile")}
+        </button>
         <div class="chat-item-content">
           <div class="chat-item-top">
             <strong>${escapeHTML(getDisplayName(friend))}</strong>
@@ -1291,7 +1301,6 @@ function renderChatList() {
           <div class="chat-item-bottom">
             <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
           </div>
-          <button type="button" class="profile-details-link chat-profile-link" data-view-profile="${escapeHTML(friend.id)}">View Profile</button>
         </div>
       </div>
     `;
@@ -1332,7 +1341,8 @@ async function openConversation(friendId) {
 
   if (nameElement) nameElement.textContent = getDisplayName(friend);
   if (statusElement) {
-    statusElement.textContent = friend.status || "Friend";
+    statusElement.textContent = "";
+    statusElement.style.display = "none";
   }
   if (avatarElement) {
     const avatarMarkup = renderAvatar(friend, "avatar").replace(
@@ -1424,11 +1434,12 @@ async function renderMessages(messages) {
     }
 
     html += `
-      <div class="message-row ${outgoing ? "outgoing" : "incoming"}">
+      <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}">
         <div class="message-bubble">
           ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
           ${imageHTML}
           <time>${escapeHTML(formatDate(message.created_at))}</time>
+          <button type="button" class="delete-everyone-btn" data-delete-everyone="${escapeHTML(message.id)}">Delete for everyone</button>
         </div>
       </div>
     `;
@@ -1496,6 +1507,23 @@ async function openUpdatesPanel() {
 
 let isSendingMessage = false;
 
+$("message-area")?.addEventListener("click", async event => {
+  const button = event.target.closest("[data-delete-everyone]");
+  if (!button || !currentUser) return;
+  const messageId = button.dataset.deleteEveryone;
+  if (!messageId || !confirm("Delete this message for both people?")) return;
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.from("messages").delete().eq("id", messageId);
+    if (error) throw error;
+    await loadMessages(activeConversationFriendId);
+    showMessage("Message deleted for both people.");
+  } catch (error) {
+    console.error("Delete for everyone failed:", error);
+    showMessage(error.message || "Could not delete this message for everyone.");
+    button.disabled = false;
+  }
+});
 $("send-message-btn")?.addEventListener("click", sendMessage);
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
