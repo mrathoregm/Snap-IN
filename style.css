@@ -2119,3 +2119,21 @@ img.my-avatar { object-fit: cover; }
 .message-receipt.read { color:#53a7ff; opacity:1; }
 #active-chat-status { display:block; font-size:11px; color:var(--wa-muted); margin-top:2px; }
 .chat-presence-label { display:block; font-size:10px; opacity:.72; margin-top:3px; }
+
+
+/* WhatsApp-inspired voice note composer */
+.voice-recording-panel { display:flex; align-items:center; gap:10px; min-height:58px; padding:9px 16px; border-top:1px solid var(--wa-border); background:var(--wa-sidebar); }
+.voice-recording-panel.hidden { display:none !important; }
+.voice-cancel-btn { width:34px; height:34px; flex:0 0 34px; border:0; border-radius:50%; color:#ff7777; background:rgba(220,55,55,.12); font-size:16px; }
+.voice-record-dot { width:9px; height:9px; flex:0 0 9px; border-radius:50%; background:#e5484d; box-shadow:0 0 0 4px rgba(229,72,77,.13); animation:snapin-record-pulse 1s infinite; }
+.voice-record-status { min-width:38px; color:var(--wa-text); font-size:12px; font-variant-numeric:tabular-nums; }
+.voice-waveform { display:flex; flex:1 1 auto; align-items:center; justify-content:center; gap:3px; height:30px; min-width:28px; overflow:hidden; }
+.voice-waveform i { display:block; width:3px; height:9px; border-radius:4px; background:var(--wa-green); opacity:.9; }
+.voice-recording-panel:not(.hidden) .voice-waveform i { animation:snapin-wave 700ms ease-in-out infinite alternate; }
+.voice-waveform i:nth-child(3n) { animation-delay:-250ms; height:17px; }
+.voice-waveform i:nth-child(4n) { animation-delay:-430ms; height:23px; }
+.voice-waveform i:nth-child(5n) { animation-delay:-120ms; height:13px; }
+.voice-preview-audio { width:min(190px,42vw); height:34px; }
+.voice-record-btn.recording { color:#fff; background:#c62828; border-radius:50%; animation:snapin-record-pulse 1s infinite; }
+@keyframes snapin-wave { from { transform:scaleY(.45); } to { transform:scaleY(1.2); } }
+@media (max-width:520px) { .composer { gap:6px; padding:9px 10px; } .composer-icon { width:35px; height:38px; } .voice-recording-panel { gap:7px; padding:8px 10px; } .voice-preview-audio { width:min(150px,38vw); } }
