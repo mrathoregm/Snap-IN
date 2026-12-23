@@ -634,3 +634,17 @@ for insert to authenticated with check (
 drop policy if exists snapin_hidden_messages_delete_own on public.hidden_messages;
 create policy snapin_hidden_messages_delete_own on public.hidden_messages
 for delete to authenticated using ((select auth.uid()) = user_id);
+
+
+// 21) Voice message attachments.
+alter table public.messages add column if not exists audio_url text;
+drop policy if exists snapin_audio_message_read on storage.objects;
+create policy snapin_audio_message_read on storage.objects
+for select to authenticated using (
+  bucket_id = 'snappin-media'
+  and exists (
+    select 1 from public.messages m
+    where m.audio_url = objects.name
+      and (m.sender_id = (select auth.uid()) or m.receiver_id = (select auth.uid()))
+  )
+);
