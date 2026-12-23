@@ -22,22 +22,22 @@ select
   case when access.can_view_private or coalesce(p.privacy_settings->>'full_name','private') = 'public' then p.display_name else null end as display_name,
   case when access.can_view_private or coalesce(p.privacy_settings->>'full_name','private') = 'public' then p.first_name else null end as first_name,
   case when access.can_view_private or coalesce(p.privacy_settings->>'full_name','private') = 'public' then p.last_name else null end as last_name,
-  case when access.can_view_private or coalesce(p.privacy_settings->>'date_of_birth','private') = 'public' then p.date_of_birth else null end as date_of_birth,
   case when access.can_view_private or coalesce(p.privacy_settings->>'status','private') = 'public' then p.status else null end as status,
   case when access.can_view_private or coalesce(p.privacy_settings->>'bio','private') = 'public' then p.bio else null end as bio,
   case when access.can_view_private or coalesce(p.privacy_settings->>'profile_picture','private') = 'public' then p.profile_picture_url else null end as profile_picture_url,
-  case when access.can_view_private or coalesce(p.privacy_settings->>'profile_picture','private') = 'public' then p.avatar_url else null end as avatar_url,
   p.is_private,
+  case when access.can_view_private or coalesce(p.privacy_settings->>'profile_picture','private') = 'public' then p.avatar_url else null end as avatar_url,
   case when access.can_view_private or coalesce(p.privacy_settings->>'location','private') = 'public' then p.location else null end as location,
   case when access.can_view_private or coalesce(p.privacy_settings->>'member_since','private') = 'public' then p.created_at else null end as created_at,
-  case when access.can_view_private or coalesce(p.privacy_settings->>'phone_number','private') = 'public' then p.phone_number else null end as phone_number,
   (select coalesce(jsonb_agg(d.item), '[]'::jsonb)
    from jsonb_array_elements(coalesce(p.custom_details, '[]'::jsonb)) as d(item)
    where access.can_view_private
       or coalesce(d.item->>'visibility', case when d.item->>'visible' = 'false' then 'private' else 'public' end) = 'public'
   ) as custom_details,
   case when access.can_view_private then p.is_online else null end as is_online,
-  case when access.can_view_private then p.last_seen_at else null end as last_seen_at
+  case when access.can_view_private then p.last_seen_at else null end as last_seen_at,
+  case when access.can_view_private or coalesce(p.privacy_settings->>'date_of_birth','private') = 'public' then p.date_of_birth else null end as date_of_birth,
+  case when access.can_view_private or coalesce(p.privacy_settings->>'phone_number','private') = 'public' then p.phone_number else null end as phone_number
 from public.profiles p
 cross join lateral (
   select (
