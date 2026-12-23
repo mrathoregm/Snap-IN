@@ -489,9 +489,32 @@ on public.profiles to authenticated;
 commit;
 
 
--- Minimal signed-in user directory: exposes identity fields only for username search.
+-- Safe signed-in user directory: authenticated users can search identity fields only.
+-- Restrict profile-table column SELECT grants before allowing directory visibility.
+do $
+declare
+  granted_columns text;
+begin
+  select string_agg(format('%I', column_name), ', ')
+    into granted_columns
+  from information_schema.columns
+  where table_schema = 'public'
+    and table_name = 'profiles'
+    and has_column_privilege('authenticated', 'public.profiles', column_name, 'SELECT');
+  if granted_columns is not null then
+    execute format('revoke select (%s) on table public.profiles from authenticated', granted_columns);
+  end if;
+end
+$;
+
+grant select (id, username, display_name) on table public.profiles to authenticated;
+
+drop policy if exists snapin_profiles_directory_select on public.profiles;
+create policy snapin_profiles_directory_select
+on public.profiles for select to authenticated using (true);
+
 create or replace view public.user_directory
-with (security_barrier = true)
+with (security_barrier = true, security_invoker = true)
 as
 select p.id, p.username, p.display_name
 from public.profiles p
