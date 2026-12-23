@@ -42,10 +42,12 @@ const logoutBtn = $("logout-btn");
 const appUpdateBtn = $("app-update-btn");
 const appUpdateStatus = $("app-update-status");
 
-// Forward-only update system: never replace a newer build with an older cached page.
+// Reliable PWA update flow: background checks only report availability.
+// A single manual tap installs the latest published build; the service worker
+// then serves fresh HTML on every future launch while retaining offline fallback.
 function compareSnapInVersions(left, right) {
-  const a = String(left).split(".").map(part => Number(part) || 0);
-  const b = String(right).split(".").map(part => Number(part) || 0);
+  const a = String(left || "").split(".").map(part => Number(part) || 0);
+  const b = String(right || "").split(".").map(part => Number(part) || 0);
   for (let i = 0; i < Math.max(a.length, b.length); i++) {
     const difference = (a[i] || 0) - (b[i] || 0);
     if (difference) return difference > 0 ? 1 : -1;
@@ -54,33 +56,34 @@ function compareSnapInVersions(left, right) {
 }
 
 let snapInUpdateCheckRunning = false;
-let snapInReloadingForVersion = false;
+let snapInInstallingUpdate = false;
 
-function reloadForSnapInVersion(latest) {
-  if (snapInReloadingForVersion) return;
-  const attemptKey = "snapin-update-attempt-" + latest;
-  try {
-    const previousAttempt = Number(sessionStorage.getItem(attemptKey) || 0);
-    if (Date.now() - previousAttempt < 120000) return;
-    sessionStorage.setItem(attemptKey, String(Date.now()));
-  } catch (_) {}
-  snapInReloadingForVersion = true;
-  if (appUpdateStatus) appUpdateStatus.textContent = "New update found · Updating…";
+function installSnapInBuild(version) {
+  if (snapInInstallingUpdate) return;
+  snapInInstallingUpdate = true;
+  if (appUpdateStatus) appUpdateStatus.textContent = "Installing update " + version + "…";
+  if (appUpdateBtn) {
+    appUpdateBtn.disabled = true;
+    appUpdateBtn.textContent = "Installing…";
+  }
   const target = new URL("./index.html", location.href);
-  target.searchParams.set("snapin-update", latest);
-  target.searchParams.set("refresh", String(Date.now()));
+  target.searchParams.set("snapin-build", version);
+  target.searchParams.set("fresh", String(Date.now()));
   location.replace(target.toString());
 }
 
-async function checkSnapInAppUpdate(showStatus = false) {
-  if (snapInUpdateCheckRunning) return;
+async function checkSnapInAppUpdate(installIfAvailable = false) {
+  if (snapInUpdateCheckRunning || snapInInstallingUpdate) return;
   snapInUpdateCheckRunning = true;
-  if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "Checking for updates…";
+  if (installIfAvailable && appUpdateStatus) appUpdateStatus.textContent = "Checking and installing if available…";
   if (appUpdateBtn) appUpdateBtn.disabled = true;
+
   try {
-    const response = await fetch("./index.html?snapin-version-check=" + Date.now(), {
+    const checkUrl = new URL("./index.html", location.href);
+    checkUrl.searchParams.set("snapin-version-check", String(Date.now()));
+    const response = await fetch(checkUrl.toString(), {
       cache: "no-store",
-      headers: { "Cache-Control": "no-cache" }
+      headers: { "Cache-Control": "no-cache, no-store, max-age=0", "Pragma": "no-cache" }
     });
     if (!response.ok) throw new Error("Could not reach the latest app version.");
     const source = await response.text();
@@ -88,37 +91,55 @@ async function checkSnapInAppUpdate(showStatus = false) {
     const latest = match?.[1];
     if (!latest) throw new Error("Latest app version could not be read.");
 
-    // Ignore stale CDN/browser responses that report an older version.
-    if (compareSnapInVersions(latest, APP_BUILD_VERSION) > 0) {
-      reloadForSnapInVersion(latest);
-      return;
+    const comparison = compareSnapInVersions(latest, APP_BUILD_VERSION);
+    if (comparison > 0) {
+      if (appUpdateStatus) appUpdateStatus.textContent = "Update available · " + latest;
+      if (appUpdateBtn) appUpdateBtn.textContent = "⬆ Install Update";
+      if (installIfAvailable) {
+        installSnapInBuild(latest);
+        return;
+      }
+    } else if (comparison === 0) {
+      if (appUpdateStatus) appUpdateStatus.textContent = "App is up to date · " + APP_BUILD_VERSION;
+      if (appUpdateBtn) appUpdateBtn.textContent = "✓ App is up to date";
+    } else {
+      // A stale CDN response must never cause a downgrade or a false success.
+      if (appUpdateStatus) appUpdateStatus.textContent = "Server is still syncing · installed build " + APP_BUILD_VERSION;
+      if (appUpdateBtn) appUpdateBtn.textContent = "↻ Check App Update";
     }
-    if (compareSnapInVersions(latest, APP_BUILD_VERSION) < 0) {
-      if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "Using newer installed build · " + APP_BUILD_VERSION;
-      return;
-    }
-    if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "App is up to date · " + APP_BUILD_VERSION;
-    if (showStatus && appUpdateBtn) appUpdateBtn.textContent = "✓ App is up to date";
   } catch (error) {
     console.error("Snap IN update check failed:", error);
-    if (showStatus && appUpdateStatus) appUpdateStatus.textContent = "Update check failed · " + (error.message || "Try again");
+    if (appUpdateStatus) appUpdateStatus.textContent = "Update check failed · " + (error.message || "Try again");
+    if (appUpdateBtn) appUpdateBtn.textContent = "↻ Check App Update";
   } finally {
     snapInUpdateCheckRunning = false;
-    if (appUpdateBtn) appUpdateBtn.disabled = false;
+    if (appUpdateBtn && !snapInInstallingUpdate) appUpdateBtn.disabled = false;
   }
 }
+
 appUpdateBtn?.addEventListener("click", () => checkSnapInAppUpdate(true));
 
-// Check automatically at startup, when the app returns to foreground, and periodically.
+// Background checks never reload the page, so the opening animation is not interrupted.
 window.addEventListener("online", () => checkSnapInAppUpdate(false));
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") checkSnapInAppUpdate(false);
 });
 window.setInterval(() => {
   if (document.visibilityState === "visible") checkSnapInAppUpdate(false);
-}, 45000);
-window.setTimeout(() => checkSnapInAppUpdate(false), 1800);
+}, 60000);
+window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 
+// Network-first PWA shell: every launch asks GitHub Pages for the current files.
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.14", {
+      scope: "./",
+      updateViaCache: "none"
+    }).then(registration => registration.update()).catch(error => {
+      console.warn("Snap IN offline/update worker registration failed:", error);
+    });
+  });
+}
 
 const postContentInput = $("post-content-input");
 const postImageInput = $("post-image-input");
@@ -230,24 +251,34 @@ function showMessage(message) {
 
 const SNAPIN_SPLASH_STARTED_AT = performance.now();
 let snapInPendingScreenTimer = null;
+let snapInPendingScreen = null;
 
 function showScreen(screen) {
-  // Keep the branded splash visible long enough for its short entrance animation.
   if (screen && screen !== splashScreen && splashScreen?.classList.contains("active")) {
+    snapInPendingScreen = screen;
     const elapsed = performance.now() - SNAPIN_SPLASH_STARTED_AT;
     const wait = Math.max(0, 1550 - elapsed);
     if (wait > 0) {
-      clearTimeout(snapInPendingScreenTimer);
-      snapInPendingScreenTimer = setTimeout(() => showScreen(screen), wait);
+      if (!snapInPendingScreenTimer) {
+        snapInPendingScreenTimer = setTimeout(() => {
+          const nextScreen = snapInPendingScreen;
+          snapInPendingScreen = null;
+          snapInPendingScreenTimer = null;
+          showScreen(nextScreen);
+        }, wait);
+      }
       return;
     }
   }
   clearTimeout(snapInPendingScreenTimer);
+  snapInPendingScreenTimer = null;
+  snapInPendingScreen = null;
   [splashScreen, authScreen, mainScreen].forEach(item => {
     if (item) item.classList.remove("active");
   });
   if (screen) screen.classList.add("active");
 }
+
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
