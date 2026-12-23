@@ -816,13 +816,12 @@ document.addEventListener("click", event => {
 
 /* APP UPDATE CHECK */
 
-let availableAppUpdateSrc = null;
+let availableAppUpdateVersion = null;
 
 appUpdateBtn?.addEventListener("click", async () => {
-  if (availableAppUpdateSrc) {
-    const version = availableAppUpdateSrc.split("?")[1] || Date.now();
+  if (availableAppUpdateVersion) {
     if (confirm("A new Snap IN update is available. Install it now?")) {
-      window.location.replace("./index.html?app-update=" + encodeURIComponent(version) + "&t=" + Date.now());
+      window.location.replace("./index.html?app-update=" + encodeURIComponent(availableAppUpdateVersion) + "&t=" + Date.now());
     }
     return;
   }
@@ -836,12 +835,14 @@ appUpdateBtn?.addEventListener("click", async () => {
     if (!response.ok) throw new Error("Could not check the latest app version.");
     const latestHtml = await response.text();
     const parsed = new DOMParser().parseFromString(latestHtml, "text/html");
+    const latestVersion = parsed.querySelector('meta[name="app-version"]')?.getAttribute("content") || "";
+    const currentVersion = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "";
     const latestScript = parsed.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
     const currentScript = document.querySelector('script[src*="app.js"]')?.getAttribute("src") || "";
-    if (!latestScript) throw new Error("Latest app version information is unavailable.");
+    if (!latestVersion || !latestScript) throw new Error("Latest app version information is unavailable.");
 
-    if (latestScript !== currentScript) {
-      availableAppUpdateSrc = latestScript;
+    if (latestVersion !== currentVersion || latestScript !== currentScript) {
+      availableAppUpdateVersion = latestVersion;
       if (appUpdateStatus) appUpdateStatus.textContent = "🟢 App update available. Tap the button again to install.";
       appUpdateBtn.textContent = "⬆ Update Available";
       showMessage("App update available. Tap 'Update Available' to install.");
@@ -855,7 +856,7 @@ appUpdateBtn?.addEventListener("click", async () => {
     showMessage(error.message || "Could not check for updates.");
   } finally {
     appUpdateBtn.disabled = false;
-    if (!availableAppUpdateSrc) appUpdateBtn.textContent = oldLabel;
+    if (!availableAppUpdateVersion) appUpdateBtn.textContent = oldLabel;
     else appUpdateBtn.textContent = "⬆ Update Available";
   }
 });
