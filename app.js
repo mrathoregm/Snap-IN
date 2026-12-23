@@ -2298,14 +2298,12 @@ async function handleCallSessionEvent(payload) {
     }
 
     const avatar = $("incoming-call-avatar");
-    const picture = getProfilePicture(caller);
     if (avatar) {
-      if (picture) {
-        avatar.src = picture;
-        avatar.style.display = "";
-      } else {
-        avatar.style.display = "none";
-      }
+      const avatarMarkup = renderAvatar(caller, "incoming-call-avatar").replace(
+        'class="incoming-call-avatar"',
+        'class="incoming-call-avatar" id="incoming-call-avatar"'
+      );
+      avatar.outerHTML = avatarMarkup;
     }
 
     $("incoming-call-modal")?.classList.remove("hidden");
