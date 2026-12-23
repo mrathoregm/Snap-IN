@@ -8,7 +8,7 @@
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=20261223-chat-features-v1">
+  <link rel="stylesheet" href="style.css?v=20261223-live-chat-voice-v2">
   <link rel="manifest" href="manifest.json?v=20261223-friends-v8">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
@@ -293,46 +293,24 @@
 
           </div>
 
+          <!-- VOICE RECORDING / PREVIEW STRIP -->
+          <div id="voice-recording-panel" class="voice-recording-panel hidden" aria-live="polite">
+            <button id="voice-cancel-btn" class="voice-cancel-btn" type="button" aria-label="Cancel voice message">✕</button>
+            <span class="voice-record-dot"></span>
+            <span id="voice-record-status" class="voice-record-status">00:00</span>
+            <div class="voice-waveform" aria-hidden="true">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+            <audio id="voice-preview-audio" class="voice-preview-audio" controls preload="metadata"></audio>
+          </div>
           <!-- MESSAGE COMPOSER -->
           <div class="composer">
-
-            <input
-              id="message-input"
-              type="text"
-              placeholder="Type a message"
-            >
-
-            <input
-              id="message-image-input"
-              class="hidden"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-            >
-
-            <button
-              id="attach-message-image-btn"
-              class="composer-icon"
-              type="button"
-              aria-label="Attach image"
-            >📎</button>
-
-            <button
-              id="voice-record-btn"
-              class="composer-icon voice-record-btn"
-              type="button"
-              aria-label="Record voice message"
-              title="Record voice message"
-            >🎙</button>
-            <span id="voice-record-status" class="voice-record-status" aria-live="polite"></span>
-
-            <button
-              id="send-message-btn"
-              class="send-btn"
-              type="button"
-              disabled
-              aria-label="Send message"
-            >➤</button>
-
+            <input id="message-input" type="text" placeholder="Type a message">
+            <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp">
+            <button id="attach-message-image-btn" class="composer-icon" type="button" aria-label="Attach image">📎</button>
+            <button id="voice-record-btn" class="composer-icon voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message">🎙</button>
+            <button id="send-message-btn" class="send-btn" type="button" disabled aria-label="Send message">➤</button>
           </div>
 
         </section>
@@ -616,7 +594,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=20261223-chat-loading-fix-v1"></script>
+  <script src="app.js?v=20261223-live-chat-voice-v2"></script>
 
 </body>
 </html>
