@@ -2820,3 +2820,41 @@ body[data-theme="christmas"] .message-area>*:not(#christmas-chat-effects){
     border-radius: 14px;
   }
 }
+
+
+/* Snap IN Christmas: reliable viewport snowfall (independent of emoji layers) */
+body[data-theme="christmas"] .message-area{
+  position:relative!important;
+  isolation:isolate;
+  overflow:hidden;
+}
+body[data-theme="christmas"] .message-area::after{
+  content:"";
+  position:absolute;
+  z-index:3;
+  inset:-110% 0 -110%;
+  display:block;
+  pointer-events:none;
+  opacity:.82;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px,rgba(255,255,255,.98) 98%,transparent),
+    radial-gradient(3px 3px at 80px 120px,rgba(190,224,255,.92) 98%,transparent),
+    radial-gradient(1.5px 1.5px at 140px 70px,rgba(255,255,255,.95) 98%,transparent),
+    radial-gradient(2.5px 2.5px at 190px 170px,rgba(220,240,255,.9) 98%,transparent),
+    radial-gradient(1.5px 1.5px at 240px 40px,rgba(255,255,255,.9) 98%,transparent);
+  background-size:260px 220px,310px 280px,190px 180px,360px 320px,230px 260px;
+  background-repeat:repeat;
+  animation:snapin-real-snowfall 13s linear infinite;
+  will-change:transform;
+}
+body[data-theme="christmas"] .message-area>*:not(#christmas-chat-effects){
+  position:relative;
+  z-index:4;
+}
+@keyframes snapin-real-snowfall{
+  from{transform:translate3d(-12px,-18%,0)}
+  to{transform:translate3d(18px,18%,0)}
+}
+@media(prefers-reduced-motion:reduce){
+  body[data-theme="christmas"] .message-area::after{animation-duration:26s}
+}
