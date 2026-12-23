@@ -111,6 +111,7 @@ let presenceUserIds = new Set();
 let typingTimer = null;
 let pendingReplyTo = null;
 let onlineHeartbeat = null;
+let presenceRefreshInterval = null;
 let incomingCallSession = null;
 let customProfileDetails = [];
 let clearProfileAvatar = false;
@@ -661,6 +662,7 @@ supabaseClient.auth.onAuthStateChange((event, session) => {
 
     realtimeChannels = [];
     if (onlineHeartbeat) clearInterval(onlineHeartbeat);
+    if (presenceRefreshInterval) clearInterval(presenceRefreshInterval);
     presenceChannels.clear();
     typingChannel = null;
     presenceUserIds.clear();
@@ -683,6 +685,8 @@ logoutBtn?.addEventListener("click", async () => {
     });
 
     realtimeChannels = [];
+    if (onlineHeartbeat) clearInterval(onlineHeartbeat);
+    if (presenceRefreshInterval) clearInterval(presenceRefreshInterval);
 
     const { error } = await supabaseClient.auth.signOut();
 
@@ -2280,6 +2284,35 @@ async function startPresenceTracking() {
     if (currentUser && document.visibilityState === "visible") setOwnOnlineStatus(true);
   }, 45000);
 
+  if (presenceRefreshInterval) clearInterval(presenceRefreshInterval);
+  presenceRefreshInterval = setInterval(async () => {
+    if (!currentUser || document.visibilityState !== "visible" || !currentFriends.length) return;
+    const ids = currentFriends.map(friend => friend.id);
+    const { data, error } = await supabaseClient.from("friend_presence")
+      .select("id,is_online,last_seen_at").in("id", ids);
+    if (error) {
+      console.warn("Live online status refresh failed:", error);
+      return;
+    }
+    let changed = false;
+    for (const row of data || []) {
+      const friend = currentFriends.find(item => item.id === row.id);
+      if (!friend) continue;
+      const lastSeen = row.last_seen_at || friend.last_seen_at;
+      const fresh = lastSeen && (Date.now() - new Date(lastSeen).getTime()) < 90000;
+      const online = presenceUserIds.has(row.id) || (row.is_online === true && fresh);
+      if (friend.is_online !== online || friend.last_seen_at !== lastSeen) changed = true;
+      friend.is_online = online;
+      friend.last_seen_at = lastSeen || null;
+      if (online) presenceUserIds.add(row.id);
+      else presenceUserIds.delete(row.id);
+    }
+    if (changed) {
+      renderChatList();
+      updateConversationStatus();
+    }
+  }, 12000);
+
   for (const channel of presenceChannels.values()) await supabaseClient.removeChannel(channel);
   presenceChannels.clear();
   const targetIds = [...new Set([currentUser.id, ...currentFriends.map(friend => friend.id)])];
@@ -2289,14 +2322,13 @@ async function startPresenceTracking() {
     });
     channel.on("presence", { event: "sync" }, () => {
       const state = channel.presenceState();
-      const online = Object.values(state).flat().some(item => item.user_id === targetId);
+      const presenceOnline = Object.values(state).flat().some(item => item.user_id === targetId);
       const friend = currentFriends.find(item => item.id === targetId);
+      const heartbeatFresh = friend?.last_seen_at && (Date.now() - new Date(friend.last_seen_at).getTime()) < 90000;
+      const online = presenceOnline || (friend?.is_online === true && heartbeatFresh);
       if (online) presenceUserIds.add(targetId);
       else presenceUserIds.delete(targetId);
-      if (friend) {
-        friend.is_online = online;
-        if (!online) friend.last_seen_at = friend.last_seen_at || new Date().toISOString();
-      }
+      if (friend) friend.is_online = online;
       renderChatList();
       updateConversationStatus();
     });
@@ -2315,7 +2347,7 @@ async function startPresenceTracking() {
         const friend = currentFriends.find(item => item.id === targetId);
         if (friend) {
           friend.is_online = false;
-          friend.last_seen_at = new Date().toISOString();
+          friend.last_seen_at = friend.last_seen_at || new Date().toISOString();
         }
         renderChatList();
         updateConversationStatus();
