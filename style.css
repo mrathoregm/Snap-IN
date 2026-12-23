@@ -2525,3 +2525,217 @@ body[data-theme="christmas"] .conversation-header,body[data-theme="christmas"] .
 body[data-theme="christmas"] .conversation-header,body[data-theme="christmas"] .composer{position:relative;z-index:4}
 body[data-theme="christmas"] .message-area{position:relative;z-index:2;background-color:rgba(255,250,253,.78)!important}
 body[data-theme="christmas"] .message-row,body[data-theme="christmas"] .date-divider{position:relative;z-index:4}
+
+
+/* Snap IN Christmas Night Theme v2 — clear chat first, decorations behind it */
+body[data-theme="christmas"]{
+  --wa-bg:#071426;
+  --wa-sidebar:#0b1b30;
+  --wa-panel:#10243b;
+  --wa-panel-soft:#18314d;
+  --wa-border:rgba(150,190,230,.16);
+  --wa-text:#eef5ff;
+  --wa-muted:#9aafc7;
+  --wa-green:#e7b957;
+  --wa-green-dark:#a92e49;
+  --wa-input:#10243b;
+  --wa-accent-soft:rgba(231,185,87,.13);
+  --wa-bubble-in:#152b43;
+  --wa-bubble-out:#164b43;
+  --wallpaper-opacity:.025;
+  background:#071426!important;
+  color:#eef5ff!important;
+}
+body[data-theme="christmas"] .messenger-app,
+body[data-theme="christmas"] .conversation-panel,
+body[data-theme="christmas"] .chat-sidebar{
+  background:#071426!important;
+}
+body[data-theme="christmas"] .chat-sidebar{
+  background:#0b1b30!important;
+  border-right:1px solid rgba(150,190,230,.16)!important;
+}
+body[data-theme="christmas"] .sidebar-header,
+body[data-theme="christmas"] .conversation-header,
+body[data-theme="christmas"] .composer,
+body[data-theme="christmas"] .profile-strip,
+body[data-theme="christmas"] .search-wrap,
+body[data-theme="christmas"] .settings-menu,
+body[data-theme="christmas"] .chat-options-menu{
+  background:#0b1b30!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+body[data-theme="christmas"] .message-area{
+  padding-top:88px!important;
+  background:#08182b!important;
+  background-image:radial-gradient(ellipse at 50% 0%,rgba(54,105,160,.16),transparent 58%)!important;
+}
+body[data-theme="christmas"] .message-area::before{
+  opacity:.025!important;
+  filter:none!important;
+}
+body[data-theme="christmas"] .message-bubble{
+  border:1px solid rgba(160,195,230,.14)!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.18)!important;
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+body[data-theme="christmas"] .message-bubble p,
+body[data-theme="christmas"] .message-bubble time{
+  color:#eef5ff!important;
+}
+body[data-theme="christmas"] .message-bubble.incoming{
+  background:#152b43!important;
+}
+body[data-theme="christmas"] .message-bubble.outgoing,
+body[data-theme="christmas"] .message-bubble.sent{
+  background:#164b43!important;
+}
+body[data-theme="christmas"] .composer input,
+body[data-theme="christmas"] .input-group input,
+body[data-theme="christmas"] .input-group select{
+  background:#10243b!important;
+  color:#f2f7ff!important;
+}
+body[data-theme="christmas"] .chat-item:hover,
+body[data-theme="christmas"] .chat-item.selected{
+  background:#142b45!important;
+}
+body[data-theme="christmas"] .chat-tab.active{
+  color:#f0c76b!important;
+  background:rgba(231,185,87,.13)!important;
+}
+body[data-theme="christmas"] .app-logo,
+body[data-theme="christmas"] .brand-icon,
+body[data-theme="christmas"] .welcome-logo{
+  background:linear-gradient(135deg,#b8324d,#174d48)!important;
+  box-shadow:0 0 18px rgba(231,185,87,.12)!important;
+}
+body[data-theme="christmas"] .send-btn,
+body[data-theme="christmas"] .primary-btn{
+  color:#101827!important;
+  background:linear-gradient(135deg,#f1ca72,#dca94d)!important;
+  box-shadow:none!important;
+}
+body[data-theme="christmas"] #splash-screen,
+body[data-theme="christmas"] #auth-screen,
+body[data-theme="christmas"] .welcome-panel{
+  background-color:#071426!important;
+  background-image:radial-gradient(ellipse at 50% 25%,rgba(44,91,145,.2),transparent 55%)!important;
+}
+body[data-theme="christmas"] .auth-container{
+  background:#0b1b30!important;
+  border-color:rgba(150,190,230,.16)!important;
+  box-shadow:0 18px 60px rgba(0,0,0,.3)!important;
+}
+/* Hide the old 96 floating emoji layer: it was obscuring the interface. */
+body[data-theme="christmas"] #snapin-theme-decoration,
+body[data-theme="christmas"] .snapin-ambient-layer{
+  display:none!important;
+}
+
+/* Dedicated Christmas scene lives inside the message viewport. */
+.christmas-chat-effects{
+  display:none;
+  position:absolute;
+  inset:0;
+  z-index:0;
+  overflow:hidden;
+  pointer-events:none;
+  contain:paint;
+}
+body[data-theme="christmas"] #christmas-chat-effects{display:block}
+.christmas-tree{
+  position:absolute;
+  top:7px;
+  right:24px;
+  z-index:1;
+  font-size:42px;
+  line-height:1;
+  filter:drop-shadow(0 3px 9px rgba(0,0,0,.45));
+}
+.christmas-santa-run{
+  position:absolute;
+  top:17px;
+  left:-210px;
+  z-index:2;
+  display:block;
+  font-size:31px;
+  line-height:1;
+  white-space:nowrap;
+  filter:drop-shadow(0 2px 7px rgba(0,0,0,.55));
+  animation:christmas-santa-flight-v2 18s linear infinite;
+}
+.christmas-gift-layer{
+  position:absolute;
+  top:48px;
+  right:18px;
+  width:155px;
+  height:calc(100% - 48px);
+  z-index:1;
+}
+.christmas-gift{
+  position:absolute;
+  top:-12px;
+  display:block;
+  font-size:21px;
+  line-height:1;
+  opacity:0;
+  animation:christmas-gift-drop-v2 7.8s ease-in infinite;
+  filter:drop-shadow(0 2px 5px rgba(0,0,0,.45));
+}
+.christmas-gift:nth-child(1){right:7px;animation-delay:0s}
+.christmas-gift:nth-child(2){right:35px;animation-delay:1.4s}
+.christmas-gift:nth-child(3){right:63px;animation-delay:2.8s}
+.christmas-gift:nth-child(4){right:19px;animation-delay:4.2s}
+.christmas-gift:nth-child(5){right:82px;animation-delay:5.6s}
+.christmas-gift:nth-child(6){right:48px;animation-delay:6.8s}
+.christmas-snow-layer{
+  position:absolute;
+  inset:0;
+  z-index:0;
+}
+.christmas-snow-layer span{
+  position:absolute;
+  top:-18px;
+  color:#dcecff;
+  font-size:11px;
+  line-height:1;
+  opacity:.48;
+  text-shadow:0 0 5px rgba(210,232,255,.25);
+  animation:christmas-snow-fall-v2 12s linear infinite;
+}
+.christmas-snow-layer span:nth-child(1){left:4%;animation-delay:-2s}
+.christmas-snow-layer span:nth-child(2){left:11%;animation-delay:-8s;font-size:8px}
+.christmas-snow-layer span:nth-child(3){left:19%;animation-delay:-5s}
+.christmas-snow-layer span:nth-child(4){left:28%;animation-delay:-10s;font-size:8px}
+.christmas-snow-layer span:nth-child(5){left:37%;animation-delay:-3s}
+.christmas-snow-layer span:nth-child(6){left:46%;animation-delay:-7s;font-size:9px}
+.christmas-snow-layer span:nth-child(7){left:55%;animation-delay:-1s}
+.christmas-snow-layer span:nth-child(8){left:64%;animation-delay:-9s;font-size:8px}
+.christmas-snow-layer span:nth-child(9){left:73%;animation-delay:-4s}
+.christmas-snow-layer span:nth-child(10){left:82%;animation-delay:-11s;font-size:9px}
+.christmas-snow-layer span:nth-child(11){left:91%;animation-delay:-6s}
+.christmas-snow-layer span:nth-child(12){left:97%;animation-delay:-2.5s;font-size:8px}
+@keyframes christmas-santa-flight-v2{
+  from{transform:translateX(0)}
+  to{transform:translateX(calc(100vw + 460px))}
+}
+@keyframes christmas-gift-drop-v2{
+  0%{transform:translate3d(0,0,0) rotate(0deg);opacity:0}
+  12%{opacity:1}
+  88%{opacity:.95}
+  100%{transform:translate3d(-18px,calc(100vh - 150px),0) rotate(240deg);opacity:0}
+}
+@keyframes christmas-snow-fall-v2{
+  from{transform:translate3d(0,-20px,0)}
+  to{transform:translate3d(16px,calc(100vh + 30px),0)}
+}
+body[data-theme="christmas"] .message-area>*:not(#christmas-chat-effects){
+  position:relative;
+  z-index:1;
+}
+@media(prefers-reduced-motion:reduce){
+  .christmas-santa-run,.christmas-gift,.christmas-snow-layer span{animation:none!important}
+}
