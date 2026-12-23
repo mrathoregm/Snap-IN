@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = "2026.12.23.12";
+const APP_BUILD_VERSION = "2026.12.23.13";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -4045,332 +4045,177 @@ async function loadCallHistory() {
   }).join("");
 }
 
-/* 27. THEMES AND BACKGROUND DECORATIONS */
-
+/* 27. PREMIUM THEMES + FULL-SCREEN LIVE WALLPAPER */
 (() => {
   const body = document.body;
   const messenger = document.querySelector(".messenger-app");
   const conversation = $("conversation-view");
   const welcome = $("welcome-panel");
   const menu = $("settings-menu");
-
   if (!messenger) return;
 
-  const themes = ["male", "female", "kids"];
-
+  const themes = ["male","female","kids","amoled","sapphire","emerald","ruby","amethyst","rainbow"];
   const themeDecorations = {
-    male: [
-      "⚡", "⚽", "🎧", "🚀", "🎮", "🏀",
-      "💻", "◇", "◆", "✦", "◈", "⬡"
-    ],
+    male: ["🔥","⚡","🏎️","🚘","🏁","🏆","⚽","🏀","🎮","🕹️","🎧","🎤","💻","⌨️","🛸","🚀","🦾","🥷","🐺","🦅","🦂","🐉","💎","♠️","🖤","🔱","🏋️","🥊","🏍️","🚁","🎯","🧿","💥","🌌"],
+    female: ["🌸","🌺","🌷","🪷","🦋","💖","💗","💕","💜","🎀","👑","✨","🌙","⭐","🪄","🦢","🐚","🪻","🌼","🍓","🍒","🧁","💅","💎","🩷","🪞","🦄","🌹","🫧","🪷","💐","🪩"],
+    kids: ["🧸","🐻","🐼","🐰","🐣","🐥","🦄","🐸","🐳","🐬","🦕","🦖","🚀","🚂","🚗","🚁","🎈","🎉","🌈","⭐","🌟","🍭","🍬","🍉","🍓","🧩","🎨","🪁","⚽","🎮","🛝","🦋","🐱","🐶","🍦","🎂","🫧","🪄"],
+    amoled: ["💎","✦","✧","◈","◇","🔮","✨","🪩","💠","🌌","🫧","⭐","🌟","🧿","💫","🔷","🔹","🪐"],
+    sapphire: ["💎","🔷","🔹","🧊","🌊","🪼","🦋","✨","💠","🌌","🫧","❄️","🪬","🔮","⭐","🩵"],
+    emerald: ["💚","💎","🍀","🌿","🌱","🪴","🦚","🐉","✨","💠","🟢","🧩","🌳","🪲","🫒","🌲"],
+    ruby: ["❤️","♦️","💎","🌹","🔥","🍒","🍓","🧨","✨","💠","🟥","💋","🎈","🌺","🪭","❤️‍🔥"],
+    amethyst: ["💜","🔮","💎","🪻","🌙","🦄","✨","🪩","🫧","💠","☂️","🌌","🦋","⭐","🪬","💫"],
+    rainbow: ["🌈","🦄","🎨","🪩","✨","💖","💛","💚","🩵","💜","🧡","🎈","⭐","🌟","🫧","🍭","🎉","🦋"]
+  };
 
-    female: [
-      "🌸", "♡", "✿", "🦋", "✨", "🌷",
-      "💜", "🌙", "⭐", "🎀", "❀", "♥"
-    ],
-
-    kids: [
-      "🧸", "⭐", "🌈", "🎈", "😊", "🧩",
-      "🐻", "🌟", "🚀", "🦄", "💛", "🎨"
-    ]
+  const themeLabels = {
+    male:"Men • Beast Mode", female:"Glow • Blossom", kids:"Kids • Play World",
+    amoled:"AMOLED • Pure Black", sapphire:"Sapphire • Ice Blue",
+    emerald:"Emerald • Green Gem", ruby:"Ruby • Red Fire",
+    amethyst:"Amethyst • Purple Gem", rainbow:"Rainbow • Prism"
   };
 
   function updateDecorations(theme) {
     const layer = $("snapin-theme-decoration");
     if (!layer) return;
-
-    const symbols = themeDecorations[theme];
-    if (!symbols) return;
-
+    const symbols = themeDecorations[theme] || themeDecorations.amoled;
     layer.querySelectorAll(".theme-deco").forEach((element, index) => {
       element.textContent = symbols[index % symbols.length];
+      element.style.animationDelay = `${(index % 13) * -0.7}s`;
+      element.style.animationDuration = `${8 + (index % 7)}s`;
+      element.style.left = `${(index * 37 + 5) % 96}%`;
+      element.style.top = `${(index * 61 + 4) % 96}%`;
+      element.style.fontSize = `${18 + (index % 5) * 8}px`;
     });
   }
 
   function applyTheme(theme) {
     if (!themes.includes(theme)) return;
-
     body.dataset.theme = theme;
-
-    try {
-      localStorage.setItem("snapin-theme", theme);
-    } catch (error) {
-      console.warn("Theme preference could not be saved.", error);
-    }
-
+    try { localStorage.setItem("snapin-theme", theme); }
+    catch (error) { console.warn("Theme preference could not be saved.", error); }
     const selector = $("snapin-theme-select");
-
     if (selector) selector.value = theme;
-
     document.querySelectorAll("[data-snapin-theme]").forEach(button => {
-      button.classList.toggle(
-        "selected",
-        button.dataset.snapinTheme === theme
-      );
+      button.classList.toggle("selected", button.dataset.snapinTheme === theme);
     });
-
     updateDecorations(theme);
   }
 
   let savedTheme = "male";
-
   try {
     const storedTheme = localStorage.getItem("snapin-theme");
-
-    if (themes.includes(storedTheme)) {
-      savedTheme = storedTheme;
-    }
-  } catch (error) {
-    console.warn("Could not read saved theme.", error);
-  }
+    if (themes.includes(storedTheme)) savedTheme = storedTheme;
+  } catch (error) { console.warn("Could not read saved theme.", error); }
 
   if (menu && !$("snapin-theme-settings")) {
     const themeBox = document.createElement("div");
-
     themeBox.id = "snapin-theme-settings";
     themeBox.className = "snapin-theme-settings";
-
     themeBox.innerHTML = `
-      <div class="theme-heading">Appearance</div>
-
-      <label for="snapin-theme-select">
-        Choose your theme
-      </label>
-
+      <div class="theme-heading">✦ Premium Appearance</div>
+      <label for="snapin-theme-select">Choose your world</label>
       <select id="snapin-theme-select">
-        <option value="male">Male</option>
-        <option value="female">Female</option>
-        <option value="kids">Kids</option>
+        ${themes.map(theme => `<option value="${theme}">${themeLabels[theme]}</option>`).join("")}
       </select>
-
-      <p class="theme-description">
-        Change the look and background of Snap IN.
-      </p>
+      <div class="theme-gem-grid">
+        ${themes.map(theme => `<button type="button" class="theme-gem-chip" data-snapin-theme="${theme}" data-theme-choice="${theme}" aria-label="${themeLabels[theme]}" title="${themeLabels[theme]}"><span></span><small>${themeLabels[theme].split(" • ")[0]}</small></button>`).join("")}
+      </div>
+      <p class="theme-description">Animated full-screen wallpaper • AMOLED-friendly • Your choice is saved on this device.</p>
     `;
-
     menu.prepend(themeBox);
-
-    themeBox.querySelector("select").addEventListener(
-      "change",
-      event => applyTheme(event.target.value)
-    );
+    themeBox.querySelector("select").addEventListener("change", event => applyTheme(event.target.value));
+    themeBox.querySelectorAll("[data-theme-choice]").forEach(button => {
+      button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
+    });
   }
 
   function createDecorationLayer() {
     if ($("snapin-theme-decoration")) return;
-
     const layer = document.createElement("div");
-
     layer.id = "snapin-theme-decoration";
     layer.setAttribute("aria-hidden", "true");
-
-    layer.innerHTML = `
-      <span class="theme-deco deco-1"></span>
-      <span class="theme-deco deco-2"></span>
-      <span class="theme-deco deco-3"></span>
-      <span class="theme-deco deco-4"></span>
-      <span class="theme-deco deco-5"></span>
-      <span class="theme-deco deco-6"></span>
-      <span class="theme-deco deco-7"></span>
-      <span class="theme-deco deco-8"></span>
-      <span class="theme-deco deco-9"></span>
-      <span class="theme-deco deco-10"></span>
-      <span class="theme-deco deco-11"></span>
-      <span class="theme-deco deco-12"></span>
-    `;
-
-    messenger.appendChild(layer);
+    layer.innerHTML = Array.from({length:72}, (_,i) =>
+      `<span class="theme-deco deco-${i+1}"></span>`
+    ).join("");
+    if (conversation) conversation.prepend(layer);
+    else messenger.appendChild(layer);
   }
 
   if (!$("snapin-theme-style")) {
     const style = document.createElement("style");
-
     style.id = "snapin-theme-style";
-
     style.textContent = `
-      .snapin-theme-settings {
-        padding: 8px 0 14px;
-        border-bottom: 1px solid var(--wa-border);
-      }
-
-      .snapin-theme-settings .theme-heading {
-        margin-bottom: 12px;
-        color: var(--wa-text);
-        font-size: 14px;
-        font-weight: 800;
-      }
-
-      .snapin-theme-settings label {
-        display: block;
-        margin-bottom: 8px;
-        color: var(--wa-muted);
-        font-size: 11px;
-      }
-
-      .snapin-theme-settings select {
-        width: 100%;
-        height: 42px;
-        padding: 0 10px;
-        color: var(--wa-text);
-        background: var(--wa-input);
-        border: 1px solid var(--wa-border);
-        border-radius: 10px;
-        outline: none;
-      }
-
-      .theme-description {
-        margin-top: 9px;
-        color: var(--wa-muted);
-        font-size: 10px;
-        line-height: 1.5;
-      }
-
-      #snapin-theme-decoration {
-        position: absolute;
-        inset: 0;
-        overflow: hidden;
-        pointer-events: none;
-        z-index: 0;
-        opacity: .12;
-      }
-
-      #snapin-theme-decoration .theme-deco {
-        position: absolute;
-        display: block;
-        font-size: 30px;
-        line-height: 1;
-        user-select: none;
-        opacity: .55;
-        animation: snapin-float 9s ease-in-out infinite alternate;
-      }
-
-      #snapin-theme-decoration .deco-1 { top: 8%; left: 8%; }
-      #snapin-theme-decoration .deco-2 { top: 17%; right: 12%; }
-      #snapin-theme-decoration .deco-3 { top: 36%; left: 18%; }
-      #snapin-theme-decoration .deco-4 { top: 48%; right: 8%; }
-      #snapin-theme-decoration .deco-5 { top: 68%; left: 7%; }
-      #snapin-theme-decoration .deco-6 { top: 78%; right: 19%; }
-      #snapin-theme-decoration .deco-7 { top: 25%; left: 48%; }
-      #snapin-theme-decoration .deco-8 { top: 58%; left: 43%; }
-      #snapin-theme-decoration .deco-9 { top: 88%; left: 38%; }
-      #snapin-theme-decoration .deco-10 { top: 10%; left: 76%; }
-      #snapin-theme-decoration .deco-11 { top: 42%; left: 78%; }
-      #snapin-theme-decoration .deco-12 { top: 84%; left: 72%; }
-
-      @keyframes snapin-float {
-        from { transform: translateY(-5px) rotate(-7deg); }
-        to { transform: translateY(8px) rotate(7deg); }
-      }
-
-      .messenger-app {
-        position: relative;
-        isolation: isolate;
-      }
-
-      .conversation-view,
-      .welcome-panel,
-      .message-area,
-      .conversation-header,
-      .composer {
-        position: relative;
-      }
-
-      .conversation-view,
-      .welcome-panel {
-        z-index: 1;
-      }
-
-      #snapin-theme-decoration {
-        z-index: 0;
-      }
-
-      #snapin-back-button {
-        display: none;
-        flex-shrink: 0;
-        margin-right: 8px;
-      }
-
-      @media (max-width: 760px) {
-        #snapin-back-button {
-          display: inline-grid;
-          place-items: center;
-        }
-      }
-
-      @media (prefers-reduced-motion: reduce) {
-        #snapin-theme-decoration .theme-deco {
-          animation: none;
-        }
-      }
+      .snapin-theme-settings{padding:12px 0 15px;border-bottom:1px solid var(--wa-border)}
+      .snapin-theme-settings .theme-heading{margin:0 0 12px;color:var(--wa-text);font-size:15px;font-weight:900;letter-spacing:.02em}
+      .snapin-theme-settings label{display:block;margin-bottom:8px;color:var(--wa-muted);font-size:11px}
+      .snapin-theme-settings select{width:100%;height:44px;padding:0 12px;color:var(--wa-text);background:var(--wa-input);border:1px solid var(--wa-border);border-radius:12px;outline:none}
+      .theme-gem-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px}
+      .theme-gem-chip{display:flex;align-items:center;gap:6px;min-width:0;padding:7px 5px;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-panel-soft);color:var(--wa-text)}
+      .theme-gem-chip span{width:13px;height:13px;flex:0 0 13px;border-radius:50%;background:linear-gradient(135deg,#fff,var(--wa-green),#9b5cff);box-shadow:0 0 12px var(--wa-green)}
+      .theme-gem-chip small{font-size:9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .theme-gem-chip.selected{outline:2px solid var(--wa-green);background:var(--wa-accent-soft)}
+      .theme-description{margin-top:10px;color:var(--wa-muted);font-size:10px;line-height:1.5}
+      .messenger-app{position:relative;isolation:isolate;overflow:hidden;background:var(--wa-bg)}
+      .conversation-view{position:relative;isolation:isolate}
+      #snapin-theme-decoration{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;opacity:.38;contain:paint}
+      #snapin-theme-decoration .theme-deco{position:absolute;display:block;line-height:1;user-select:none;opacity:.28;filter:drop-shadow(0 0 10px var(--wa-green));animation:snapin-gem-float 10s ease-in-out infinite alternate;will-change:transform}
+      .conversation-view>*:not(#snapin-theme-decoration){position:relative;z-index:1}
+      .conversation-view .message-area{background:transparent}
+      .conversation-header,.pinned-message-banner,.composer,.voice-recording-panel,.message-upload-status,.media-permission-panel,.emoji-picker{background:color-mix(in srgb,var(--wa-sidebar) 88%,transparent);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+      .message-area::before{opacity:.20;font-size:34px;line-height:3.1;letter-spacing:20px;filter:drop-shadow(0 0 9px var(--wa-green))}
+      .message-bubble{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid color-mix(in srgb,var(--wa-green) 18%,transparent);box-shadow:0 8px 26px rgba(0,0,0,.16),0 0 18px color-mix(in srgb,var(--wa-green) 9%,transparent)}
+      .chat-sidebar{background:color-mix(in srgb,var(--wa-sidebar) 92%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+      .conversation-header{border-bottom-color:color-mix(in srgb,var(--wa-green) 25%,transparent)}
+      .composer{border-top:1px solid color-mix(in srgb,var(--wa-green) 22%,transparent)}
+      .brand-icon,.app-logo,.welcome-logo{background:linear-gradient(135deg,var(--wa-green),var(--wa-green-dark),#a855f7);box-shadow:0 0 24px color-mix(in srgb,var(--wa-green) 42%,transparent),0 0 52px color-mix(in srgb,#a855f7 18%,transparent)}
+      .send-btn{background:linear-gradient(135deg,var(--wa-green),var(--wa-green-dark));box-shadow:0 0 18px color-mix(in srgb,var(--wa-green) 35%,transparent)}
+      @keyframes snapin-gem-float{0%{transform:translate3d(0,-12px,0) rotate(-12deg) scale(.85)}50%{transform:translate3d(13px,8px,0) rotate(8deg) scale(1.12)}100%{transform:translate3d(-10px,18px,0) rotate(18deg) scale(.94)}}
+      @media(max-width:600px){#snapin-theme-decoration{opacity:.28}#snapin-theme-decoration .theme-deco{opacity:.22}.message-area::before{font-size:27px;letter-spacing:13px}.theme-gem-grid{gap:5px}.theme-gem-chip{padding:7px 3px}}
+      @media(prefers-reduced-motion:reduce){#snapin-theme-decoration .theme-deco{animation:none;will-change:auto}}
     `;
-
     document.head.appendChild(style);
   }
 
   createDecorationLayer();
   applyTheme(savedTheme);
 
-  document.querySelectorAll(
-    '[data-chat^="demo"], .demo-chat, .demo-message'
-  ).forEach(element => element.remove());
+  document.querySelectorAll('[data-chat^="demo"], .demo-chat, .demo-message').forEach(element => element.remove());
 
   if (conversation) {
     const header = conversation.querySelector(".conversation-header");
-
     if (header && !$("snapin-back-button")) {
       const backButton = document.createElement("button");
-
       backButton.id = "snapin-back-button";
       backButton.type = "button";
       backButton.className = "icon-btn";
       backButton.textContent = "‹";
       backButton.setAttribute("aria-label", "Back to chats");
-
       header.prepend(backButton);
-
       backButton.addEventListener("click", () => {
         messenger.classList.remove("chat-open");
         conversation.classList.remove("active");
-
         if (welcome) welcome.style.display = "";
-
-        document.querySelectorAll(".chat-item").forEach(item => {
-          item.classList.remove("selected");
-        });
+        document.querySelectorAll(".chat-item").forEach(item => item.classList.remove("selected"));
       });
     }
   }
 
   const sidebar = document.querySelector(".chat-sidebar");
-
   sidebar?.addEventListener("click", event => {
     const chat = event.target.closest(".chat-item");
-
     if (!chat || !sidebar.contains(chat)) return;
-
-    sidebar.querySelectorAll(".chat-item").forEach(item => {
-      item.classList.remove("selected");
-    });
-
+    sidebar.querySelectorAll(".chat-item").forEach(item => item.classList.remove("selected"));
     chat.classList.add("selected");
-
-    // Give Android/browser Back a real in-app history step for the open chat.
     if (!messenger.classList.contains("chat-open")) {
-      try { history.pushState({ snapInView: "chat" }, "", location.href); } catch (error) {
-        console.warn("Could not add chat history state:", error);
-      }
+      try { history.pushState({snapInView:"chat"}, "", location.href); }
+      catch (error) { console.warn("Could not add chat history state:", error); }
     }
-
     messenger.classList.add("chat-open");
     conversation?.classList.add("active");
-
     if (welcome) welcome.style.display = "none";
   });
 
-  if (window.matchMedia("(min-width: 761px)").matches) {
-    conversation?.classList.remove("active");
-  }
-
+  if (window.matchMedia("(min-width: 761px)").matches) conversation?.classList.remove("active");
 })();
 
 /* 28. CLEANUP */
