@@ -2262,3 +2262,19 @@ img.my-avatar { object-fit: cover; }
     justify-self: end;
   }
 }
+
+
+/* Chat upgrades: pinned banner, emoji picker, media upload progress and permissions */
+.pinned-message-banner{display:flex;align-items:center;gap:11px;margin:0;padding:10px 18px;border-bottom:1px solid var(--wa-border);background:var(--wa-panel);cursor:pointer;flex-shrink:0}
+.pinned-banner-icon{font-size:19px}.pinned-banner-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:3px}
+.pinned-banner-copy strong{font-size:11px;color:var(--wa-green)}.pinned-banner-copy small{font-size:11px;color:var(--wa-muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pinned-banner-arrow{font-size:23px;color:var(--wa-muted)}
+.emoji-picker{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;padding:10px;background:var(--wa-panel);border-top:1px solid var(--wa-border);max-height:170px;overflow:auto}
+.emoji-picker button{border:0;border-radius:8px;background:transparent;font-size:22px;padding:5px}.emoji-picker button:active{background:var(--wa-accent-soft)}
+.message-upload-status{padding:8px 16px;background:var(--wa-panel);color:var(--wa-muted);font-size:11px;border-top:1px solid var(--wa-border)}
+.message-upload-track{height:4px;margin-top:6px;border-radius:5px;background:var(--wa-border);overflow:hidden}.message-upload-track span{display:block;height:100%;width:0;background:var(--wa-green);transition:width .12s}
+.media-permission-panel{display:flex;flex-wrap:wrap;gap:8px 14px;padding:7px 14px;background:var(--wa-panel);color:var(--wa-muted);font-size:10px}
+.media-permission-panel label{display:flex;align-items:center;gap:5px}.media-permission-panel small{opacity:.75}
+.message-media{display:block;max-width:min(320px,65vw);max-height:360px;border-radius:10px;margin:6px 0}
+.message-media-download{display:inline-block;margin-top:5px;padding:5px 8px;border:1px solid var(--wa-border);border-radius:7px;color:var(--wa-text);font-size:10px;text-decoration:none}
+@media(max-width:600px){.composer{gap:5px;padding:9px 8px}.composer-icon{width:34px;height:38px}.composer input{padding:0 10px}.media-permission-panel{font-size:9px}}
