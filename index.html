@@ -3,13 +3,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.23.16">
+  <meta name="app-version" content="2026.12.23.17">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#000000">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=20261223-snapin-keyboard-v1">
+  <link rel="stylesheet" href="style.css?v=20261223-mobile-keyboard-v3">
   <link rel="manifest" href="manifest.json?v=20261223-friends-v8">
   <link rel="icon" href="./app-icon.png">
   <link rel="apple-touch-icon" href="./app-icon.png">
@@ -313,7 +313,7 @@
             <input id="message-input" type="text" placeholder="Type a message">
             <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime">
             <button id="attach-message-image-btn" class="composer-icon" type="button" aria-label="Attach photo or video">📎</button>
-            <button id="voice-record-btn" class="composer-icon voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message">🎙</button>
+            <button id="voice-record-btn" class="composer-icon voice-record-btn" type="button" aria-label="Record voice message" title="Record voice message"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg></button>
             <button id="send-message-btn" class="send-btn" type="button" disabled aria-label="Send message">➤</button>
           </div>
           <div id="message-upload-status" class="message-upload-status hidden" aria-live="polite"></div>
@@ -624,7 +624,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=20261223-snapin-keyboard-v2"></script>
+  <script src="app.js?v=20261223-mobile-keyboard-v3"></script>
 
 </body>
 </html>
