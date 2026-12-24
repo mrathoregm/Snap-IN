@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.25";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.26";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -39,10 +39,11 @@ const splashScreen = $("splash-screen");
 const authScreen = $("auth-screen");
 const mainScreen = $("main-screen");
 
-const usernameInput = $("username-input");
-const emailInput = $("email-input");
+const authIdentifierInput = $("auth-identifier");
 const passwordInput = $("password-input");
 const loginBtn = $("login-btn");
+const authStatus = $("auth-status");
+let passwordRecoveryOnLoad = new URLSearchParams(location.hash.replace(/^#/, "")).get("type") === "recovery";
 const displayUsername = $("display-username");
 
 const settingsBtn = $("settings-btn");
@@ -146,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.25", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.26", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -490,83 +491,143 @@ function getCustomDetails(profile) {
 
 /* 6. AUTHENTICATION */
 
-async function loginOrSignup() {
-  const username = usernameInput?.value.trim() || "";
-  const email = emailInput?.value.trim() || "";
-  const password = passwordInput?.value || "";
-
-  if (!email || !password) {
-    showMessage("Please enter email and password.");
-    return;
-  }
-
-  if (password.length < 6) {
-    showMessage("Password must contain at least 6 characters.");
-    return;
-  }
-
-  if (loginBtn) {
-    loginBtn.disabled = true;
-    loginBtn.textContent = "Please wait...";
-  }
-
-  try {
-    const { data, error } =
-      await supabaseClient.auth.signInWithPassword({
-        email,
-        password
-      });
-
-    if (!error && data.user) {
-      passwordInput.value = "";
-      await updateUserInterface(data.user);
-      return;
-    }
-
-    const createAccount = confirm(
-      "Login failed.\n\n" +
-      "Press OK only if you want to create a new account.\n" +
-      "Press Cancel to check your login details."
-    );
-
-    if (!createAccount) return;
-
-    if (!username) {
-      showMessage("Enter a username for your new account.");
-      return;
-    }
-
-    const { data: signupData, error: signupError } =
-      await supabaseClient.auth.signUp({
-        email,
-        password,
-        options: { data: { username } }
-      });
-
-    if (signupError) throw signupError;
-
-    if (signupData.session) {
-      await updateUserInterface(signupData.user);
-      showMessage("Account created successfully.");
-    } else {
-      showMessage(
-        "Registration submitted. Please verify your email, then log in."
-      );
-    }
-
-  } catch (error) {
-    console.error(error);
-    showMessage(error.message || "Authentication failed.");
-
-  } finally {
-    if (loginBtn) {
-      loginBtn.disabled = false;
-      loginBtn.textContent = "Login / Sign Up";
-    }
+function setAuthView(view) {
+  const views = { login: $("auth-login-view"), signup: $("auth-signup-view"), forgot: $("auth-forgot-view"), reset: $("auth-reset-view") };
+  Object.entries(views).forEach(([name, element]) => element?.classList.toggle("hidden", name !== view));
+  const titles = { login: "Welcome back", signup: "Create your Snap IN account", forgot: "Recover your account", reset: "Choose a new password" };
+  if ($("auth-subtitle")) $("auth-subtitle").textContent = titles[view] || "Welcome to Snap IN";
+  if (authStatus && view !== "reset") {
+    authStatus.textContent = view === "signup" ? "A verification link will be sent to your email." : "";
+    authStatus.classList.remove("auth-status-error");
   }
 }
+function setAuthStatus(message, isError = false) {
+  if (!authStatus) return;
+  authStatus.textContent = message;
+  authStatus.classList.toggle("auth-status-error", Boolean(isError));
+}
+function setButtonBusy(button, busy, busyLabel, normalLabel) {
+  if (!button) return;
+  button.disabled = busy;
+  button.textContent = busy ? busyLabel : normalLabel;
+}
+$("show-signup-btn")?.addEventListener("click", () => setAuthView("signup"));
+$("show-login-btn")?.addEventListener("click", () => setAuthView("login"));
+$("forgot-password-link")?.addEventListener("click", () => {
+  $("forgot-identifier").value = authIdentifierInput?.value.trim() || "";
+  setAuthView("forgot");
+});
+$("forgot-back-btn")?.addEventListener("click", () => setAuthView("login"));
 
-loginBtn?.addEventListener("click", loginOrSignup);
+async function loginWithIdentifier() {
+  const identifier = authIdentifierInput?.value.trim() || "";
+  const password = passwordInput?.value || "";
+  if (!identifier || !password) return setAuthStatus("Enter your username/email and password.", true);
+  setButtonBusy(loginBtn, true, "Logging in...", "Login");
+  try {
+    let data, error;
+    if (identifier.includes("@")) {
+      ({ data, error } = await supabaseClient.auth.signInWithPassword({ email: identifier.toLowerCase(), password }));
+    } else {
+      const result = await supabaseClient.functions.invoke("username-login", { body: { identifier, password } });
+      if (result.error) throw result.error;
+      if (result.data?.error) throw new Error(result.data.error);
+      data = result.data;
+      if (data?.session) {
+        const { error: sessionError } = await supabaseClient.auth.setSession(data.session);
+        if (sessionError) throw sessionError;
+      }
+    }
+    if (error) throw error;
+    if (!data?.user && !data?.session) throw new Error("Login failed. Check your details.");
+    passwordInput.value = "";
+    await updateUserInterface(data.user || data.session.user);
+  } catch (error) {
+    console.error("Login failed:", error);
+    setAuthStatus(error.message || "Login failed. Check your details.", true);
+  } finally {
+    setButtonBusy(loginBtn, false, "Logging in...", "Login");
+  }
+}
+loginBtn?.addEventListener("click", loginWithIdentifier);
+authIdentifierInput?.addEventListener("keydown", event => { if (event.key === "Enter") passwordInput?.focus(); });
+passwordInput?.addEventListener("keydown", event => { if (event.key === "Enter") loginWithIdentifier(); });
+
+$("create-account-btn")?.addEventListener("click", async () => {
+  const username = $("signup-username")?.value.trim() || "";
+  const email = $("signup-email")?.value.trim().toLowerCase() || "";
+  const password = $("signup-password")?.value || "";
+  const button = $("create-account-btn");
+  if (!/^[a-zA-Z0-9_.]{3,24}$/.test(username)) return setAuthStatus("Username must be 3–24 characters: letters, numbers, dot or underscore.", true);
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setAuthStatus("Enter a valid email address.", true);
+  if (password.length < 6) return setAuthStatus("Password must contain at least 6 characters.", true);
+  setButtonBusy(button, true, "Creating account...", "Create Account");
+  try {
+    const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { username } } });
+    if (error) throw error;
+    if (data.session && data.user) {
+      await updateUserInterface(data.user);
+      setAuthStatus("Account created successfully.");
+    } else {
+      setAuthStatus("Account request submitted. Open the verification link sent to your email, then log in.");
+      $("signup-password").value = "";
+    }
+  } catch (error) {
+    console.error("Account creation failed:", error);
+    setAuthStatus(error.message || "Could not create account.", true);
+  } finally {
+    setButtonBusy(button, false, "Creating account...", "Create Account");
+  }
+});
+
+$("send-reset-link-btn")?.addEventListener("click", async () => {
+  const identifier = $("forgot-identifier")?.value.trim() || "";
+  const button = $("send-reset-link-btn");
+  if (!identifier) return setAuthStatus("Enter your username or registered email.", true);
+  setButtonBusy(button, true, "Sending...", "Send Reset Link");
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("username-login", { body: { action: "reset", identifier } });
+    if (error) throw error;
+    if (data?.error) throw new Error(data.error);
+    setAuthStatus("If the account exists, a password reset link has been sent to its registered email.");
+  } catch (error) {
+    console.error("Password reset request failed:", error);
+    setAuthStatus(error.message || "Could not send reset link. Try again later.", true);
+  } finally {
+    setButtonBusy(button, false, "Sending...", "Send Reset Link");
+  }
+});
+
+$("save-new-password-btn")?.addEventListener("click", async () => {
+  const password = $("new-password-input")?.value || "";
+  const confirmation = $("confirm-password-input")?.value || "";
+  const button = $("save-new-password-btn");
+  if (password.length < 6) return setAuthStatus("New password must contain at least 6 characters.", true);
+  if (password !== confirmation) return setAuthStatus("The passwords do not match.", true);
+  setButtonBusy(button, true, "Saving...", "Save New Password");
+  try {
+    const { error } = await supabaseClient.auth.updateUser({ password });
+    if (error) throw error;
+    await supabaseClient.auth.signOut();
+    $("new-password-input").value = "";
+    $("confirm-password-input").value = "";
+    if (authIdentifierInput) authIdentifierInput.value = "";
+    passwordRecoveryOnLoad = false;
+    setAuthView("login");
+    setAuthStatus("Password changed successfully. Log in with your new password.");
+  } catch (error) {
+    console.error("Password update failed:", error);
+    setAuthStatus(error.message || "Could not update password. Open the latest reset link and try again.", true);
+  } finally {
+    setButtonBusy(button, false, "Saving...", "Save New Password");
+  }
+});
+if (passwordRecoveryOnLoad) {
+  setAuthView("reset");
+  showScreen(authScreen);
+}
+
+/* 7. USER PROFILE */
 
 /* 7. USER PROFILE */
 
@@ -741,6 +802,7 @@ function updateProfileAvatarPreview() {
 
 function openProfileEditor() {
   if (!currentUser || !profileModal) return;
+  $("profile-username").value = currentProfile?.username || "";
   $("profile-first-name").value = currentProfile?.first_name || "";
   $("profile-last-name").value = currentProfile?.last_name || "";
   $("profile-dob").value = currentProfile?.date_of_birth || "";
@@ -829,7 +891,14 @@ saveProfileBtn?.addEventListener("click", async () => {
   const oldLabel = saveProfileBtn.textContent;
   saveProfileBtn.textContent = "Saving...";
   try {
+    const nextUsername = $("profile-username")?.value.trim() || "";
+    if (!/^[a-zA-Z0-9_.]{3,24}$/.test(nextUsername)) throw new Error("Username must be 3–24 characters: letters, numbers, dot or underscore.");
+    const { data: usernameOwner, error: usernameCheckError } = await supabaseClient
+      .from("profiles").select("id").ilike("username", nextUsername).neq("id", currentUser.id).maybeSingle();
+    if (usernameCheckError) throw usernameCheckError;
+    if (usernameOwner) throw new Error("This username is already taken. Choose another one.");
     const updates = {
+      username: nextUsername,
       first_name: $("profile-first-name")?.value.trim() || null,
       last_name: $("profile-last-name")?.value.trim() || null,
       date_of_birth: $("profile-dob")?.value || null,
@@ -975,6 +1044,11 @@ async function applySnapInNotificationRoute() {
 /* 9. SESSION CHECK */
 
 async function checkLoginSession() {
+  if (passwordRecoveryOnLoad) {
+    setAuthView("reset");
+    showScreen(authScreen);
+    return;
+  }
   try {
     const { data, error } =
       await supabaseClient.auth.getSession();
@@ -994,7 +1068,13 @@ async function checkLoginSession() {
 }
 
 supabaseClient.auth.onAuthStateChange((event, session) => {
-  if (event === "SIGNED_IN" && session?.user) {
+  if (event === "PASSWORD_RECOVERY") {
+    passwordRecoveryOnLoad = true;
+    setAuthView("reset");
+    showScreen(authScreen);
+    return;
+  }
+  if (event === "SIGNED_IN" && session?.user && !passwordRecoveryOnLoad) {
     setTimeout(() => {
       if (
         currentUser?.id !== session.user.id &&
