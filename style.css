@@ -3957,3 +3957,15 @@ body[data-theme="christmas"] .christmas-snow-pile{
 .message-area>.message-row.emoji-sticker-message+.message-row.emoji-sticker-message{
   margin-top:18px!important;
 }
+
+
+/* Build 2026.12.24.6 — inline media download overlay */
+.message-media-frame{position:relative;display:inline-block;max-width:min(320px,65vw);margin:6px 0;line-height:0;overflow:hidden;border-radius:13px;isolation:isolate}
+.message-media-frame .message-media{display:block;margin:0;max-width:100%;border-radius:13px}
+.message-media-download{position:absolute;top:10px;right:10px;z-index:4;display:flex;align-items:center;gap:7px;max-width:calc(100% - 20px);padding:7px 10px;border:1px solid rgba(255,255,255,.3);border-radius:999px;background:rgba(9,18,34,.78);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.3);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:11px;font-weight:650;line-height:1;cursor:pointer;transition:transform .18s ease,background .18s ease}
+.message-media-download svg{width:17px;height:17px;flex:0 0 17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.message-media-download:active{transform:scale(.95)}
+.message-media-download:disabled{opacity:.72;cursor:wait}
+.media-download-size{white-space:nowrap;font-variant-numeric:tabular-nums}
+@media(hover:hover){.message-media-download:hover{background:rgba(9,18,34,.94);transform:translateY(-1px)}}
+@media(max-width:600px){.message-media-frame{max-width:min(320px,76vw)}.message-media-download{top:8px;right:8px;padding:7px 9px;font-size:10px}}
