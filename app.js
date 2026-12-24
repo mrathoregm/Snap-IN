@@ -940,12 +940,27 @@ async function applySnapInNotificationRoute() {
       if (friendId && currentFriends.some(friend => friend.id === friendId)) await openConversation(friendId);
     } else if (destination === "calls") {
       document.querySelector('.chat-tab[data-tab="calls"]')?.click();
+      const callId = params.get("call");
+      if (callId) {
+        const { data: call } = await supabaseClient.from("call_sessions").select("*")
+          .eq("id", callId).eq("receiver_id", currentUser.id).eq("status", "ringing").maybeSingle();
+        if (call) await handleCallSessionEvent({ eventType: "INSERT", new: call });
+      }
     } else if (destination === "feed") {
       document.querySelector('.chat-tab[data-tab="updates"]')?.click();
       const postId = params.get("post");
-      if (postId) setTimeout(() => document.querySelector('[data-post-id="' + CSS.escape(postId) + '"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 700);
+      if (postId) setTimeout(() => {
+        const post = document.querySelector('[data-post-id="' + CSS.escape(postId) + '"]');
+        post?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 700);
     } else if (destination === "friends") {
-      document.querySelector('.chat-tab[data-tab="updates"]')?.click();
+      await loadFriendRequests();
+      friendSearchModal?.classList.remove("hidden");
+      const requestId = params.get("request");
+      if (requestId) setTimeout(() => {
+        const request = friendRequestsModalContainer?.querySelector('[data-accept-request="' + CSS.escape(requestId) + '"], [data-reject-request="' + CSS.escape(requestId) + '"]');
+        request?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 100);
     }
   } finally {
     ["open","friend","call","request","post"].forEach(key => params.delete(key));
