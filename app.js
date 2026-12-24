@@ -1797,6 +1797,30 @@ function closeChatOptionsMenu(){
  const menu=$("chat-options-menu"),submenu=$("chat-retention-submenu"),toggle=menu?.querySelector("[data-open-retention]");
  menu?.classList.add("hidden");submenu?.classList.add("hidden");if(toggle)toggle.setAttribute("aria-expanded","false");
 }
+function updateChatOptionsMenuState(){
+ const friendId=activeConversationFriendId,settings=chatUserSettings.get(friendId)||{},menu=$("chat-options-menu");
+ if(!friendId||!menu)return;
+ const actions={
+  lock:settings.lock_hash?"🔒 Lock / Hide Chat":"🔐 Set Chat Lock",
+  mute:settings.is_muted?"🔔 Unmute Notifications":"🔕 Mute Notifications",
+  pin:settings.is_pinned?"📍 Unpin Chat":"📌 Pin Chat",
+  archive:settings.is_archived?"📂 Unarchive Chat":"📦 Archive Chat",
+  unread:settings.is_unread?"✓ Mark as Read":"● Mark as Unread",
+  clear:"🧹 Clear Chat"
+ };
+ Object.entries(actions).forEach(([key,label])=>{
+  const button=menu.querySelector('[data-chat-action="'+key+'"]');
+  if(button){button.textContent=label;button.hidden=key==="lock"&&!!settings.is_locked;}
+ });
+ const relation=chatBlockRelations.get(friendId);
+ const blockButton=menu.querySelector('[data-chat-action="block"]');
+ if(blockButton){
+  const blockedByMe=relation?.blocker_id===currentUser?.id;
+  const blockedByFriend=relation?.blocked_id===currentUser?.id;
+  blockButton.textContent=blockedByMe?"✅ Unblock Friend":blockedByFriend?"⛔ Blocked by Friend":"⛔ Block Friend";
+  blockButton.disabled=blockedByFriend&&!blockedByMe;
+ }
+}
 function toggleChatRetentionSubmenu(force){
  const submenu=$("chat-retention-submenu"),toggle=$("chat-options-menu")?.querySelector("[data-open-retention]");
  if(!submenu||!toggle)return;
@@ -1817,7 +1841,16 @@ async function refreshChatRetentionMenu(friendId){
   if(theirs?.keep_forever&&!mine?.keep_forever)label+=" · Friend keeps indefinitely";
   else if(!mine?.keep_forever&&effectiveDays>mineDays)label+=" · Chat retained at least "+prettyDays+" by the other setting";
   if(status)status.textContent=label;
-  menu.querySelectorAll("[data-chat-retention]").forEach(b=>{const v=b.dataset.chatRetention;const selected=v==="keep"?!!mine?.keep_forever:v==="default"?!mine:!mine?.keep_forever&&Number(v)===Number(mine?.retention_days);b.classList.toggle("selected",selected);b.setAttribute("aria-pressed",String(selected));});
+  menu.querySelectorAll("[data-chat-retention]").forEach(b=>{
+   const v=b.dataset.chatRetention;
+   const currentDays=mine?.keep_forever?Infinity:(mine?.retention_days||30);
+   const selected=v==="keep"?!!mine?.keep_forever:v==="default"?!mine:!mine?.keep_forever&&Number(v)===Number(mine?.retention_days);
+   const sameAsCurrent=v==="keep"?currentDays===Infinity:v==="default"?currentDays===30:currentDays===Number(v);
+   b.classList.toggle("selected",selected);
+   b.setAttribute("aria-pressed",String(selected));
+   b.hidden=sameAsCurrent;
+  });
+  updateChatOptionsMenuState();
  }catch(e){console.warn("Chat retention status unavailable",e);if(status)status.textContent="Retention status unavailable";}
 }
 async function saveChatRetentionChoice(choice){
@@ -1831,7 +1864,7 @@ async function saveChatRetentionChoice(choice){
 $("chat-options-btn")?.addEventListener("click",async e=>{
  e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;
  const opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);
- if(opening){toggleChatRetentionSubmenu(false);await refreshChatRetentionMenu(activeConversationFriendId);}
+ if(opening){toggleChatRetentionSubmenu(false);updateChatOptionsMenuState();await refreshChatRetentionMenu(activeConversationFriendId);}
 });
 $("chat-options-menu")?.addEventListener("click",async e=>{
  const retentionToggle=e.target.closest("[data-open-retention]");
@@ -1866,6 +1899,7 @@ async function saveChatSettings(friendId, patch) {
   if (error) throw error;
   chatUserSettings.set(friendId, row);
   renderChatList();
+  updateChatOptionsMenuState();
   return row;
 }
 function chatLockDigest(password, saltHex) {
@@ -1946,7 +1980,7 @@ async function handleChatControl(action){
     if(action==="mute"){await saveChatSettings(friendId,{is_muted:!s.is_muted});showMessage(s.is_muted?"Notifications unmuted.":"Notifications muted.");}
     else if(action==="pin"){await saveChatSettings(friendId,{is_pinned:!s.is_pinned});showMessage(s.is_pinned?"Chat unpinned.":"Chat pinned.");}
     else if(action==="archive"){await saveChatSettings(friendId,{is_archived:!s.is_archived});showMessage(s.is_archived?"Chat unarchived.":"Chat archived.");}
-    else if(action==="unread"){await saveChatSettings(friendId,{is_unread:true});showMessage("Chat marked as unread.");}
+    else if(action==="unread"){const next=!s.is_unread;await saveChatSettings(friendId,{is_unread:next});showMessage(next?"Chat marked as unread.":"Chat marked as read.");}
     else if(action==="clear"||action==="delete"){
       if(!confirm(action==="clear"?"Clear this chat from your view? The other person's messages remain.":"Delete this chat from your view? The other person's copy remains."))return;
       const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+friendId+"),and(sender_id.eq."+friendId+",receiver_id.eq."+currentUser.id+")");
@@ -1962,7 +1996,7 @@ async function handleChatControl(action){
         const {error}=await supabaseClient.from("chat_blocks").delete().eq("blocker_id",currentUser.id).eq("blocked_id",friendId);if(error)throw error;
         chatBlockRelations.delete(friendId);showMessage("Friend unblocked.");
       }
-      renderChatList();
+      renderChatList();updateChatOptionsMenuState();
     }else if(action==="report"){
       const reason=prompt("Report reason: spam, harassment, scam, inappropriate, other","other");if(reason===null)return;
       const allowed=["spam","harassment","scam","inappropriate","other"];
