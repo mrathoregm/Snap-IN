@@ -1261,23 +1261,6 @@ body[data-theme="male"] {
   --wallpaper-pattern: "◈       ⚡       🎧       ◇\A     🚀       🎮       ⚽\A 💻       ◆       ◌       🎵";
 }
 
-body[data-theme="female"] {
-  --wa-bg: #fbf7fc;
-  --wa-sidebar: #f5edf8;
-  --wa-panel: #fffaff;
-  --wa-panel-soft: #efe3f4;
-  --wa-border: rgba(153,112,168,.13);
-  --wa-text: #4c3954;
-  --wa-muted: #977fa0;
-  --wa-green: #c58bcf;
-  --wa-green-dark: #a96ab8;
-  --wa-bubble-in: #ffffff;
-  --wa-bubble-out: #eedff3;
-  --wa-input: #fffaff;
-  --wa-accent-soft: rgba(197,139,207,.14);
-  --wallpaper-pattern: "🌸       ♡       ✿       ✨\A     🦋       🌷       🎀\A 💗       ★       🌼       ❀";
-}
-
 body[data-theme="kids"] {
   --wa-bg: #fffaf0;
   --wa-sidebar: #fff3db;
@@ -1299,10 +1282,6 @@ body[data-theme="male"] .avatar,
 body[data-theme="male"] .app-logo,
 body[data-theme="male"] .brand-icon,
 body[data-theme="male"] .welcome-logo,
-body[data-theme="female"] .avatar,
-body[data-theme="female"] .app-logo,
-body[data-theme="female"] .brand-icon,
-body[data-theme="female"] .welcome-logo,
 body[data-theme="kids"] .avatar,
 body[data-theme="kids"] .app-logo,
 body[data-theme="kids"] .brand-icon,
@@ -1314,7 +1293,6 @@ body[data-theme="kids"] .welcome-logo {
   opacity: .035;
 }
 
-body[data-theme="female"] #snapin-theme-decoration,
 body[data-theme="kids"] #snapin-theme-decoration {
   opacity: .05;
 }
