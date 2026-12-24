@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.6";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.7";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -134,7 +134,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.6", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.7", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -183,6 +183,14 @@ const muteBtn = $("mute-btn");
 const endCallBtn = $("end-call-btn");
 
 const chatList = $("chat-list");
+const snapAiQueryInput = $("snap-ai-query");
+const snapAiLearnButton = $("snap-ai-learn-btn");
+const snapAiKbSearchButton = $("snap-ai-kb-search-btn");
+const snapAiRefreshButton = $("snap-ai-refresh-btn");
+const snapAiStatus = $("snap-ai-status");
+const snapAiResults = $("snap-ai-results");
+const snapAiSources = $("snap-ai-sources");
+
 const conversationView = $("conversation-view");
 const welcomePanel = $("welcome-panel");
 const friendSearchModal = $("friend-search-modal");
@@ -2328,9 +2336,167 @@ document.querySelectorAll(".chat-tab[data-tab]").forEach(tab => {
     if (updatesPanel) updatesPanel.classList.toggle("hidden", type !== "updates");
     if (callsPanel) callsPanel.classList.toggle("hidden", type !== "calls");
 
+    const snapAiPanel = $("snap-ai-panel");
+    const sidebarSearch = document.querySelector(".search-wrap");
+    const sidebarHeading = document.querySelector(".chat-list-heading");
+    if (snapAiPanel) snapAiPanel.classList.toggle("hidden", type !== "ai");
+    if (sidebarSearch) sidebarSearch.classList.toggle("hidden", type === "ai");
+    if (sidebarHeading) sidebarHeading.classList.toggle("hidden", type === "ai");
+
     if (type === "updates") openUpdatesPanel();
     if (type === "calls") loadCallHistory();
+    if (type === "ai") loadSnapAiSources();
   });
+
+});
+
+function renderSnapAiSourceCards(items) {
+  if (!snapAiResults) return;
+  if (!Array.isArray(items) || !items.length) {
+    snapAiResults.innerHTML = '<div class="snap-ai-empty">No matching knowledge found yet.</div>';
+    return;
+  }
+  snapAiResults.innerHTML = items.map(item => {
+    const title = escapeHTML(item.title || "Untitled source");
+    const url = escapeHTML(item.url || item.source_url || "");
+    const content = escapeHTML(item.content || item.snippet || "");
+    const meta = item.sections ? `${Number(item.sections)} sections saved` : (item.domain || "Knowledge Base");
+    return `
+      <article class="snap-ai-result">
+        <div class="snap-ai-result-meta">${escapeHTML(meta)}</div>
+        <strong>${title}</strong>
+        <p>${content}</p>
+        ${url ? `<a href="${url}" target="_blank" rel="noopener noreferrer">Open source ↗</a>` : ""}
+      </article>`;
+  }).join("");
+}
+
+async function loadSnapAiSources() {
+  if (!snapAiSources || !currentUser) return;
+  snapAiSources.innerHTML = '<div class="snap-ai-empty">Loading saved sources…</div>';
+  const { data, error } = await supabaseClient
+    .from("snap_ai_sources")
+    .select("id,title,canonical_url,domain,status,created_at")
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (error) {
+    snapAiSources.innerHTML = '<div class="snap-ai-empty">Could not load your saved sources.</div>';
+    console.error("Snap AI source list failed:", error);
+    return;
+  }
+  if (!data?.length) {
+    snapAiSources.innerHTML = '<div class="snap-ai-empty">Your Knowledge Base is empty. Search the web to add your first sources.</div>';
+    return;
+  }
+  snapAiSources.innerHTML = data.map(source => `
+    <article class="snap-ai-source-row">
+      <span class="snap-ai-source-dot"></span>
+      <div class="snap-ai-source-info">
+        <strong>${escapeHTML(source.title || source.domain || "Saved source")}</strong>
+        <small>${escapeHTML(source.domain || source.canonical_url || "")} · ${escapeHTML(source.status || "saved")}</small>
+      </div>
+      <a href="${escapeHTML(source.canonical_url || "")}" target="_blank" rel="noopener noreferrer" aria-label="Open source">↗</a>
+    </article>`).join("");
+}
+
+async function runSnapAiWebLearn() {
+  const query = snapAiQueryInput?.value.trim() || "";
+  if (query.length < 3) {
+    if (snapAiStatus) snapAiStatus.textContent = "Enter a topic or question first.";
+    snapAiQueryInput?.focus();
+    return;
+  }
+  if (!currentUser) {
+    if (snapAiStatus) snapAiStatus.textContent = "Please sign in to use Snap AI.";
+    return;
+  }
+
+  if (snapAiLearnButton) {
+    snapAiLearnButton.disabled = true;
+    snapAiLearnButton.textContent = "Researching…";
+  }
+  if (snapAiKbSearchButton) snapAiKbSearchButton.disabled = true;
+  if (snapAiStatus) snapAiStatus.textContent = "Searching the web and saving useful pages to your private Knowledge Base…";
+  if (snapAiResults) snapAiResults.innerHTML = '<div class="snap-ai-loading">Searching trusted web sources…</div>';
+
+  try {
+    const { data, error } = await supabaseClient.functions.invoke("snap-ai-search-learn", {
+      body: { query, max_results: 5 }
+    });
+    if (error) throw new Error(data?.error || error.message || "Web research failed.");
+    if (data?.error) throw new Error(data.error);
+
+    renderSnapAiSourceCards(data?.indexed || []);
+    const skipped = Number(data?.skipped?.length || 0);
+    if (snapAiStatus) {
+      snapAiStatus.textContent = `Found ${Number(data?.found || 0)} pages · saved ${Number(data?.indexed_count || 0)} · skipped ${skipped}.`;
+    }
+    await loadSnapAiSources();
+  } catch (error) {
+    console.error("Snap AI web research failed:", error);
+    if (snapAiStatus) snapAiStatus.textContent = error.message || "Snap AI could not search the web.";
+    if (snapAiResults) {
+      snapAiResults.innerHTML = '<div class="snap-ai-empty">Web research could not run. Check the status message above.</div>';
+    }
+  } finally {
+    if (snapAiLearnButton) {
+      snapAiLearnButton.disabled = false;
+      snapAiLearnButton.textContent = "Search web & learn";
+    }
+    if (snapAiKbSearchButton) snapAiKbSearchButton.disabled = false;
+  }
+}
+
+async function runSnapAiKnowledgeSearch() {
+  const query = snapAiQueryInput?.value.trim() || "";
+  if (query.length < 2) {
+    if (snapAiStatus) snapAiStatus.textContent = "Enter a word or question to search your Knowledge Base.";
+    snapAiQueryInput?.focus();
+    return;
+  }
+  if (!currentUser) return;
+
+  if (snapAiKbSearchButton) {
+    snapAiKbSearchButton.disabled = true;
+    snapAiKbSearchButton.textContent = "Searching…";
+  }
+  if (snapAiLearnButton) snapAiLearnButton.disabled = true;
+  if (snapAiStatus) snapAiStatus.textContent = "Searching only your saved Knowledge Base…";
+
+  try {
+    const { data, error } = await supabaseClient.rpc("snap_ai_search", {
+      query_text: query,
+      match_count: 8
+    });
+    if (error) throw error;
+    renderSnapAiSourceCards((data || []).map(item => ({
+      title: item.title,
+      source_url: item.source_url,
+      content: item.content,
+      domain: "Saved knowledge"
+    })));
+    if (snapAiStatus) snapAiStatus.textContent = `Knowledge Base search complete · ${data?.length || 0} matching sections.`;
+  } catch (error) {
+    console.error("Snap AI Knowledge Base search failed:", error);
+    if (snapAiStatus) snapAiStatus.textContent = error.message || "Knowledge Base search failed.";
+  } finally {
+    if (snapAiKbSearchButton) {
+      snapAiKbSearchButton.disabled = false;
+      snapAiKbSearchButton.textContent = "Search my knowledge";
+    }
+    if (snapAiLearnButton) snapAiLearnButton.disabled = false;
+  }
+}
+
+snapAiLearnButton?.addEventListener("click", runSnapAiWebLearn);
+snapAiKbSearchButton?.addEventListener("click", runSnapAiKnowledgeSearch);
+snapAiRefreshButton?.addEventListener("click", loadSnapAiSources);
+snapAiQueryInput?.addEventListener("keydown", event => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    runSnapAiWebLearn();
+  }
 });
 
 /* ANDROID / BROWSER BACK-BUTTON NAVIGATION */
