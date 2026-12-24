@@ -2435,7 +2435,12 @@ async function runSnapAiWebLearn() {
     await loadSnapAiSources();
   } catch (error) {
     console.error("Snap AI web research failed:", error);
-    if (snapAiStatus) snapAiStatus.textContent = error.message || "Snap AI could not search the web.";
+    let message = error?.message || "Snap AI could not search the web.";
+    if (error?.context && typeof error.context.clone === "function") {
+      const serverError = await error.context.clone().json().catch(() => null);
+      if (serverError?.error) message = serverError.error;
+    }
+    if (snapAiStatus) snapAiStatus.textContent = message;
     if (snapAiResults) {
       snapAiResults.innerHTML = '<div class="snap-ai-empty">Web research could not run. Check the status message above.</div>';
     }
