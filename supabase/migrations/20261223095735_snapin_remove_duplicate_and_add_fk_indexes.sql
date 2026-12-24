@@ -1,0 +1,4 @@
+-- Historical migration marker for snapin_remove_duplicate_and_add_fk_indexes.
+-- This version is already applied to the linked Supabase project.
+-- Its original SQL was not present in this repository when migration history was synchronized.
+-- This no-op marker preserves incremental deployment history; it is not a fresh-project schema baseline.

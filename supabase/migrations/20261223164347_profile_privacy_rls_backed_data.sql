@@ -1,0 +1,4 @@
+-- Historical migration marker for profile_privacy_rls_backed_data.
+-- This version is already applied to the linked Supabase project.
+-- Its original SQL was not present in this repository when migration history was synchronized.
+-- This no-op marker preserves incremental deployment history; it is not a fresh-project schema baseline.
