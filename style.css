@@ -4168,3 +4168,7 @@ body[data-theme="christmas"] .christmas-snow-pile{
 }
 .chat-lock-reset-item .friend-request-chat-content > strong { display: block; }
 .chat-lock-reset-item .friend-request-chat-content > small { display: block; margin-top: 5px; color: var(--wa-muted); }
+
+
+/* Keep in-chat password reset actions visually attached to the active conversation. */
+.chat-lock-reset-inline{margin:8px 10px 14px;}
