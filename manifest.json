@@ -15,7 +15,7 @@
   ],
   "icons": [
     {
-      "src": "./app-icon.svg?v=202612255",
+      "src": "./app-icon.svg?v=202612245",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
