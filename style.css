@@ -3821,3 +3821,70 @@ body[data-theme="christmas"] .christmas-snow-pile{
   72%{transform:translateY(-3px) scale(1.06) rotate(-2deg)}
 }
 @media(prefers-reduced-motion:reduce){.message-row.emoji-sticker-message .emoji-sticker-content{animation:none!important}}
+
+
+/* Emoji sticker spacing + per-message timestamp (Build 39). */
+.message-area>.message-row.emoji-sticker-message{
+  display:flex!important;
+  width:100%!important;
+  min-height:0!important;
+  margin:14px 0 18px!important;
+  padding:0 4px!important;
+  clear:both!important;
+  align-items:flex-start!important;
+  position:relative!important;
+  isolation:isolate!important;
+}
+.message-area>.message-row.emoji-sticker-message.incoming{justify-content:flex-start!important}
+.message-area>.message-row.emoji-sticker-message.outgoing{justify-content:flex-end!important}
+.message-row.emoji-sticker-message .emoji-sticker-bubble{
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  gap:5px!important;
+  width:max-content!important;
+  max-width:none!important;
+  min-width:0!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.message-row.emoji-sticker-message.outgoing .emoji-sticker-bubble{align-items:flex-end!important}
+.message-row.emoji-sticker-message .emoji-sticker-content{
+  display:block!important;
+  flex:none!important;
+  margin:0!important;
+  padding:0 4px!important;
+  font-size:clamp(58px,15vw,76px)!important;
+  line-height:1.16!important;
+  animation:snapin-emoji-sticker-float-v3 2s ease-in-out infinite!important;
+  will-change:transform;
+}
+.message-row.emoji-sticker-message .emoji-sticker-time{
+  display:block!important;
+  position:static!important;
+  margin:0!important;
+  padding:0 3px!important;
+  min-height:12px!important;
+  white-space:nowrap!important;
+  font-size:10px!important;
+  line-height:1.2!important;
+  color:var(--wa-muted,#aab7c4)!important;
+  text-align:inherit!important;
+  text-shadow:none!important;
+  opacity:.95!important;
+}
+.message-row.emoji-sticker-message .message-reactions{display:none!important}
+@keyframes snapin-emoji-sticker-float-v3{
+  0%,100%{transform:translateY(0) scale(1)}
+  25%{transform:translateY(-3px) scale(1.035)}
+  55%{transform:translateY(0) scale(1.01)}
+  78%{transform:translateY(-2px) scale(1.025)}
+}
+@media(prefers-reduced-motion:reduce){
+  .message-row.emoji-sticker-message .emoji-sticker-content{animation:none!important}
+}
