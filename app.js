@@ -4915,25 +4915,21 @@ async function loadCallHistory() {
   if (!messenger) return;
 
   const christmasEndsAt = Date.parse("2026-12-26T12:00:00+05:30");
-  let themes = ["christmas","male","female","kids","amoled","sapphire","emerald","ruby","amethyst","rainbow"]
+  let themes = ["christmas","male","kids","amoled","sapphire","amethyst","rainbow"]
     .filter(theme => theme !== "christmas" || Date.now() < christmasEndsAt);
   const themeDecorations = {
     christmas: ["❄️","🎄","🎁","⭐","✨","🔔","🕯️","🧦","🍬","🦌","☃️","🌟","🎀","🧤","🌨️","🍪","🧣","🛷","❤️","🤍","🌲","❄️","🎅","🧊"],
     male: ["🔥","⚡","🏎️","🚘","🏁","🏆","⚽","🏀","🎮","🕹️","🎧","🎤","💻","⌨️","🛸","🚀","🦾","🥷","🐺","🦅","🦂","🐉","💎","♠️","🖤","🔱","🏋️","🥊","🏍️","🚁","🎯","🧿","💥","🌌"],
-    female: ["🌸","🌺","🌷","🪷","🦋","💖","💗","💕","💜","🎀","👑","✨","🌙","⭐","🪄","🦢","🐚","🪻","🌼","🍓","🍒","🧁","💅","💎","🩷","🪞","🦄","🌹","🫧","🪷","💐","🪩"],
     kids: ["🧸","🐻","🐼","🐰","🐣","🐥","🦄","🐸","🐳","🐬","🦕","🦖","🚀","🚂","🚗","🚁","🎈","🎉","🌈","⭐","🌟","🍭","🍬","🍉","🍓","🧩","🎨","🪁","⚽","🎮","🛝","🦋","🐱","🐶","🍦","🎂","🫧","🪄"],
     amoled: ["💎","✦","✧","◈","◇","🔮","✨","🪩","💠","🌌","🫧","⭐","🌟","🧿","💫","🔷","🔹","🪐"],
     sapphire: ["💎","🔷","🔹","🧊","🌊","🪼","🦋","✨","💠","🌌","🫧","❄️","🪬","🔮","⭐","🩵"],
-    emerald: ["💚","💎","🍀","🌿","🌱","🪴","🦚","🐉","✨","💠","🟢","🧩","🌳","🪲","🫒","🌲"],
-    ruby: ["❤️","♦️","💎","🌹","🔥","🍒","🍓","🧨","✨","💠","🟥","💋","🎈","🌺","🪭","❤️‍🔥"],
     amethyst: ["💜","🔮","💎","🪻","🌙","🦄","✨","🪩","🫧","💠","☂️","🌌","🦋","⭐","🪬","💫"],
     rainbow: ["🌈","🦄","🎨","🪩","✨","💖","💛","💚","🩵","💜","🧡","🎈","⭐","🌟","🫧","🍭","🎉","🦋"]
   };
 
   const themeLabels = {
-    christmas:"Christmas • Snow & Glow", male:"Men • Beast Mode", female:"Glow • Blossom", kids:"Kids • Play World",
+    christmas:"Christmas • Snow & Glow", male:"Men • Beast Mode", kids:"Kids • Play World",
     amoled:"AMOLED • Pure Black", sapphire:"Sapphire • Ice Blue",
-    emerald:"Emerald • Green Gem", ruby:"Ruby • Red Fire",
     amethyst:"Amethyst • Purple Gem", rainbow:"Rainbow • Prism"
   };
 
