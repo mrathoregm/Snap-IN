@@ -1758,7 +1758,7 @@ async function loadFriends() {
     supabaseClient.from("chat_user_settings").select("*").eq("user_id", currentUser.id),
     supabaseClient.from("chat_blocks").select("blocker_id,blocked_id").or("blocker_id.eq." + currentUser.id + ",blocked_id.eq." + currentUser.id),
     supabaseClient.from("chat_lock_reset_requests").select("id,requester_id,friend_id,status,created_at").or("requester_id.eq." + currentUser.id + ",friend_id.eq." + currentUser.id).order("created_at", { ascending: false }).limit(50),
-    supabaseClient.from("messages").select("sender_id, receiver_id, created_at").or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`).order("created_at", { ascending: false }).limit(150)
+    supabaseClient.from("messages").select("sender_id, receiver_id, created_at").or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`).order("created_at", { ascending: false }).limit(500)
   ]);
   if (profileError) throw profileError;
   if (presenceError) console.warn("Friend presence details could not be loaded:", presenceError);
@@ -4148,8 +4148,13 @@ function subscribeToUpdates() {
   const tables = [
     ["posts", loadFeed],
 
-    ["friend_requests", async () => {
-      await Promise.all([loadFriendRequests(), loadFriends()]);
+    ["friend_requests", async payload => {
+      await loadFriendRequests();
+      // Pending requests only affect the request strip; accepted/deleted
+      // relationships also need the heavier friend/profile/chat refresh.
+      if (payload?.eventType === "DELETE" || payload?.new?.status === "accepted" || payload?.old?.status === "accepted") {
+        await loadFriends();
+      }
     }],
 
     ["chat_lock_reset_requests", async () => {
