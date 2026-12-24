@@ -3888,3 +3888,72 @@ body[data-theme="christmas"] .christmas-snow-pile{
 @media(prefers-reduced-motion:reduce){
   .message-row.emoji-sticker-message .emoji-sticker-content{animation:none!important}
 }
+
+
+/* Emoji sticker layout hard-fix: reserve a full row per sticker (Build 5). */
+.message-area>.message-row.emoji-sticker-message{
+  display:flex!important;
+  flex:0 0 auto!important;
+  flex-shrink:0!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:116px!important;
+  height:auto!important;
+  box-sizing:border-box!important;
+  margin:18px 0 22px!important;
+  padding:5px 6px 8px!important;
+  clear:both!important;
+  align-items:flex-start!important;
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:visible!important;
+}
+.message-area>.message-row.emoji-sticker-message.incoming{justify-content:flex-start!important}
+.message-area>.message-row.emoji-sticker-message.outgoing{justify-content:flex-end!important}
+.message-area>.message-row.emoji-sticker-message .emoji-sticker-bubble{
+  display:flex!important;
+  flex:0 0 auto!important;
+  flex-direction:column!important;
+  align-items:flex-start!important;
+  justify-content:flex-start!important;
+  gap:8px!important;
+  width:max-content!important;
+  max-width:none!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:auto!important;
+  margin:0!important;
+  padding:0!important;
+  overflow:visible!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  box-shadow:none!important;
+}
+.message-area>.message-row.emoji-sticker-message.outgoing .emoji-sticker-bubble{align-items:flex-end!important}
+.message-area>.message-row.emoji-sticker-message .emoji-sticker-content{
+  display:block!important;
+  flex:0 0 auto!important;
+  margin:0!important;
+  padding:0 4px!important;
+  font-size:clamp(58px,15vw,76px)!important;
+  line-height:1.18!important;
+  animation:snapin-emoji-sticker-float-v3 2s ease-in-out infinite!important;
+}
+.message-area>.message-row.emoji-sticker-message .emoji-sticker-time{
+  display:block!important;
+  flex:0 0 auto!important;
+  position:static!important;
+  width:max-content!important;
+  min-height:14px!important;
+  height:auto!important;
+  margin:0!important;
+  padding:0 4px!important;
+  white-space:nowrap!important;
+  font-size:10px!important;
+  line-height:1.3!important;
+  text-align:inherit!important;
+}
+.message-area>.message-row.emoji-sticker-message+.message-row.emoji-sticker-message{
+  margin-top:18px!important;
+}
