@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.20";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.22";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -3086,26 +3086,37 @@ async function openUpdatesPanel() {
   const panel = $("updates-panel");
   if (!panel || !currentUser) return;
 
-  panel.innerHTML =
-    '<div class="section-empty"><strong>Loading updates...</strong></div>';
-
-  await loadFeed();
-
-  if (!feedContainer) return;
-
-  if (
-    !feedContainer.children.length ||
-    feedContainer.textContent.includes("No posts available")
-  ) {
-    panel.innerHTML = `
-      <div class="section-empty">
-        <strong>No updates yet</strong>
+  // Updates is reserved for private 24-hour status stories.
+  // Public-feed posts are intentionally not rendered in Snap IN.
+  panel.innerHTML = `
+    <section class="snapin-status-home" aria-label="Private status updates">
+      <header class="snapin-status-heading">
+        <div>
+          <span class="snapin-status-eyebrow">YOUR PRIVATE CIRCLE</span>
+          <h2>Stories &amp; Status</h2>
+          <p>Share a moment with your circle. Status updates are designed to disappear after 24 hours.</p>
+        </div>
+        <span class="snapin-status-clock" aria-hidden="true">◷</span>
+      </header>
+      <div class="snapin-my-status-card">
+        <div class="snapin-status-avatar">＋</div>
+        <div class="snapin-status-copy">
+          <strong>My status</strong>
+          <span>Share a photo or a moment for 24 hours</span>
+        </div>
+        <span class="snapin-status-add" aria-hidden="true">＋</span>
       </div>
-    `;
-    return;
-  }
-
-  panel.innerHTML = feedContainer.innerHTML;
+      <div class="snapin-status-section-title">
+        <strong>Recent updates</strong>
+        <span>Visible to your private circle</span>
+      </div>
+      <div class="snapin-status-empty">
+        <div class="snapin-status-empty-art">◌</div>
+        <strong>Your circle is quiet for now</strong>
+        <p>When your friends share a status, it will appear here.</p>
+      </div>
+    </section>
+  `;
 }
 
 let isSendingMessage = false;
@@ -5025,13 +5036,22 @@ async function loadCallHistory() {
     const layer = $("snapin-theme-decoration");
     if (!layer) return;
     const symbols = themeDecorations[theme] || themeDecorations.amoled;
-    layer.querySelectorAll(".theme-deco").forEach((element, index) => {
-      element.textContent = symbols[index % symbols.length];
-      element.style.animationDelay = `${(index % 13) * -0.7}s`;
-      element.style.animationDuration = `${8 + (index % 7)}s`;
-      element.style.left = `${(index * 37 + 5) % 96}%`;
-      element.style.top = `${(index * 61 + 4) % 96}%`;
-      element.style.fontSize = `${18 + (index % 5) * 8}px`;
+    const nodes = [...layer.querySelectorAll(".theme-deco")];
+    nodes.forEach((element, index) => {
+      // Independent, scattered coordinates prevent the wallpaper from forming rows or columns.
+      const seed = (index + 1) * 9301 + Math.floor(Math.random() * 9973);
+      const random = (n) => {
+        const value = Math.sin(seed * (n + 1) * 0.017) * 10000;
+        return value - Math.floor(value);
+      };
+      element.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+      element.style.left = `${3 + random(1) * 93}%`;
+      element.style.top = `${2 + random(2) * 94}%`;
+      element.style.fontSize = `${15 + random(3) * 25}px`;
+      element.style.animationDelay = `${-Math.random() * 18}s`;
+      element.style.animationDuration = `${9 + Math.random() * 15}s`;
+      element.dataset.motion = ["drift-a","drift-b","drift-c","drift-d","drift-e"][index % 5];
+      element.style.opacity = `${0.25 + Math.random() * 0.32}`;
     });
   }
 
@@ -5154,12 +5174,13 @@ async function loadCallHistory() {
     layer.setAttribute("aria-hidden", "true");
     const symbols = themeDecorations[themeKey] || themeDecorations.amoled;
     layer.innerHTML = Array.from({length:count}, (_,i) => {
-      const left = (i * 47 + 7) % 97;
-      const top = (i * 67 + 3) % 94;
-      const delay = (i % 15) * -0.85;
-      const duration = 7 + (i % 8);
-      const size = 15 + (i % 5) * 7;
-      return `<span class="ambient-gem" style="left:${left}%;top:${top}%;font-size:${size}px;animation-delay:${delay}s;animation-duration:${duration}s">${symbols[i % symbols.length]}</span>`;
+      const left = 2 + Math.random() * 95;
+      const top = 2 + Math.random() * 95;
+      const delay = -Math.random() * 18;
+      const duration = 9 + Math.random() * 14;
+      const size = 14 + Math.random() * 25;
+      const motion = ["drift-a","drift-b","drift-c","drift-d","drift-e"][i % 5];
+      return `<span class="ambient-gem ${motion}" style="left:${left}%;top:${top}%;font-size:${size}px;animation-delay:${delay}s;animation-duration:${duration}s">${symbols[Math.floor(Math.random() * symbols.length)]}</span>`;
     }).join("");
     host.prepend(layer);
   }
