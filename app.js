@@ -1334,7 +1334,7 @@ async function enableSnapInPushNotifications() {
   if (error) throw error;
   registration.showNotification("Snap IN", {
     body: "Push notifications are enabled on this device.",
-    icon: "./app-icon.svg",
+    icon: "./snapin-logo.png?v=2026122428",
     tag: "snapin-push-enabled"
   });
   return true;
