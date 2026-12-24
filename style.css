@@ -4382,3 +4382,13 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 /* Message actions use clean text labels, not decorative emoji icons. */
 .message-action-menu{width:218px!important;padding:7px!important;border-radius:14px!important;box-shadow:0 16px 42px rgba(0,0,0,.2)!important}
 .message-action-menu button{min-height:42px!important;padding:10px 13px!important;border-radius:9px!important;font-size:13px!important;font-weight:600!important;letter-spacing:.005em}
+
+/* Authentication views: separate sign-in, registration and recovery steps. */
+.auth-text-btn{display:block;margin:10px 0 0 auto;padding:5px 2px;border:0;background:transparent;color:var(--wa-green);font-size:12px;font-weight:700}
+.auth-secondary-btn{width:100%;min-height:44px;margin-top:12px;border:1px solid var(--wa-border);border-radius:12px;background:transparent;color:var(--wa-text);font-weight:700}
+.auth-help{margin:14px 0 4px;color:var(--wa-muted);font-size:12px;line-height:1.6}
+#auth-status{min-height:18px;line-height:1.5}
+#auth-status.auth-status-error{color:#ef7777}
+.auth-container .input-group{margin-top:16px}
+.auth-container .primary-btn{margin-top:18px}
+@media(max-width:480px){#auth-screen{padding:16px}.auth-container{padding:26px 22px;border-radius:22px}}
