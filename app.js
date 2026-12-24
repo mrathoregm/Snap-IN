@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.5";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.6";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -134,7 +134,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.5", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.6", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1936,10 +1936,15 @@ function messageRowMarkup(message, messageMap) {
   const replyHTML = parentMessage ? `<div class="message-reply-quote"><strong>${parentMessage.sender_id === currentUser.id ? "You" : "Reply"}</strong><span>${escapeHTML(parentMessage.content || "Attachment")}</span></div>` : "";
   const receiptHTML = outgoing ? `<span class="message-receipt ${message.read_at ? "read" : ""}">${message.read_at ? "✓✓ Read" : message.delivered_at ? "✓✓ Delivered" : "✓ Sent"}</span>` : "";
   const mediaType = message.media_type || "image";
-  const mediaHTML = message.image_url ? (mediaType === "video"
-    ? `<video class="message-media" data-media-kind="video" data-media-path="${escapeHTML(message.image_url)}" controls playsinline preload="metadata"></video>`
-    : `<img class="message-media message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Shared image" loading="lazy">`) : "";
-  const saveHTML = message.image_url && message.allow_download !== false ? `<button type="button" class="message-media-download" data-save-media="${escapeHTML(message.id)}">⬇ Save media</button>` : "";
+  const mediaHTML = message.image_url ? `<div class="message-media-frame">
+    ${mediaType === "video"
+      ? `<video class="message-media" data-media-kind="video" data-media-path="${escapeHTML(message.image_url)}" controls playsinline preload="metadata"></video>`
+      : `<img class="message-media message-image" data-media-kind="image" data-media-path="${escapeHTML(message.image_url)}" alt="Shared image" loading="lazy">`}
+    ${message.allow_download !== false ? `<button type="button" class="message-media-download" data-save-media="${escapeHTML(message.id)}" aria-label="Download media" title="Download">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v11m0 0 4-4m-4 4-4-4"/><path d="M5 16v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></svg>
+      <span class="media-download-size" data-media-size-for="${escapeHTML(message.id)}">Checking size…</span>
+    </button>` : ""}
+  </div>` : "";
   const privacyHTML = message.image_url && message.allow_screenshot === false
     ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
   const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
@@ -1963,7 +1968,6 @@ function messageRowMarkup(message, messageMap) {
         ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
         ${mediaHTML}
         ${audioHTML}
-        ${saveHTML}
         ${privacyHTML}
         <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
         <time>${escapeHTML(messageTimeLabel(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
@@ -2063,15 +2067,25 @@ async function hydrateMessageExtras(messages) {
       const path = message[field];
       const element = row.querySelector(selector);
       if (!path || !element) continue;
-      if (/^https?:\/\//i.test(path)) {
-        element.src = path;
-      } else {
-        mediaJobs.push((async () => {
+      const loadMedia = async () => {
+        let mediaUrl = path;
+        if (!/^https?:\/\//i.test(path)) {
           const { data, error } = await supabaseClient.storage.from("snappin-media").createSignedUrl(path, 3600);
           if (error) throw error;
-          if (element.isConnected && data?.signedUrl) element.src = data.signedUrl;
-        })());
-      }
+          mediaUrl = data?.signedUrl;
+        }
+        if (element.isConnected && mediaUrl) element.src = mediaUrl;
+        const sizeLabel = row.querySelector("[data-media-size-for]");
+        if (sizeLabel && mediaUrl) {
+          try {
+            const head = await fetch(mediaUrl, { method: "HEAD" });
+            const bytes = Number(head.headers.get("content-length"));
+            if (head.ok && bytes > 0) sizeLabel.textContent = formatMediaBytes(bytes);
+            else sizeLabel.textContent = "Download";
+          } catch { sizeLabel.textContent = "Download"; }
+        }
+      };
+      mediaJobs.push(loadMedia());
     }
   }
 
@@ -2106,14 +2120,29 @@ $("message-area")?.addEventListener("click", async event => {
   if (saveButton) {
     const message = activeMessages.find(item => item.id === saveButton.dataset.saveMedia);
     if (!message || message.allow_download === false || !message.image_url) return;
+    const originalLabel = saveButton.querySelector(".media-download-size");
+    if (originalLabel) originalLabel.textContent = "Preparing…";
+    saveButton.disabled = true;
     try {
       const { data, error } = await supabaseClient.storage.from("snappin-media")
         .createSignedUrl(message.image_url, 300, { download: true });
       if (error) throw error;
+      const response = await fetch(data.signedUrl);
+      if (!response.ok) throw new Error("Download failed (" + response.status + ").");
+      const blob = await response.blob();
+      const filename = (String(message.image_url).split("/").pop() || "snapin-media").replace(/[^a-zA-Z0-9._-]/g, "_");
+      const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement("a");
-      link.href = data.signedUrl; link.download = "snapin-media"; link.target = "_blank";
+      link.href = objectUrl; link.download = filename;
       document.body.appendChild(link); link.click(); link.remove();
-    } catch (error) { showMessage(error.message || "Could not save this media."); }
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+      if (originalLabel) originalLabel.textContent = "Saved · " + formatMediaBytes(blob.size);
+    } catch (error) {
+      if (originalLabel) originalLabel.textContent = "Try again";
+      showMessage(error.message || "Could not download this media.");
+    } finally {
+      saveButton.disabled = false;
+    }
   }
 });
 
