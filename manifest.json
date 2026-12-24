@@ -15,9 +15,9 @@
   ],
   "icons": [
     {
-      "src": "./app-icon.svg?v=2026122427",
-      "sizes": "any",
-      "type": "image/svg+xml",
+      "src": "./snapin-logo.png?v=2026122428",
+      "sizes": "1024x1024",
+      "type": "image/png",
       "purpose": "any maskable"
     }
   ]
