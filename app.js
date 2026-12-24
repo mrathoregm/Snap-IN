@@ -563,6 +563,11 @@ $("create-account-btn")?.addEventListener("click", async () => {
   if (password.length < 6) return setAuthStatus("Password must contain at least 6 characters.", true);
   setButtonBusy(button, true, "Creating account...", "Create Account");
   try {
+    const { data: usernameCheck, error: usernameCheckError } = await supabaseClient.functions.invoke("username-login", {
+      body: { action: "check_username", identifier: username }
+    });
+    if (usernameCheckError) throw usernameCheckError;
+    if (usernameCheck?.available !== true) throw new Error("This username is already taken. Choose another one.");
     const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { username } } });
     if (error) throw error;
     if (data.session && data.user) {
@@ -893,10 +898,13 @@ saveProfileBtn?.addEventListener("click", async () => {
   try {
     const nextUsername = $("profile-username")?.value.trim() || "";
     if (!/^[a-zA-Z0-9_.]{3,24}$/.test(nextUsername)) throw new Error("Username must be 3–24 characters: letters, numbers, dot or underscore.");
-    const { data: usernameOwner, error: usernameCheckError } = await supabaseClient
-      .from("profiles").select("id").ilike("username", nextUsername).neq("id", currentUser.id).maybeSingle();
-    if (usernameCheckError) throw usernameCheckError;
-    if (usernameOwner) throw new Error("This username is already taken. Choose another one.");
+    if (nextUsername.toLowerCase() !== String(currentProfile?.username || "").toLowerCase()) {
+      const { data: usernameCheck, error: usernameCheckError } = await supabaseClient.functions.invoke("username-login", {
+        body: { action: "check_username", identifier: nextUsername }
+      });
+      if (usernameCheckError) throw usernameCheckError;
+      if (usernameCheck?.available !== true) throw new Error("This username is already taken. Choose another one.");
+    }
     const updates = {
       username: nextUsername,
       first_name: $("profile-first-name")?.value.trim() || null,
