@@ -5050,7 +5050,8 @@ async function loadCallHistory() {
       element.style.fontSize = `${15 + random(3) * 25}px`;
       element.style.animationDelay = `${-Math.random() * 18}s`;
       element.style.animationDuration = `${9 + Math.random() * 15}s`;
-      element.dataset.motion = ["drift-a","drift-b","drift-c","drift-d","drift-e"][index % 5];
+      element.classList.remove("drift-a","drift-b","drift-c","drift-d","drift-e");
+      element.classList.add(["drift-a","drift-b","drift-c","drift-d","drift-e"][index % 5]);
       element.style.opacity = `${0.25 + Math.random() * 0.32}`;
     });
   }
