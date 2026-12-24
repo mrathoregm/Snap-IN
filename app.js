@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.16";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.18";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -2983,6 +2983,14 @@ snapAiQueryInput?.addEventListener("keydown", event => {
 
   addBackGuard();
   window.addEventListener("popstate", () => {
+    // A visible Settings menu is the top-most in-app layer: close it first and
+    // keep the user on the current screen instead of navigating away or exiting.
+    if (settingsMenu && !settingsMenu.classList.contains("hidden")) {
+      settingsMenu.classList.add("hidden");
+      addBackGuard();
+      return;
+    }
+
     // The chat-opening action adds its own history entry. Android Back therefore
     // returns to the existing app page instead of closing the browser/PWA.
     if (closeOpenChat()) {
