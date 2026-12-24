@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.11";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.12";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -18,6 +18,18 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
+
+async function sendSnapInPushEvent(type, recordId) {
+  if (!currentUser || !recordId) return;
+  try {
+    const { error } = await supabaseClient.functions.invoke("snapin-push", {
+      body: { type, record_id: recordId }
+    });
+    if (error) console.warn("Snap IN push event could not be delivered:", error.message || error);
+  } catch (error) {
+    console.warn("Snap IN push event failed:", error);
+  }
+}
 
 /* 2. HTML ELEMENTS */
 
@@ -134,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.11", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.12", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1112,7 +1124,7 @@ async function handleLiveNotification(payload) {
 
 /* 13. BROWSER AND WEB PUSH NOTIFICATION PERMISSION */
 
-const SNAPIN_VAPID_PUBLIC_KEY = "BDXqktnsSVjpQiaoFRUoxHaIoT7dNMBdNM7dqZbWdFlv8OAnMBroUVT1H6ZJfNTW6lvbpUD35BRCRz1SDv0zRSE";
+const SNAPIN_VAPID_PUBLIC_KEY = "BOh8uvpjFybf-rZldAgHED63JYEdAn4lBa-XMzW6mmWLLvzpQd9bIGpLA8BKIIjszJLnOEDJq7XpgkP6FG83fz0";
 
 function snapInUrlBase64ToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
@@ -1342,14 +1354,17 @@ async function handleFriendSearchResultClick(event) {
       const receiverId = sendButton
         ? sendButton.dataset.sendRequest
         : resendButton.dataset.resendUser;
-      const { error } = await supabaseClient
+      const { data: createdRequest, error } = await supabaseClient
         .from("friend_requests")
         .insert({
           sender_id: currentUser.id,
           receiver_id: receiverId,
           status: "pending"
-        });
+        })
+        .select("id")
+        .single();
       if (error) throw error;
+      void sendSnapInPushEvent("friend_request", createdRequest.id);
       showMessage(resendButton ? "A new friend request has been sent." : "Friend request sent.");
     }
 
@@ -1376,6 +1391,7 @@ async function handleFriendSearchResultClick(event) {
         .eq("receiver_id", currentUser.id)
         .eq("status", "pending");
       if (error) throw error;
+      if (acceptButton) void sendSnapInPushEvent("friend_request_accepted", requestId);
       showMessage(acceptButton ? "Friend request accepted." : "Friend request declined.");
     }
 
@@ -3179,6 +3195,7 @@ async function sendMessage() {
       reply_to_id: pendingReplyTo?.id || null
     }).select("*").single();
     if (error) throw error;
+    if (insertedMessage?.id) void sendSnapInPushEvent("message", insertedMessage.id);
     if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) upsertLiveMessage(insertedMessage);
     if (input) input.value = "";
     messageImageUpload = null; messageMediaType = null;
@@ -3300,6 +3317,7 @@ $("message-area")?.addEventListener("click", async event => {
       .from("message_reactions").select("emoji")
       .eq("message_id", messageId).eq("user_id", currentUser.id).maybeSingle();
     if (readError) throw readError;
+    let reactionAdded = false;
     if (existing?.emoji === emoji) {
       const { error } = await supabaseClient.from("message_reactions")
         .delete().eq("message_id", messageId).eq("user_id", currentUser.id);
@@ -3313,7 +3331,9 @@ $("message-area")?.addEventListener("click", async event => {
       const { error } = await supabaseClient.from("message_reactions")
         .insert({ message_id: messageId, user_id: currentUser.id, emoji });
       if (error) throw error;
+      reactionAdded = true;
     }
+    if (reactionAdded) void sendSnapInPushEvent("reaction", messageId);
     await loadMessages(activeConversationFriendId);
   } catch (error) {
     console.error("Reaction update failed:", error);
@@ -4405,6 +4425,7 @@ async function startCall(friendId, callType) {
 
     if (error) throw error;
 
+    void sendSnapInPushEvent("call", call.id);
     activeCall = call;
     if (callStatus) callStatus.textContent = "Ringing...";
 
