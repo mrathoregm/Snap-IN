@@ -239,6 +239,9 @@ let messageActionMenu = null;
 let messageLongPressTimer = null;
 let messageLoadToken = 0;
 let activeMessages = [];
+let chatUserSettings = new Map();
+let chatBlockRelations = new Map();
+let chatLockResetRequests = [];
 let voiceRecorder = null;
 let voiceChunks = [];
 let voiceRecording = false;
@@ -1058,6 +1061,10 @@ async function handleLiveNotification(payload) {
   if (!payload || payload.eventType !== "INSERT" || !currentUser) return;
   const item = payload.new;
   if (!item || item.recipient_id !== currentUser.id) return;
+  if (item.sender_id && (chatUserSettings.get(item.sender_id)?.is_locked || (chatUserSettings.get(item.sender_id)?.is_muted && /message|chat/i.test(String(item.notification_type || ""))))) {
+    await loadNotifications();
+    return;
+  }
   const now = Date.now();
   if (now - lastLiveNotificationAt < 350) return;
   lastLiveNotificationAt = now;
@@ -1585,6 +1592,19 @@ async function loadFriends() {
     return { ...profile, is_online: isOnline, last_seen_at: lastSeen };
   });
 
+  // Load per-user chat controls and block state for the current account.
+  const [{ data: settingRows, error: settingError }, { data: blockRows, error: blockError }, { data: resetRows, error: resetError }] = await Promise.all([
+    supabaseClient.from("chat_user_settings").select("*").eq("user_id", currentUser.id),
+    supabaseClient.from("chat_blocks").select("blocker_id,blocked_id").or("blocker_id.eq." + currentUser.id + ",blocked_id.eq." + currentUser.id),
+    supabaseClient.from("chat_lock_reset_requests").select("id,requester_id,friend_id,status,created_at").or("requester_id.eq." + currentUser.id + ",friend_id.eq." + currentUser.id).order("created_at", { ascending: false }).limit(50)
+  ]);
+  if (settingError) console.warn("Chat settings could not be loaded:", settingError);
+  if (blockError) console.warn("Block list could not be loaded:", blockError);
+  if (resetError) console.warn("Chat lock reset requests could not be loaded:", resetError);
+  chatUserSettings = new Map((settingRows || []).map(row => [row.friend_id, row]));
+  chatBlockRelations = new Map((blockRows || []).map(row => [row.blocker_id === currentUser.id ? row.blocked_id : row.blocker_id, row]));
+  chatLockResetRequests = resetRows || [];
+
   const { data: recentMessages, error: messagesError } = await supabaseClient
     .from("messages")
     .select("sender_id, receiver_id, created_at")
@@ -1638,78 +1658,69 @@ function updateFriendDropdowns() {
 
 function renderChatList() {
   if (!chatList) return;
-
+  const lockedFriends = currentFriends.filter(friend => chatUserSettings.get(friend.id)?.is_locked);
+  const archivedFriends = currentFriends.filter(friend => chatUserSettings.get(friend.id)?.is_archived && !chatUserSettings.get(friend.id)?.is_locked);
+  const incomingLockRequests = chatLockResetRequests.filter(row => row.friend_id === currentUser?.id && row.status === "pending");
+  const showArchived = chatList.dataset.showArchived === "true";
+  const friendsToShow = currentFriends.filter(friend => {
+    const settings = chatUserSettings.get(friend.id) || {};
+    if (settings.is_locked) return false;
+    return showArchived ? !!settings.is_archived : !settings.is_archived;
+  }).sort((a,b) => {
+    const sa=chatUserSettings.get(a.id)||{}, sb=chatUserSettings.get(b.id)||{};
+    if (!!sa.is_pinned !== !!sb.is_pinned) return sa.is_pinned ? -1 : 1;
+    return new Date(latestChatMessages.get(b.id)?.created_at || 0) - new Date(latestChatMessages.get(a.id)?.created_at || 0);
+  });
   const requestMarkup = currentIncomingRequests.length ? `
     <section class="chat-friend-requests">
-      <div class="chat-request-heading">
-        <strong>Friend Requests</strong>
-        <span>${currentIncomingRequests.length} NEW</span>
-      </div>
+      <div class="chat-request-heading"><strong>Friend Requests</strong><span>${currentIncomingRequests.length} NEW</span></div>
       ${currentIncomingRequests.map(({ request, profile }) => {
         const displayName = profile ? getDisplayName(profile) : "Snap IN user";
         const username = profile?.username || "unknown";
         const location = profile?.location ? "📍 " + escapeHTML(profile.location) : "New friend request";
-        return `
-          <div class="friend-request-chat-item">
-            <div class="friend-request-chat-avatar">＋</div>
-            <div class="friend-request-chat-content">
-              <div class="friend-request-chat-top">
-                <strong>${escapeHTML(displayName)}</strong>
-                <time>${escapeHTML(formatDate(request.created_at))}</time>
-              </div>
-              <span>@${escapeHTML(username)}</span>
-              <small>${location}</small>
-              <div class="friend-request-chat-actions">
-                <button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button>
-                <button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button>
-              </div>
-            </div>
-          </div>`;
+        return `<div class="friend-request-chat-item"><div class="friend-request-chat-avatar">＋</div><div class="friend-request-chat-content"><div class="friend-request-chat-top"><strong>${escapeHTML(displayName)}</strong><time>${escapeHTML(formatDate(request.created_at))}</time></div><span>@${escapeHTML(username)}</span><small>${location}</small><div class="friend-request-chat-actions"><button type="button" data-accept-request="${escapeHTML(request.id)}">Accept</button><button type="button" class="danger-btn" data-reject-request="${escapeHTML(request.id)}">Decline</button></div></div></div>`;
       }).join("")}
     </section>` : "";
-
-  const friendsMarkup = currentFriends.map(friend => {
+  const lockRequestMarkup = incomingLockRequests.length ? `
+    <section class="chat-friend-requests chat-lock-reset-requests"><div class="chat-request-heading"><strong>Lock reset requests</strong><span>${incomingLockRequests.length} PENDING</span></div>
+      ${incomingLockRequests.map(row=>{const requester=currentFriends.find(f=>f.id===row.requester_id);return `<div class="friend-request-chat-item"><div class="friend-request-chat-content"><strong>${escapeHTML(requester?getDisplayName(requester):"A friend")} wants to reset their Chat Lock.</strong><div class="friend-request-chat-actions"><button type="button" data-lock-reset-approve="${row.id}">Allow</button><button type="button" class="danger-btn" data-lock-reset-deny="${row.id}">Deny</button></div></div></div>`;}).join("")}
+    </section>` : "";
+  const toolsMarkup = `<div class="chat-list-tools">
+    <button type="button" data-toggle-archived>${showArchived ? "← Back to Chats" : "📦 Archived ("+archivedFriends.length+")"}</button>
+    <button type="button" data-unlock-chat>🔒 Locked Chats (${lockedFriends.length})</button>
+  </div>`;
+  const friendsMarkup = friendsToShow.map(friend => {
+    const settings=chatUserSettings.get(friend.id)||{};
     const lastMessage = latestChatMessages.get(friend.id);
-    const preview = lastMessage
-      ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || (lastMessage.audio_url ? "🎤 Voice message" : "📎 Attachment"))
-      : "Tap to start chatting";
-    const time = lastMessage?.created_at
-      ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-      : "New chat";
+    const preview = lastMessage ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || (lastMessage.audio_url ? "🎤 Voice message" : "📎 Attachment")) : "Tap to start chatting";
+    const time = lastMessage?.created_at ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "New chat";
     const online = presenceUserIds.has(friend.id);
-    const statusMarkup = online
-      ? '<small class="chat-presence-label is-online"><span class="presence-check">✓</span>Online</small>'
-      : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
-    return `
-      <div class="chat-item" data-chat-user-id="${escapeHTML(friend.id)}">
-        <button type="button" class="chat-avatar-open" data-view-profile="${escapeHTML(friend.id)}" aria-label="View ${escapeHTML(getDisplayName(friend))} profile">
-          ${renderAvatar(friend, "chat-item-profile")}
-        </button>
-        <div class="chat-item-content">
-          <div class="chat-item-top">
-            <strong>${escapeHTML(getDisplayName(friend))}</strong>
-            <time>${escapeHTML(time)}</time>
-          </div>
-          <div class="chat-item-bottom">
-            <span>${escapeHTML(preview.length > 54 ? preview.slice(0, 51) + "..." : preview)}</span>
-            ${statusMarkup}
-          </div>
-        </div>
-      </div>
-    `;
+    const statusMarkup = online ? '<small class="chat-presence-label is-online"><span class="presence-check">✓</span>Online</small>' : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
+    const tags=[settings.is_pinned?"📌 Pinned":"",settings.is_muted?"🔕 Muted":"",chatBlockRelations.has(friend.id)?"⛔ Blocked":"",settings.is_unread?"● Unread":""].filter(Boolean).join(" · ");
+    return `<div class="chat-item ${settings.is_unread?"chat-item-unread":""}" data-chat-user-id="${escapeHTML(friend.id)}">
+      <button type="button" class="chat-avatar-open" data-view-profile="${escapeHTML(friend.id)}" aria-label="View ${escapeHTML(getDisplayName(friend))} profile">${renderAvatar(friend, "chat-item-profile")}</button>
+      <div class="chat-item-content"><div class="chat-item-top"><strong>${escapeHTML(getDisplayName(friend))}</strong><time>${escapeHTML(time)}</time></div>
+      <div class="chat-item-bottom"><span>${escapeHTML(preview.length > 54 ? preview.slice(0,51)+"..." : preview)}</span>${statusMarkup}</div>
+      ${tags?`<small class="chat-item-flags">${escapeHTML(tags)}</small>`:""}</div></div>`;
   }).join("");
-
-  if (!friendsMarkup && !requestMarkup) {
-    chatList.innerHTML = `
-      <div class="empty-chat-list">
-        <strong>No chats yet</strong>
-        <p>Add a friend to start a conversation.</p>
-      </div>`;
-    return;
-  }
-  chatList.innerHTML = requestMarkup + friendsMarkup;
+  const empty = !friendsMarkup ? `<div class="empty-chat-list"><strong>${showArchived?"No archived chats":"No chats to show"}</strong><p>${showArchived?"Archived conversations will appear here.":"Add a friend to start a conversation."}</p></div>` : "";
+  chatList.innerHTML = toolsMarkup + lockRequestMarkup + requestMarkup + (showArchived ? "" : "") + friendsMarkup + empty;
 }
-
+async function closeActiveChatAndRelock(){
+  const friendId=activeConversationFriendId;
+  if(!friendId)return;
+  await relockChatIfNeeded(friendId);
+  activeConversationFriendId=null;activeMessages=[];pendingReplyTo=null;
+  conversationView?.classList.remove("active");
+  document.querySelector(".messenger-app")?.classList.remove("chat-open");
+  if(welcomePanel)welcomePanel.style.display="";
+}
+document.addEventListener("click", event => {
+  if (event.target.closest("[data-tab]") && activeConversationFriendId) closeActiveChatAndRelock();
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden" && activeConversationFriendId) closeActiveChatAndRelock();
+});
 chatList?.addEventListener("click", handleFriendSearchResultClick);
 chatList?.addEventListener("click", event => {
   const chatItem = event.target.closest("[data-chat-user-id]");
@@ -1720,7 +1731,18 @@ chatList?.addEventListener("click", event => {
 
 async function openConversation(friendId) {
   if (!currentUser || !friendId) return;
-
+  if (activeConversationFriendId && activeConversationFriendId !== friendId) await relockChatIfNeeded(activeConversationFriendId);
+  const settings = chatUserSettings.get(friendId);
+  if (settings?.is_locked) {
+    const unlocked = await verifyChatLock(friendId, settings);
+    if (!unlocked) return;
+    await saveChatSettings(friendId, { is_locked: false });
+  }
+  if (chatUserSettings.get(friendId)?.is_unread) await saveChatSettings(friendId, { is_unread: false });
+  if (chatBlockRelations.has(friendId)) {
+    const relation = chatBlockRelations.get(friendId);
+    if (relation.blocker_id === friendId) { showMessage("This account has blocked you. You cannot send messages."); }
+  }
   const friend = currentFriends.find(item => item.id === friendId);
   if (!friend) return;
 
@@ -1771,7 +1793,16 @@ function withMessageTimeout(promise, ms, label) {
   ]).finally(() => clearTimeout(timer));
 }
 
-function closeChatOptionsMenu(){ $("chat-options-menu")?.classList.add("hidden"); }
+function closeChatOptionsMenu(){
+ const menu=$("chat-options-menu"),submenu=$("chat-retention-submenu"),toggle=menu?.querySelector("[data-open-retention]");
+ menu?.classList.add("hidden");submenu?.classList.add("hidden");if(toggle)toggle.setAttribute("aria-expanded","false");
+}
+function toggleChatRetentionSubmenu(force){
+ const submenu=$("chat-retention-submenu"),toggle=$("chat-options-menu")?.querySelector("[data-open-retention]");
+ if(!submenu||!toggle)return;
+ const open=typeof force==="boolean"?force:submenu.classList.contains("hidden");
+ submenu.classList.toggle("hidden",!open);toggle.setAttribute("aria-expanded",String(open));
+}
 async function refreshChatRetentionMenu(friendId){
  const status=$("chat-retention-status"),menu=$("chat-options-menu");
  if(!currentUser||!friendId||!menu)return;
@@ -1780,10 +1811,8 @@ async function refreshChatRetentionMenu(friendId){
    .or("and(user_id.eq."+currentUser.id+",friend_id.eq."+friendId+"),and(user_id.eq."+friendId+",friend_id.eq."+currentUser.id+")");
   if(error)throw error;if(activeConversationFriendId!==friendId)return;
   const rows=data||[],mine=rows.find(r=>r.user_id===currentUser.id),theirs=rows.find(r=>r.user_id===friendId);
-  const mineDays=mine?.keep_forever?Infinity:(mine?.retention_days||30);
-  const theirDays=theirs?.keep_forever?Infinity:(theirs?.retention_days||30);
-  const effectiveDays=Math.max(mineDays,theirDays);
-  const prettyDays=effectiveDays===Infinity?"indefinitely":effectiveDays===180?"6 months":effectiveDays+" days";
+  const mineDays=mine?.keep_forever?Infinity:(mine?.retention_days||30),theirDays=theirs?.keep_forever?Infinity:(theirs?.retention_days||30);
+  const effectiveDays=Math.max(mineDays,theirDays),prettyDays=effectiveDays===Infinity?"indefinitely":effectiveDays===180?"6 months":effectiveDays+" days";
   let label=mine?.keep_forever?"Kept indefinitely":"Your setting: "+(mine?.retention_days?(mine.retention_days===180?"6 months":mine.retention_days+" days"):"30 days");
   if(theirs?.keep_forever&&!mine?.keep_forever)label+=" · Friend keeps indefinitely";
   else if(!mine?.keep_forever&&effectiveDays>mineDays)label+=" · Chat retained at least "+prettyDays+" by the other setting";
@@ -1799,18 +1828,165 @@ async function saveChatRetentionChoice(choice){
   await refreshChatRetentionMenu(friendId);showMessage(choice==="keep"?"This entire conversation, including older messages, is now kept on the server.":choice==="default"?"Default 30-day auto-delete restored.":"Auto-delete setting saved.");
  }catch(e){console.error(e);showMessage(e.message||"Could not update chat retention.");}finally{if(button)button.disabled=false;}
 }
-$("chat-options-btn")?.addEventListener("click",async e=>{e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;menu.classList.toggle("hidden");if(!menu.classList.contains("hidden"))await refreshChatRetentionMenu(activeConversationFriendId);});
+$("chat-options-btn")?.addEventListener("click",async e=>{
+ e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;
+ const opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);
+ if(opening){toggleChatRetentionSubmenu(false);await refreshChatRetentionMenu(activeConversationFriendId);}
+});
 $("chat-options-menu")?.addEventListener("click",async e=>{
+ const retentionToggle=e.target.closest("[data-open-retention]");
+ if(retentionToggle){e.stopPropagation();toggleChatRetentionSubmenu();return;}
+ let control=e.target.closest("[data-chat-action]")?.dataset.chatAction;
+ if(control==="block"&&chatBlockRelations.get(activeConversationFriendId)?.blocker_id===currentUser?.id)control="unblock";
+ if(control){closeChatOptionsMenu();await handleChatControl(control);return;}
  const choice=e.target.closest("[data-chat-retention]")?.dataset.chatRetention;
  if(choice){closeChatOptionsMenu();await saveChatRetentionChoice(choice);return;}
- if(e.target.closest("[data-delete-chat]")){closeChatOptionsMenu();if(!currentUser||!activeConversationFriendId)return;if(!confirm("Delete this conversation from your chat view? Your friend will still have their copy."))return;
-  try{const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+activeConversationFriendId+"),and(sender_id.eq."+activeConversationFriendId+",receiver_id.eq."+currentUser.id+")");if(error)throw error;
-   const rows=(data||[]).map(x=>({user_id:currentUser.id,message_id:x.id}));for(let i=0;i<rows.length;i+=100){const {error:hideError}=await supabaseClient.from("hidden_messages").upsert(rows.slice(i,i+100),{onConflict:"user_id,message_id",ignoreDuplicates:true});if(hideError)throw hideError;}
-   await loadMessages(activeConversationFriendId);showMessage("Chat deleted from your view. Your friend's copy is unchanged.");
+ if(e.target.closest("[data-delete-chat]")){
+  closeChatOptionsMenu();if(!currentUser||!activeConversationFriendId)return;
+  if(!confirm("Delete this conversation from your chat view? Your friend will still have their copy."))return;
+  try{
+   const friendId=activeConversationFriendId;
+   const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+friendId+"),and(sender_id.eq."+friendId+",receiver_id.eq."+currentUser.id+")");
+   if(error)throw error;
+   const rows=(data||[]).map(x=>({user_id:currentUser.id,message_id:x.id}));
+   for(let i=0;i<rows.length;i+=100){const {error:hideError}=await supabaseClient.from("hidden_messages").upsert(rows.slice(i,i+100),{onConflict:"user_id,message_id",ignoreDuplicates:true});if(hideError)throw hideError;}
+   await loadMessages(friendId);showMessage("Chat deleted from your view. Your friend's copy is unchanged.");
   }catch(err){showMessage(err.message||"Could not delete chat.");}
  }
 });
 document.addEventListener("click",e=>{if(!e.target.closest(".conversation-actions"))closeChatOptionsMenu();});
+
+
+/* Per-user chat controls */
+async function saveChatSettings(friendId, patch) {
+  if (!currentUser || !friendId) throw new Error("No active chat selected.");
+  const existing = chatUserSettings.get(friendId) || { user_id: currentUser.id, friend_id: friendId };
+  const row = { ...existing, ...patch, user_id: currentUser.id, friend_id: friendId, updated_at: new Date().toISOString() };
+  const { error } = await supabaseClient.from("chat_user_settings").upsert(row, { onConflict: "user_id,friend_id" });
+  if (error) throw error;
+  chatUserSettings.set(friendId, row);
+  renderChatList();
+  return row;
+}
+function chatLockDigest(password, saltHex) {
+  const bytes = new Uint8Array(saltHex.match(/.{2}/g).map(x => parseInt(x,16)));
+  return crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
+    .then(key => crypto.subtle.deriveBits({name:"PBKDF2",salt:bytes,iterations:310000,hash:"SHA-256"},key,256))
+    .then(bits => Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join(""));
+}
+async function verifyChatLock(friendId, settings) {
+  const friend=currentFriends.find(f=>f.id===friendId);if(!friend)return false;
+  const username=prompt("Enter the exact username of this chat (@"+(friend.username||"user")+"):");
+  if(username===null)return false;
+  if(username.replace(/^@/,"").trim().toLowerCase()!==(friend.username||"").toLowerCase()){showMessage("Username does not match.");return false;}
+  const password=prompt("Enter your Chat Lock password:");
+  if(password===null)return false;
+  const digest=await chatLockDigest(password,settings.lock_salt);
+  if(digest===settings.lock_hash)return true;
+  if(confirm("Incorrect password. Send a password-reset request to your friend?")){
+    const {data,error}=await supabaseClient.from("chat_lock_reset_requests").insert({requester_id:currentUser.id,friend_id:friendId,status:"pending"}).select("id,requester_id,friend_id,status,created_at").single();
+    if(error)showMessage(error.message||"Could not send reset request.");
+    else{chatLockResetRequests.unshift(data);showMessage("Reset request sent. Your friend must Allow it; until then this chat stays locked.");}
+  }
+  return false;
+}
+async function relockChatIfNeeded(friendId){
+  const s=chatUserSettings.get(friendId);if(s?.lock_hash&&!s.is_locked){
+    try{await saveChatSettings(friendId,{is_locked:true});}catch(e){console.warn("Could not re-lock chat on exit",e);}
+  }
+}
+async function lockCurrentChat(){
+  const friendId=activeConversationFriendId;if(!friendId)return;
+  const first=prompt("Create a Chat Lock password (minimum 8 characters):");if(first===null)return;
+  if(first.length<8){showMessage("Use at least 8 characters.");return;}
+  const second=prompt("Confirm your Chat Lock password:");if(second===null)return;
+  if(first!==second){showMessage("Passwords do not match.");return;}
+  const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+  const hash=await chatLockDigest(first,salt);
+  try{
+    await saveChatSettings(friendId,{is_locked:true,lock_salt:salt,lock_hash:hash});
+    activeConversationFriendId=null;activeMessages=[];conversationView?.classList.remove("active");
+    document.querySelector(".messenger-app")?.classList.remove("chat-open");if(welcomePanel)welcomePanel.style.display="";
+    showMessage("Chat locked and hidden from the normal Chats list. Messages remain on the server.");
+  }catch(e){showMessage(e.message||"Could not lock chat.");}
+}
+async function unlockLockedChatPrompt(){
+  const {data:latestRequests,error:requestError}=await supabaseClient.from("chat_lock_reset_requests")
+    .select("id,requester_id,friend_id,status,created_at")
+    .or("requester_id.eq."+currentUser.id+",friend_id.eq."+currentUser.id)
+    .order("created_at",{ascending:false}).limit(50);
+  if(!requestError)chatLockResetRequests=latestRequests||[];
+  const locked=currentFriends.filter(f=>chatUserSettings.get(f.id)?.is_locked);
+  if(!locked.length){showMessage("No locked chats.");return;}
+  const usernames=locked.map(f=>"@"+f.username).join(", ");
+  const username=prompt("Enter the exact username of the chat to unlock:\\n"+usernames);
+  if(username===null)return;
+  const friend=locked.find(f=>(f.username||"").toLowerCase()===username.replace(/^@/,"").trim().toLowerCase());
+  if(!friend){showMessage("No locked chat matches that username.");return;}
+  const settings=chatUserSettings.get(friend.id);
+  const pending=chatLockResetRequests.find(r=>r.requester_id===currentUser.id&&r.friend_id===friend.id);
+  if(pending?.status==="approved"){
+    if(confirm("Your friend approved the reset. Remove the old lock and create a new password?")){
+      const {error}=await supabaseClient.from("chat_lock_reset_requests").delete().eq("id",pending.id);
+      if(error){showMessage(error.message);return;}
+      await saveChatSettings(friend.id,{is_locked:false,lock_salt:null,lock_hash:null});
+      showMessage("Old lock removed. Open the chat and set a new lock when ready.");return;
+    }
+  }
+  if(pending?.status==="denied"){showMessage("Your friend denied the reset. The chat remains locked.");return;}
+  if(pending?.status==="pending"){showMessage("Your password-reset request is still waiting for your friend's approval.");return;}
+  const ok=await verifyChatLock(friend.id,settings);
+  if(ok){await saveChatSettings(friend.id,{is_locked:false});await openConversation(friend.id);}
+}
+async function handleChatControl(action){
+  const friendId=activeConversationFriendId;if(!currentUser||!friendId)return;
+  const s=chatUserSettings.get(friendId)||{};
+  try{
+    if(action==="lock"){await lockCurrentChat();return;}
+    if(action==="mute"){await saveChatSettings(friendId,{is_muted:!s.is_muted});showMessage(s.is_muted?"Notifications unmuted.":"Notifications muted.");}
+    else if(action==="pin"){await saveChatSettings(friendId,{is_pinned:!s.is_pinned});showMessage(s.is_pinned?"Chat unpinned.":"Chat pinned.");}
+    else if(action==="archive"){await saveChatSettings(friendId,{is_archived:!s.is_archived});showMessage(s.is_archived?"Chat unarchived.":"Chat archived.");}
+    else if(action==="unread"){await saveChatSettings(friendId,{is_unread:true});showMessage("Chat marked as unread.");}
+    else if(action==="clear"||action==="delete"){
+      if(!confirm(action==="clear"?"Clear this chat from your view? The other person's messages remain.":"Delete this chat from your view? The other person's copy remains."))return;
+      const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+friendId+"),and(sender_id.eq."+friendId+",receiver_id.eq."+currentUser.id+")");
+      if(error)throw error;const rows=(data||[]).map(x=>({user_id:currentUser.id,message_id:x.id}));
+      for(let i=0;i<rows.length;i+=100){const {error:e}=await supabaseClient.from("hidden_messages").upsert(rows.slice(i,i+100),{onConflict:"user_id,message_id",ignoreDuplicates:true});if(e)throw e;}
+      await loadMessages(friendId);showMessage("Chat cleared from your view; server messages and your friend's copy are unchanged.");
+    }else if(action==="block"||action==="unblock"){
+      if(action==="block"&&!confirm("Block this friend? You will not be able to message them."))return;
+      if(action==="block"){
+        const {error}=await supabaseClient.from("chat_blocks").insert({blocker_id:currentUser.id,blocked_id:friendId});if(error)throw error;
+        chatBlockRelations.set(friendId,{blocker_id:currentUser.id,blocked_id:friendId});showMessage("Friend blocked.");
+      }else{
+        const {error}=await supabaseClient.from("chat_blocks").delete().eq("blocker_id",currentUser.id).eq("blocked_id",friendId);if(error)throw error;
+        chatBlockRelations.delete(friendId);showMessage("Friend unblocked.");
+      }
+      renderChatList();
+    }else if(action==="report"){
+      const reason=prompt("Report reason: spam, harassment, scam, inappropriate, other","other");if(reason===null)return;
+      const allowed=["spam","harassment","scam","inappropriate","other"];
+      const normalized=reason.trim().toLowerCase();if(!allowed.includes(normalized)){showMessage("Choose: spam, harassment, scam, inappropriate, or other.");return;}
+      const details=prompt("Add details (optional):")||null;
+      const {error}=await supabaseClient.from("chat_reports").insert({reporter_id:currentUser.id,reported_id:friendId,reason:normalized,details});if(error)throw error;
+      showMessage("Report submitted. Thank you.");
+    }
+  }catch(e){console.error("Chat control failed",e);showMessage(e.message||"Could not complete this action.");}
+}
+chatList?.addEventListener("click",async e=>{
+  const archiveToggle=e.target.closest("[data-toggle-archived]");
+  if(archiveToggle){chatList.dataset.showArchived=chatList.dataset.showArchived==="true"?"false":"true";renderChatList();return;}
+  if(e.target.closest("[data-unlock-chat]")){await unlockLockedChatPrompt();return;}
+  const approve=e.target.closest("[data-lock-reset-approve]");
+  const deny=e.target.closest("[data-lock-reset-deny]");
+  if(approve||deny){
+    const id=(approve||deny).dataset.lockResetApprove||(deny?.dataset.lockResetDeny);
+    const status=approve?"approved":"denied";
+    const {error}=await supabaseClient.from("chat_lock_reset_requests").update({status,resolved_at:new Date().toISOString()}).eq("id",id).eq("friend_id",currentUser.id);
+    if(error)showMessage(error.message);else{showMessage(status==="approved"?"Password reset allowed.":"Password reset denied.");await loadFriends();}
+    return;
+  }
+});
 
 async function loadMessages(friendId) {
   const messageArea = $("message-area");
@@ -2836,6 +3012,8 @@ $("voice-cancel-btn")?.addEventListener("click", cancelVoiceRecording);
 
 async function sendMessage() {
   if (!currentUser || !activeConversationFriendId) { showMessage("Open a conversation first."); return; }
+  const block = chatBlockRelations.get(activeConversationFriendId);
+  if (block) { showMessage("Messaging is blocked for this conversation. Unblock first."); return; }
   if (isSendingMessage) return;
   const input = $("message-input");
   const rawContent = input?.value.trim() || "";
@@ -3451,13 +3629,15 @@ async function loadNotifications() {
 
   if (error) throw error;
 
-  if (!data.length) {
+  const visibleNotifications = (data || []).filter(item => !item.sender_id || !(chatUserSettings.get(item.sender_id)?.is_locked || (chatUserSettings.get(item.sender_id)?.is_muted && /message|chat/i.test(String(item.notification_type || "")))));
+
+  if (!visibleNotifications.length) {
     showEmpty(notificationsContainer, "No notifications.");
     return;
   }
 
   const senderIds = [
-    ...new Set(data.map(item => item.sender_id).filter(Boolean))
+    ...new Set(visibleNotifications.map(item => item.sender_id).filter(Boolean))
   ];
   let senderMap = {};
 
@@ -3471,7 +3651,7 @@ async function loadNotifications() {
     );
   }
 
-  notificationsContainer.innerHTML = data.map(item => `
+  notificationsContainer.innerHTML = visibleNotifications.map(item => `
     <div class="notification-card">
       <strong>${escapeHTML(
         senderMap[item.sender_id] ||
