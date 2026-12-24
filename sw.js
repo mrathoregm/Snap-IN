@@ -1,4 +1,4 @@
-const CACHE_NAME = "snapin-shell-2026-12-24-9";
+const CACHE_NAME = "snapin-shell-2026-12-24-13";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
@@ -69,16 +69,22 @@ self.addEventListener("push", event => {
     data: { url: payload.url || "./index.html", notificationId: payload.notificationId || null },
     vibrate: [180, 80, 180]
   };
-  event.waitUntil(self.registration.showNotification(title, options));
+  event.waitUntil((async () => {
+    await self.registration.showNotification(title, options);
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    windows.forEach(client => {
+      if (client.url.startsWith(self.registration.scope)) client.postMessage({ type: "SNAPIN_PUSH_RECEIVED", notificationType: payload.type || "general" });
+    });
+  })());
 });
 
 self.addEventListener("notificationclick", event => {
   event.notification.close();
-  const targetUrl = new URL(event.notification.data?.url || "./index.html", self.location.origin).href;
+  const targetUrl = new URL(event.notification.data?.url || "./index.html", self.registration.scope).href;
   event.waitUntil((async () => {
     const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const client of windows) {
-      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+      if (client.url.startsWith(self.registration.scope) && "focus" in client) {
         await client.focus();
         if ("navigate" in client && client.url !== targetUrl) await client.navigate(targetUrl);
         return;
