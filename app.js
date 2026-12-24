@@ -1776,7 +1776,7 @@ async function loadFriends() {
   currentFriends = (profiles || []).map(profile => {
     const presence = presenceMap.get(profile.id);
     const lastSeen = presence?.last_seen_at || profile.last_seen_at || null;
-    const isOnline = presenceUserIds.has(profile.id) || hasFreshOnlineHeartbeat(presence?.is_online, lastSeen);
+    const isOnline = hasFreshOnlineHeartbeat(presence?.is_online, lastSeen);
     return { ...profile, is_online: isOnline, last_seen_at: lastSeen };
   });
   chatUserSettings = new Map((settingRows || []).map(row => [row.friend_id, row]));
@@ -3541,7 +3541,7 @@ function hasFreshOnlineHeartbeat(isOnline, lastSeenAt) {
 }
 
 function isFriendOnline(friend) {
-  return !!friend && (presenceUserIds.has(friend.id) || hasFreshOnlineHeartbeat(friend.is_online, friend.last_seen_at));
+  return !!friend && hasFreshOnlineHeartbeat(friend.is_online, friend.last_seen_at);
 }
 
 function formatLastSeen(value) {
@@ -3627,7 +3627,7 @@ async function startPresenceTracking() {
       const friend = currentFriends.find(item => item.id === row.id);
       if (!friend) continue;
       const lastSeen = row.last_seen_at || friend.last_seen_at || null;
-      const online = presenceUserIds.has(row.id) || hasFreshOnlineHeartbeat(row.is_online, lastSeen);
+      const online = hasFreshOnlineHeartbeat(row.is_online, lastSeen);
       if (friend.is_online !== online || friend.last_seen_at !== lastSeen) changed = true;
       friend.is_online = online;
       friend.last_seen_at = lastSeen;
@@ -3650,13 +3650,13 @@ async function startPresenceTracking() {
     });
     const syncTargetPresence = () => {
       const state = channel.presenceState();
-      const isOnline = Object.values(state).flat().some(item => item.user_id === targetId);
-      if (isOnline) presenceUserIds.add(targetId);
-      else presenceUserIds.delete(targetId);
+      const realtimeOnline = Object.values(state).flat().some(item => item.user_id === targetId);
       const friend = currentFriends.find(item => item.id === targetId);
       if (friend) {
-        friend.is_online = isOnline || hasFreshOnlineHeartbeat(friend.is_online, friend.last_seen_at);
+        // Database heartbeat is authoritative; a stale Realtime presence payload must not keep a user online.
+        friend.is_online = hasFreshOnlineHeartbeat(friend.is_online, friend.last_seen_at);
       }
+      if (realtimeOnline) console.debug("Realtime presence active; database heartbeat remains authoritative:", targetId);
       renderChatList();
       updateConversationStatus();
     };
