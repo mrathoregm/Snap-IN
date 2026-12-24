@@ -3081,3 +3081,61 @@ body[data-theme="christmas"] .christmas-gift:nth-child(12){--gift-drift:34vw;ani
 @media(prefers-reduced-motion:reduce){
   body[data-theme="christmas"] .christmas-gift{animation-duration:30s!important}
 }
+
+
+/* Christmas visibility fix v6: decorations must sit above the dark chat surface. */
+body[data-theme="christmas"] #christmas-chat-effects{
+  display:block!important;
+  visibility:visible!important;
+  opacity:1!important;
+  position:absolute!important;
+  inset:0!important;
+  z-index:20!important;
+  overflow:hidden!important;
+  pointer-events:none!important;
+  mix-blend-mode:normal!important;
+  isolation:isolate!important;
+}
+body[data-theme="christmas"] .conversation-header,
+body[data-theme="christmas"] .composer,
+body[data-theme="christmas"] #voice-recording-panel{
+  position:relative!important;
+  z-index:30!important;
+}
+body[data-theme="christmas"] .christmas-centerpiece{
+  z-index:24!important;
+  visibility:visible!important;
+  opacity:1!important;
+  filter:drop-shadow(0 5px 12px rgba(0,0,0,.85)) drop-shadow(0 0 12px rgba(255,215,110,.5))!important;
+}
+body[data-theme="christmas"] .christmas-gift-layer{
+  z-index:23!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+body[data-theme="christmas"] .christmas-gift{
+  display:block!important;
+  visibility:visible!important;
+  color:#fff!important;
+  text-shadow:0 2px 5px rgba(0,0,0,.95),0 0 10px rgba(255,255,255,.65)!important;
+  filter:drop-shadow(0 3px 5px rgba(0,0,0,.9))!important;
+  background:rgba(255,255,255,.16)!important;
+  border:1px solid rgba(255,255,255,.28)!important;
+  border-radius:50%!important;
+  padding:4px!important;
+  min-width:30px!important;
+  min-height:30px!important;
+  text-align:center!important;
+  line-height:1.15!important;
+  opacity:0;
+}
+body[data-theme="christmas"] .christmas-snow-layer{
+  z-index:21!important;
+  visibility:visible!important;
+  opacity:1!important;
+}
+body[data-theme="christmas"] .christmas-snow-layer::before,
+body[data-theme="christmas"] .christmas-snow-layer::after{
+  visibility:visible!important;
+  display:block!important;
+}
