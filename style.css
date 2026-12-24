@@ -4450,3 +4450,26 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 #splash-screen .loader {
   display: none !important;
 }
+
+
+/* Photo status caption composer: live photo preview with WhatsApp-style dark caption strip. */
+.snapin-story-composer{position:fixed;inset:0;z-index:100001;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.94);backdrop-filter:blur(14px);color:#fff}
+.snapin-story-composer-stage{display:flex;flex-direction:column;width:min(100%,460px);height:min(94dvh,860px);overflow:hidden;border:1px solid rgba(255,255,255,.15);border-radius:20px;background:#080b13;box-shadow:0 24px 90px rgba(0,0,0,.55)}
+.snapin-story-composer-stage>header,.snapin-story-composer-stage>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px}
+.snapin-story-composer-stage>header{font-size:13px}.snapin-story-composer-stage>header span{font-size:10px;color:#aeb6c5}
+.snapin-story-composer-stage>header button{width:34px;height:34px;border:0;border-radius:50%;background:#ffffff18;color:#fff;font-size:23px}
+.snapin-story-composer-photo{position:relative;display:grid;flex:1;min-height:0;place-items:center;overflow:hidden;background:#03050a}
+.snapin-story-composer-photo>img{width:100%;height:100%;object-fit:contain}
+.snapin-story-caption-overlay{position:absolute;right:0;bottom:0;left:0;padding:18px 14px calc(18px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.82) 18%,rgba(0,0,0,.82))}
+.snapin-story-caption-overlay textarea{display:block;width:100%;min-height:42px;max-height:130px;resize:vertical;padding:10px 12px;border:1px solid rgba(255,255,255,.24);border-radius:10px;outline:none;background:rgba(0,0,0,.55);color:#fff;font:inherit;font-size:14px;line-height:1.45}
+.snapin-story-caption-overlay textarea::placeholder{color:#d3d5dc}
+.snapin-story-composer-stage>footer{font-size:10px;color:#aeb6c5}
+.snapin-story-composer-stage>footer button{padding:11px 16px;border:0;border-radius:999px;background:#19c37d;color:#06140d;font-size:12px;font-weight:800}
+.snapin-story-viewer-foot{align-items:flex-start!important;max-height:150px;overflow:auto}
+.snapin-story-caption-wrap{flex:1;min-width:0}
+.snapin-story-viewers{margin-top:7px;padding-top:7px;border-top:1px solid rgba(255,255,255,.16)}
+.snapin-story-viewers-title{margin-bottom:5px;color:#b8f4dc;font-size:10px;font-weight:800}
+.snapin-story-viewer-row{display:flex;justify-content:space-between;gap:10px;padding:4px 0;color:#fff;font-size:11px}
+.snapin-story-viewer-row time{color:#aeb6c5;font-size:9px;white-space:nowrap}
+.snapin-story-viewers-loading{padding:5px 0;color:#c4cad4;font-size:10px}
+@media(max-width:600px){.snapin-story-composer{padding:0}.snapin-story-composer-stage{width:100%;height:100dvh;max-height:none;border:0;border-radius:0}}
