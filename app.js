@@ -2109,7 +2109,7 @@ async function verifyChatLock(friendId,settings,password){
   if(!settings?.lock_hash||!settings?.lock_salt||!password)return false;
   return (await chatLockDigest(password,settings.lock_salt))===settings.lock_hash;
 }
-async function relockChatIfNeededasync function relockChatIfNeeded(friendId){
+async function relockChatIfNeeded(friendId){
   const s=chatUserSettings.get(friendId);if(s?.lock_hash&&!s.is_locked){
     try{await saveChatSettings(friendId,{is_locked:true});}catch(e){console.warn("Could not re-lock chat on exit",e);}
   }
@@ -2229,7 +2229,7 @@ async function handleChatLockResetAction(e){
 chatList?.addEventListener("click",handleChatLockResetAction);
 $("message-area")?.addEventListener("click",handleChatLockResetAction);
 
-async function loadMessages(friendId)async function loadMessages(friendId) {
+async function loadMessages(friendId) {
   const messageArea = $("message-area");
   if (!currentUser || !friendId || !messageArea) return;
   const requestToken = ++messageLoadToken;
