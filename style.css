@@ -3787,3 +3787,37 @@ body[data-theme="christmas"] .christmas-snow-pile{
   78%{transform:translateY(-3px) scale(1.05) rotate(-1deg)}
 }
 @media(prefers-reduced-motion:reduce){.message-row.emoji-sticker-message .emoji-sticker-content{animation:none!important}}
+
+
+/* Final emoji sticker layout: one glyph only, with no bubble, metadata or chrome. */
+.message-row.emoji-sticker-message{
+  width:100%;min-height:0;margin:3px 0 7px;padding:0;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+}
+.message-row.emoji-sticker-message.incoming{justify-content:flex-start!important}
+.message-row.emoji-sticker-message.outgoing{justify-content:flex-end!important}
+.message-row.emoji-sticker-message .emoji-sticker-bubble{
+  display:block!important;width:max-content!important;max-width:none!important;min-width:0!important;
+  margin:0!important;padding:0!important;overflow:visible!important;border:0!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+}
+.message-row.emoji-sticker-message .emoji-sticker-bubble::before,
+.message-row.emoji-sticker-message .emoji-sticker-bubble::after{display:none!important;content:none!important}
+.message-row.emoji-sticker-message .emoji-sticker-content{
+  display:block;margin:0;padding:0 5px;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  font-size:clamp(64px,17vw,88px);line-height:1.12;transform-origin:50% 75%;
+  filter:drop-shadow(0 5px 9px rgba(0,0,0,.22));
+  animation:snapin-emoji-sticker-float-v2 1.65s ease-in-out infinite;will-change:transform;
+}
+.message-row.emoji-sticker-message .message-reactions,
+.message-row.emoji-sticker-message time,
+.message-row.emoji-sticker-message .message-pinned-label,
+.message-row.emoji-sticker-message .message-reply-quote{display:none!important}
+@keyframes snapin-emoji-sticker-float-v2{
+  0%,100%{transform:translateY(0) scale(1) rotate(0deg)}
+  22%{transform:translateY(-6px) scale(1.08) rotate(-4deg)}
+  48%{transform:translateY(0) scale(1.02) rotate(3deg)}
+  72%{transform:translateY(-3px) scale(1.06) rotate(-2deg)}
+}
+@media(prefers-reduced-motion:reduce){.message-row.emoji-sticker-message .emoji-sticker-content{animation:none!important}}
