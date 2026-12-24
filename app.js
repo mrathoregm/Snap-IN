@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.14";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.15";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.14", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.15", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -2096,15 +2096,36 @@ async function relockChatIfNeeded(friendId){
     try{await saveChatSettings(friendId,{is_locked:true});}catch(e){console.warn("Could not re-lock chat on exit",e);}
   }
 }
+function requestChatLockPassword(){
+  return new Promise(resolve=>{
+    const overlay=document.createElement("div");
+    overlay.className="snapin-lock-modal-overlay";
+    overlay.style.cssText="position:fixed;inset:0;z-index:30000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.72);";
+    const panel=document.createElement("form");
+    panel.style.cssText="width:min(100%,380px);padding:22px;border-radius:18px;background:var(--wa-panel,#fff);color:var(--wa-text,#111);border:1px solid var(--wa-border,#ddd);box-shadow:0 18px 60px #0008;display:grid;gap:12px;";
+    panel.innerHTML='<div style="font-size:18px;font-weight:800">🔐 Set Chat Lock</div><div style="font-size:13px;opacity:.75">Create a password with at least 8 characters.</div><label style="display:grid;gap:6px;font-size:13px">New password<input name="lock-password" type="password" minlength="8" autocomplete="new-password" required style="box-sizing:border-box;width:100%;padding:13px;border-radius:10px;border:1px solid var(--wa-border,#bbb);background:var(--wa-input,#fff);color:var(--wa-text,#111);font:inherit"></label><label style="display:grid;gap:6px;font-size:13px">Confirm password<input name="lock-confirm" type="password" minlength="8" autocomplete="new-password" required style="box-sizing:border-box;width:100%;padding:13px;border-radius:10px;border:1px solid var(--wa-border,#bbb);background:var(--wa-input,#fff);color:var(--wa-text,#111);font:inherit"></label><div data-lock-error role="alert" style="min-height:18px;color:#dc3545;font-size:12px"></div><div style="display:flex;gap:10px;justify-content:flex-end"><button type="button" data-lock-cancel style="padding:11px 16px;border:1px solid var(--wa-border,#bbb);border-radius:10px;background:transparent;color:inherit;font-weight:700">Cancel</button><button type="submit" style="padding:11px 16px;border:0;border-radius:10px;background:var(--wa-green,#168b55);color:white;font-weight:800">Set Lock</button></div>';
+    overlay.appendChild(panel);document.body.appendChild(overlay);
+    const first=panel.querySelector('[name="lock-password"]'),second=panel.querySelector('[name="lock-confirm"]'),error=panel.querySelector("[data-lock-error]");
+    let finished=false;
+    const finish=value=>{if(finished)return;finished=true;overlay.remove();resolve(value);};
+    panel.addEventListener("submit",event=>{
+      event.preventDefault();
+      if(first.value.length<8){error.textContent="Use at least 8 characters.";first.focus();return;}
+      if(first.value!==second.value){error.textContent="Passwords do not match.";second.focus();return;}
+      finish(first.value);
+    });
+    panel.querySelector("[data-lock-cancel]").addEventListener("click",()=>finish(null));
+    overlay.addEventListener("click",event=>{if(event.target===overlay)finish(null);});
+    panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();finish(null);}});
+    first.focus();
+  });
+}
 async function lockCurrentChat(){
   const friendId=activeConversationFriendId;if(!friendId)return;
-  const first=prompt("Create a Chat Lock password (minimum 8 characters):");if(first===null)return;
-  if(first.length<8){showMessage("Use at least 8 characters.");return;}
-  const second=prompt("Confirm your Chat Lock password:");if(second===null)return;
-  if(first!==second){showMessage("Passwords do not match.");return;}
+  const password=await requestChatLockPassword();if(password===null)return;
   const salt=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-  const hash=await chatLockDigest(first,salt);
   try{
+    const hash=await chatLockDigest(password,salt);
     await saveChatSettings(friendId,{is_locked:true,lock_salt:salt,lock_hash:hash});
     activeConversationFriendId=null;activeMessages=[];conversationView?.classList.remove("active");
     document.querySelector(".messenger-app")?.classList.remove("chat-open");if(welcomePanel)welcomePanel.style.display="";
