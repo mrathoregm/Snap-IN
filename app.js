@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.15";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.16";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.15", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.16", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1715,6 +1715,7 @@ async function refreshChatLockResetRequests() {
   if (error) throw error;
   chatLockResetRequests = data || [];
   renderChatList();
+  renderActiveChatLockResetRequests();
 }
 
 async function loadFriends() {
@@ -1822,11 +1823,21 @@ function updateFriendDropdowns() {
   });
 }
 
+function renderActiveChatLockResetRequests(){
+  const area=$("message-area");if(!area||!currentUser||!activeConversationFriendId)return;
+  const requests=chatLockResetRequests.filter(row=>row.friend_id===currentUser.id&&row.requester_id===activeConversationFriendId&&row.status==="pending");
+  let banner=area.querySelector(".chat-lock-reset-inline");if(!requests.length){banner?.remove();return;}
+  if(!banner){banner=document.createElement("section");banner.className="chat-friend-requests chat-lock-reset-requests chat-lock-reset-inline";area.prepend(banner);}
+  banner.innerHTML=`<div class="chat-request-heading"><strong>🔴 Password Reset Request</strong><span class="chat-request-critical">ACTION REQUIRED</span></div>
+  ${requests.map(row=>`<div class="friend-request-chat-item chat-lock-reset-item"><div class="friend-request-chat-avatar chat-lock-reset-avatar">!</div><div class="friend-request-chat-content"><div class="chat-lock-reset-label">PASSWORD RESET REQUEST</div><strong>@${escapeHTML(currentFriends.find(friend=>friend.id===row.requester_id)?.username||"friend")} wants to reset this chat's lock.</strong><small>Allowing this request clears their old Chat Lock so they can create a new one.</small><div class="friend-request-chat-actions"><button type="button" data-lock-reset-approve="${escapeHTML(row.id)}">Allow</button><button type="button" class="danger-btn" data-lock-reset-deny="${escapeHTML(row.id)}">Deny</button></div></div></div>`).join("")}`;
+}
 function renderChatList() {
   if (!chatList) return;
-  const lockedFriends = currentFriends.filter(friend => chatUserSettings.get(friend.id)?.is_locked);
   const archivedFriends = currentFriends.filter(friend => chatUserSettings.get(friend.id)?.is_archived && !chatUserSettings.get(friend.id)?.is_locked);
-  const incomingLockRequests = chatLockResetRequests.filter(row => row.friend_id === currentUser?.id && row.status === "pending");
+  const incomingLockRequests = chatLockResetRequests.filter(row =>
+    row.friend_id === currentUser?.id && row.status === "pending" &&
+    !!chatUserSettings.get(row.requester_id)?.is_locked
+  );
   const showArchived = chatList.dataset.showArchived === "true";
   const friendsToShow = currentFriends.filter(friend => {
     const settings = chatUserSettings.get(friend.id) || {};
@@ -1854,7 +1865,7 @@ function renderChatList() {
     </section>` : "";
   const toolsMarkup = `<div class="chat-list-tools">
     <button type="button" data-toggle-archived>${showArchived ? "← Back to Chats" : "📦 Archived ("+archivedFriends.length+")"}</button>
-    <button type="button" data-unlock-chat>🔒 Locked Chats (${lockedFriends.length})</button>
+    <button type="button" data-unlock-chat>🔒 Locked Chats</button>
   </div>`;
   const friendsMarkup = friendsToShow.map(friend => {
     const settings=chatUserSettings.get(friend.id)||{};
@@ -1900,10 +1911,9 @@ async function openConversation(friendId) {
   if (!currentUser || !friendId) return;
   if (activeConversationFriendId && activeConversationFriendId !== friendId) await relockChatIfNeeded(activeConversationFriendId);
   const settings = chatUserSettings.get(friendId);
-  if (settings?.is_locked) {
-    const unlocked = await verifyChatLock(friendId, settings);
-    if (!unlocked) return;
-    await saveChatSettings(friendId, { is_locked: false });
+  if (chatUserSettings.get(friendId)?.is_locked) {
+    const unlockedFriendId = await unlockLockedChatPrompt(friendId);
+    if (unlockedFriendId !== friendId) return;
   }
   if (chatUserSettings.get(friendId)?.is_unread) await saveChatSettings(friendId, { is_unread: false });
   if (chatBlockRelations.has(friendId)) {
@@ -2075,23 +2085,31 @@ function chatLockDigest(password, saltHex) {
     .then(key => crypto.subtle.deriveBits({name:"PBKDF2",salt:bytes,iterations:310000,hash:"SHA-256"},key,256))
     .then(bits => Array.from(new Uint8Array(bits),b=>b.toString(16).padStart(2,"0")).join(""));
 }
-async function verifyChatLock(friendId, settings) {
-  const friend=currentFriends.find(f=>f.id===friendId);if(!friend)return false;
-  const username=prompt("Enter the exact username of this chat (@"+(friend.username||"user")+"):");
-  if(username===null)return false;
-  if(username.replace(/^@/,"").trim().toLowerCase()!==(friend.username||"").toLowerCase()){showMessage("Username does not match.");return false;}
-  const password=prompt("Enter your Chat Lock password:");
-  if(password===null)return false;
-  const digest=await chatLockDigest(password,settings.lock_salt);
-  if(digest===settings.lock_hash)return true;
-  if(confirm("Incorrect password. Send a password-reset request to your friend?")){
-    const {data,error}=await supabaseClient.from("chat_lock_reset_requests").insert({requester_id:currentUser.id,friend_id:friendId,status:"pending"}).select("id,requester_id,friend_id,status,created_at").single();
-    if(error)showMessage(error.message||"Could not send reset request.");
-    else{chatLockResetRequests.unshift(data);renderChatList();showMessage("Reset request sent. Your friend must Allow it; until then this chat stays locked.");}
-  }
-  return false;
+function requestLockedChatCredentials() {
+  return new Promise(resolve => {
+    const overlay=document.createElement("div");overlay.className="snapin-lock-modal-overlay";
+    overlay.style.cssText="position:fixed;inset:0;z-index:30000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.72);";
+    const panel=document.createElement("form");
+    panel.style.cssText="width:min(100%,380px);padding:22px;border-radius:18px;background:var(--wa-panel,#fff);color:var(--wa-text,#111);border:1px solid var(--wa-border,#ddd);box-shadow:0 18px 60px #0008;display:grid;gap:12px;";
+    panel.innerHTML='<div data-lock-title style="font-size:18px;font-weight:800">🔒 Open Locked Chat</div><div style="font-size:13px;opacity:.75">Enter the username of the conversation and your Chat Lock password.</div><label style="display:grid;gap:6px;font-size:13px">Username<input name="lock-username" type="text" autocomplete="username" placeholder="Enter username" required style="box-sizing:border-box;width:100%;padding:13px;border-radius:10px;border:1px solid var(--wa-border,#bbb);background:var(--wa-input,#fff);color:var(--wa-text,#111);font:inherit"></label><label data-lock-password-wrap style="display:grid;gap:6px;font-size:13px">Password<input name="lock-password" type="password" autocomplete="current-password" placeholder="Chat Lock password" required style="box-sizing:border-box;width:100%;padding:13px;border-radius:10px;border:1px solid var(--wa-border,#bbb);background:var(--wa-input,#fff);color:var(--wa-text,#111);font:inherit"></label><div data-lock-error role="alert" style="min-height:18px;color:#dc3545;font-size:12px"></div><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap"><button type="button" data-lock-forgot style="padding:10px 12px;border:1px solid var(--wa-border,#bbb);border-radius:10px;background:transparent;color:inherit;font-weight:700">Forgot password?</button><div style="display:flex;gap:8px"><button type="button" data-lock-cancel style="padding:10px 12px;border:1px solid var(--wa-border,#bbb);border-radius:10px;background:transparent;color:inherit;font-weight:700">Cancel</button><button type="submit" data-lock-submit style="padding:10px 14px;border:0;border-radius:10px;background:var(--wa-green,#168b55);color:white;font-weight:800">Unlock Chat</button></div></div>';
+    overlay.appendChild(panel);document.body.appendChild(overlay);
+    const username=panel.querySelector('[name="lock-username"]'),password=panel.querySelector('[name="lock-password"]');
+    const wrap=panel.querySelector("[data-lock-password-wrap]"),error=panel.querySelector("[data-lock-error]");
+    const forgot=panel.querySelector("[data-lock-forgot]"),submit=panel.querySelector("[data-lock-submit]"),title=panel.querySelector("[data-lock-title]");
+    let forgotMode=false,finished=false;const finish=value=>{if(finished)return;finished=true;overlay.remove();resolve(value);};
+    forgot.addEventListener("click",()=>{forgotMode=!forgotMode;wrap.classList.toggle("hidden",forgotMode);password.required=!forgotMode;title.textContent=forgotMode?"🔑 Reset Chat Lock":"🔒 Open Locked Chat";submit.textContent=forgotMode?"Send Request":"Unlock Chat";forgot.textContent=forgotMode?"Back to password":"Forgot password?";error.textContent="";if(forgotMode)username.focus();else password.focus();});
+    panel.addEventListener("submit",event=>{event.preventDefault();if(!username.value.trim()){error.textContent="Enter the chat username.";username.focus();return;}if(!forgotMode&&!password.value){error.textContent="Enter your Chat Lock password.";password.focus();return;}finish({username:username.value.trim().replace(/^@/,""),password:password.value,forgot:forgotMode});});
+    panel.querySelector("[data-lock-cancel]").addEventListener("click",()=>finish(null));
+    overlay.addEventListener("click",event=>{if(event.target===overlay)finish(null);});
+    panel.addEventListener("keydown",event=>{if(event.key==="Escape"){event.preventDefault();finish(null);}});
+    username.focus();
+  });
 }
-async function relockChatIfNeeded(friendId){
+async function verifyChatLock(friendId,settings,password){
+  if(!settings?.lock_hash||!settings?.lock_salt||!password)return false;
+  return (await chatLockDigest(password,settings.lock_salt))===settings.lock_hash;
+}
+async function relockChatIfNeededasync function relockChatIfNeeded(friendId){
   const s=chatUserSettings.get(friendId);if(s?.lock_hash&&!s.is_locked){
     try{await saveChatSettings(friendId,{is_locked:true});}catch(e){console.warn("Could not re-lock chat on exit",e);}
   }
@@ -2132,29 +2150,36 @@ async function lockCurrentChat(){
     showMessage("Chat locked and hidden from the normal Chats list. Messages remain on the server.");
   }catch(e){showMessage(e.message||"Could not lock chat.");}
 }
-async function unlockLockedChatPrompt(){
+async function unlockLockedChatPrompt(targetFriendId=null){
   await refreshChatLockResetRequests().catch(error=>console.warn("Latest chat lock requests unavailable:",error));
-  const locked=currentFriends.filter(f=>chatUserSettings.get(f.id)?.is_locked);
-  if(!locked.length){showMessage("No locked chats.");return;}
-  const usernames=locked.map(f=>"@"+f.username).join(", ");
-  const username=prompt("Enter the exact username of the chat to unlock:\\n"+usernames);
-  if(username===null)return;
-  const friend=locked.find(f=>(f.username||"").toLowerCase()===username.replace(/^@/,"").trim().toLowerCase());
-  if(!friend){showMessage("No locked chat matches that username.");return;}
+  const locked=currentFriends.filter(friend=>chatUserSettings.get(friend.id)?.is_locked&&(!targetFriendId||friend.id===targetFriendId));
+  if(!locked.length){showMessage("No locked chats.");return null;}
+  const credentials=await requestLockedChatCredentials();if(!credentials)return null;
+  const friend=locked.find(item=>(item.username||"").toLowerCase()===credentials.username.toLowerCase());
+  if(!friend){showMessage("No locked chat matches that username.");return null;}
   const settings=chatUserSettings.get(friend.id);
-  const pending=chatLockResetRequests.find(r=>r.requester_id===currentUser.id&&r.friend_id===friend.id);
-  if(pending?.status==="approved"){
-    if(confirm("Your friend approved the reset. Remove the old lock and create a new password?")){
-      const {error}=await supabaseClient.from("chat_lock_reset_requests").delete().eq("id",pending.id);
-      if(error){showMessage(error.message);return;}
+  const existing=chatLockResetRequests.find(row=>row.requester_id===currentUser.id&&row.friend_id===friend.id);
+  if(credentials.forgot){
+    if(existing?.status==="approved"){
+      const {error}=await supabaseClient.from("chat_lock_reset_requests").delete().eq("id",existing.id);
+      if(error){showMessage(error.message||"Could not complete the approved reset.");return null;}
       await saveChatSettings(friend.id,{is_locked:false,lock_salt:null,lock_hash:null});
-      showMessage("Old lock removed. Open the chat and set a new lock when ready.");return;
+      showMessage("Reset approved. The old lock is cleared; you can open the chat and set a new lock.");
+      return friend.id;
     }
+    if(existing?.status==="pending"){showMessage("Your password-reset request is already waiting for your friend's approval.");return null;}
+    if(existing?.status==="denied"){
+      const {error}=await supabaseClient.from("chat_lock_reset_requests").delete().eq("id",existing.id);
+      if(error){showMessage(error.message||"Could not retry the request.");return null;}
+    }
+    const {data,error}=await supabaseClient.from("chat_lock_reset_requests").insert({requester_id:currentUser.id,friend_id:friend.id,status:"pending"}).select("id,requester_id,friend_id,status,created_at").single();
+    if(error){showMessage(error.message||"Could not send reset request.");return null;}
+    chatLockResetRequests.unshift(data);renderChatList();renderActiveChatLockResetRequests();
+    showMessage("Password-reset request sent. Your chat will remain locked until your friend allows it.");return null;
   }
-  if(pending?.status==="denied"){showMessage("Your friend denied the reset. The chat remains locked.");return;}
-  if(pending?.status==="pending"){showMessage("Your password-reset request is still waiting for your friend's approval.");return;}
-  const ok=await verifyChatLock(friend.id,settings);
-  if(ok){await saveChatSettings(friend.id,{is_locked:false});await openConversation(friend.id);}
+  const valid=await verifyChatLock(friend.id,settings,credentials.password);
+  if(!valid){showMessage("Username is correct, but the Chat Lock password is incorrect. Choose Forgot password if you need a reset request.");return null;}
+  await saveChatSettings(friend.id,{is_locked:false});return friend.id;
 }
 async function handleChatControl(action){
   const friendId=activeConversationFriendId;if(!currentUser||!friendId)return;
@@ -2191,22 +2216,20 @@ async function handleChatControl(action){
     }
   }catch(e){console.error("Chat control failed",e);showMessage(e.message||"Could not complete this action.");}
 }
-chatList?.addEventListener("click",async e=>{
+async function handleChatLockResetAction(e){
   const archiveToggle=e.target.closest("[data-toggle-archived]");
   if(archiveToggle){chatList.dataset.showArchived=chatList.dataset.showArchived==="true"?"false":"true";renderChatList();return;}
-  if(e.target.closest("[data-unlock-chat]")){await unlockLockedChatPrompt();return;}
-  const approve=e.target.closest("[data-lock-reset-approve]");
-  const deny=e.target.closest("[data-lock-reset-deny]");
-  if(approve||deny){
-    const id=(approve||deny).dataset.lockResetApprove||(deny?.dataset.lockResetDeny);
-    const status=approve?"approved":"denied";
-    const {error}=await supabaseClient.from("chat_lock_reset_requests").update({status,resolved_at:new Date().toISOString()}).eq("id",id).eq("friend_id",currentUser.id);
-    if(error)showMessage(error.message);else{showMessage(status==="approved"?"Password reset allowed.":"Password reset denied.");await refreshChatLockResetRequests();}
-    return;
-  }
-});
+  if(e.target.closest("[data-unlock-chat]")){const friendId=await unlockLockedChatPrompt();if(friendId)await openConversation(friendId);return;}
+  const approve=e.target.closest("[data-lock-reset-approve]"),deny=e.target.closest("[data-lock-reset-deny]");
+  if(!approve&&!deny)return;
+  const id=(approve||deny).dataset.lockResetApprove||(deny?.dataset.lockResetDeny),status=approve?"approved":"denied";
+  const {error}=await supabaseClient.from("chat_lock_reset_requests").update({status,resolved_at:new Date().toISOString()}).eq("id",id).eq("friend_id",currentUser.id);
+  if(error)showMessage(error.message);else{showMessage(status==="approved"?"Password reset allowed.":"Password reset denied.");await refreshChatLockResetRequests();}
+}
+chatList?.addEventListener("click",handleChatLockResetAction);
+$("message-area")?.addEventListener("click",handleChatLockResetAction);
 
-async function loadMessages(friendId) {
+async function loadMessages(friendId)async function loadMessages(friendId) {
   const messageArea = $("message-area");
   if (!currentUser || !friendId || !messageArea) return;
   const requestToken = ++messageLoadToken;
@@ -2382,6 +2405,7 @@ function renderMessages(messages) {
   updatePinnedMessageBanner(messages);
   if (!messages.length) {
     messageArea.innerHTML = '<div class="empty-conversation"><h3>Your conversations start here</h3><p>Send the first message to this friend.</p></div>';
+    renderActiveChatLockResetRequests();
     return;
   }
   messageArea.querySelector(".empty-conversation")?.remove();
@@ -2453,6 +2477,7 @@ function renderMessages(messages) {
   if (addedMessages.length) {
     hydrateMessageExtras(addedMessages).catch(error => console.warn("New message media could not be loaded:", error));
   }
+  renderActiveChatLockResetRequests();
 }
 
 async function hydrateMessageExtras(messages) {
