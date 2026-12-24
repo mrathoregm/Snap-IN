@@ -1706,11 +1706,20 @@ function renderChatList() {
   const empty = !friendsMarkup ? `<div class="empty-chat-list"><strong>${showArchived?"No archived chats":"No chats to show"}</strong><p>${showArchived?"Archived conversations will appear here.":"Add a friend to start a conversation."}</p></div>` : "";
   chatList.innerHTML = toolsMarkup + lockRequestMarkup + requestMarkup + (showArchived ? "" : "") + friendsMarkup + empty;
 }
+async function closeActiveChatAndRelock(){
+  const friendId=activeConversationFriendId;
+  if(!friendId)return;
+  await relockChatIfNeeded(friendId);
+  activeConversationFriendId=null;activeMessages=[];pendingReplyTo=null;
+  conversationView?.classList.remove("active");
+  document.querySelector(".messenger-app")?.classList.remove("chat-open");
+  if(welcomePanel)welcomePanel.style.display="";
+}
 document.addEventListener("click", event => {
-  if (event.target.closest("[data-tab]") && activeConversationFriendId) relockChatIfNeeded(activeConversationFriendId);
+  if (event.target.closest("[data-tab]") && activeConversationFriendId) closeActiveChatAndRelock();
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden" && activeConversationFriendId) relockChatIfNeeded(activeConversationFriendId);
+  if (document.visibilityState === "hidden" && activeConversationFriendId) closeActiveChatAndRelock();
 });
 chatList?.addEventListener("click", handleFriendSearchResultClick);
 chatList?.addEventListener("click", event => {
@@ -3642,7 +3651,7 @@ async function loadNotifications() {
     );
   }
 
-  notificationsContainer.innerHTML = data.map(item => `
+  notificationsContainer.innerHTML = visibleNotifications.map(item => `
     <div class="notification-card">
       <strong>${escapeHTML(
         senderMap[item.sender_id] ||
