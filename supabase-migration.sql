@@ -842,3 +842,77 @@ create index if not exists message_reactions_user_id_idx
   on public.message_reactions(user_id);
 create index if not exists messages_reply_to_id_idx
   on public.messages(reply_to_id);
+
+
+-- Private 24-hour Stories
+create table if not exists public.snapin_stories (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  media_type text not null check (media_type in ('image','video','text')),
+  media_path text,
+  content text,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '24 hours'),
+  constraint snapin_stories_payload_check check (
+    (media_type='text' and media_path is null and content is not null and length(btrim(content)) between 1 and 700)
+    or (media_type in ('image','video') and media_path is not null and content is not null and length(content)<=700)
+  ),
+  constraint snapin_stories_path_owner_check check (media_path is null or media_path like user_id::text || '/%')
+);
+create index if not exists snapin_stories_expiry_idx on public.snapin_stories(expires_at desc);
+create index if not exists snapin_stories_user_expiry_idx on public.snapin_stories(user_id,expires_at desc);
+
+create or replace function public.snapin_set_story_expiry()
+returns trigger language plpgsql set search_path=''
+as $$ begin new.created_at:=now(); new.expires_at:=now()+interval '24 hours'; return new; end; $$;
+drop trigger if exists snapin_stories_set_expiry on public.snapin_stories;
+create trigger snapin_stories_set_expiry before insert on public.snapin_stories
+for each row execute function public.snapin_set_story_expiry();
+
+alter table public.snapin_stories enable row level security;
+grant select,insert,delete on public.snapin_stories to authenticated;
+drop policy if exists snapin_stories_select_circle on public.snapin_stories;
+drop policy if exists snapin_stories_insert_own on public.snapin_stories;
+drop policy if exists snapin_stories_delete_own on public.snapin_stories;
+create policy snapin_stories_select_circle on public.snapin_stories for select to authenticated using (
+ user_id=(select auth.uid()) or (
+  expires_at>now() and exists(select 1 from public.friend_requests fr where fr.status='accepted' and
+   ((fr.sender_id=snapin_stories.user_id and fr.receiver_id=(select auth.uid())) or
+    (fr.receiver_id=snapin_stories.user_id and fr.sender_id=(select auth.uid()))))
+  and not exists(select 1 from public.chat_blocks b where
+   (b.blocker_id=(select auth.uid()) and b.blocked_id=snapin_stories.user_id) or
+   (b.blocked_id=(select auth.uid()) and b.blocker_id=snapin_stories.user_id))
+ ));
+create policy snapin_stories_insert_own on public.snapin_stories for insert to authenticated with check (
+ user_id=(select auth.uid()) and
+ ((media_type='text' and media_path is null) or
+  (media_type in ('image','video') and media_path like (select auth.uid())::text || '/%'))
+);
+create policy snapin_stories_delete_own on public.snapin_stories for delete to authenticated using(user_id=(select auth.uid()));
+
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values('snapin-stories','snapin-stories',false,31457280,array['image/jpeg','image/png','image/webp','video/mp4','video/webm'])
+on conflict(id) do update set public=false,file_size_limit=excluded.file_size_limit,allowed_mime_types=excluded.allowed_mime_types;
+drop policy if exists snapin_stories_media_insert on storage.objects;
+drop policy if exists snapin_stories_media_select on storage.objects;
+drop policy if exists snapin_stories_media_delete on storage.objects;
+create policy snapin_stories_media_insert on storage.objects for insert to authenticated with check (
+ bucket_id='snapin-stories' and (storage.foldername(name))[1]=(select auth.uid())::text
+);
+create policy snapin_stories_media_select on storage.objects for select to authenticated using (
+ bucket_id='snapin-stories' and exists(select 1 from public.snapin_stories s where s.media_path=objects.name and (
+  s.user_id=(select auth.uid()) or (
+   s.expires_at>now() and exists(select 1 from public.friend_requests fr where fr.status='accepted' and
+    ((fr.sender_id=s.user_id and fr.receiver_id=(select auth.uid())) or
+     (fr.receiver_id=s.user_id and fr.sender_id=(select auth.uid()))))
+   and not exists(select 1 from public.chat_blocks b where
+    (b.blocker_id=(select auth.uid()) and b.blocked_id=s.user_id) or
+    (b.blocked_id=(select auth.uid()) and b.blocker_id=s.user_id))
+  )
+ ))
+);
+create policy snapin_stories_media_delete on storage.objects for delete to authenticated using (
+ bucket_id='snapin-stories' and (storage.foldername(name))[1]=(select auth.uid())::text
+);
+do $$ begin alter publication supabase_realtime add table public.snapin_stories;
+exception when duplicate_object then null; when undefined_object then null; end $$;
