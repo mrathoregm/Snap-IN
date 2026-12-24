@@ -1,4 +1,4 @@
-const CACHE_NAME = "snapin-shell-2026-12-24-28";
+const CACHE_NAME = "snapin-shell-2026-12-24-29";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
@@ -62,8 +62,8 @@ self.addEventListener("push", event => {
   const title = payload.title || "Snap IN";
   const options = {
     body: payload.body || "You have a new notification.",
-    icon: payload.icon || "./snapin-logo.png?v=2026122428",
-    badge: payload.badge || "./snapin-logo.png?v=2026122428",
+    icon: payload.icon || "./snapin-logo.png?v=2026122429",
+    badge: payload.badge || "./snapin-logo.png?v=2026122429",
     tag: payload.tag || "snapin-push-" + (payload.notificationId || Date.now()),
     renotify: Boolean(payload.renotify),
     data: { url: payload.url || "./index.html", notificationId: payload.notificationId || null },
