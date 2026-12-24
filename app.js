@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.36";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.37";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.36", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.37", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1913,16 +1913,16 @@ function isSingleEmojiSticker(content) {
   const value = String(content || "").trim();
   if (!value) return false;
   const emojiMarks = /[\uFE0E\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/gu;
-  const isEmojiBase = /[\p{Extended_Pictographic}\p{Regional_Indicator}]/u;
+  const emojiBase = /^[\p{Extended_Pictographic}\p{Regional_Indicator}]$/u;
   try {
     const graphemes = "Segmenter" in Intl
       ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)].map(part => part.segment)
       : null;
     if (graphemes && graphemes.length !== 1) return false;
-    if (!graphemes && [...value].length > 8) return false;
-    if (!isEmojiBase.test(value)) return false;
-    const remaining = value.replace(emojiMarks, "");
-    return remaining.length === 0 || (/^[0-9#*]$/u.test(remaining) && value.includes("\u20E3"));
+    const remaining = [...value.replace(emojiMarks, "")];
+    if (remaining.length === 0) return false;
+    if (remaining.every(character => emojiBase.test(character))) return true;
+    return remaining.length === 1 && /^[0-9#*]$/u.test(remaining[0]) && value.includes("\u20E3");
   } catch {
     return false;
   }
