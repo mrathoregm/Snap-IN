@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.19";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.20";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.19", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.20", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1776,7 +1776,7 @@ async function loadFriends() {
   currentFriends = (profiles || []).map(profile => {
     const presence = presenceMap.get(profile.id);
     const lastSeen = presence?.last_seen_at || profile.last_seen_at || null;
-    const isOnline = presenceUserIds.has(profile.id);
+    const isOnline = presenceUserIds.has(profile.id) || hasFreshOnlineHeartbeat(presence?.is_online, lastSeen);
     return { ...profile, is_online: isOnline, last_seen_at: lastSeen };
   });
   chatUserSettings = new Map((settingRows || []).map(row => [row.friend_id, row]));
@@ -1876,7 +1876,7 @@ function renderChatList() {
     const lastMessage = latestChatMessages.get(friend.id);
     const preview = lastMessage ? (lastMessage.sender_id === currentUser?.id ? "You: " : "") + (lastMessage.content || (lastMessage.audio_url ? "🎤 Voice message" : "📎 Attachment")) : "Tap to start chatting";
     const time = lastMessage?.created_at ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "New chat";
-    const online = presenceUserIds.has(friend.id);
+    const online = isFriendOnline(friend);
     const statusMarkup = online ? '<small class="chat-presence-label is-online"><span class="presence-check">✓</span>Online</small>' : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
     const tags=[settings.is_pinned?"📌 Pinned":"",settings.is_muted?"🔕 Muted":"",chatBlockRelations.has(friend.id)?"⛔ Blocked":"",settings.is_unread?"● Unread":""].filter(Boolean).join(" · ");
     return `<div class="chat-item ${settings.is_unread?"chat-item-unread":""}" data-chat-user-id="${escapeHTML(friend.id)}">
@@ -3531,6 +3531,19 @@ $("message-area")?.addEventListener("click", async event => {
   }
 });
 
+function hasFreshOnlineHeartbeat(isOnline, lastSeenAt) {
+  if (!isOnline || !lastSeenAt) return false;
+  const timestamp = Date.parse(lastSeenAt);
+  const age = Date.now() - timestamp;
+  // The heartbeat runs every 45 seconds. Allow a little network/background margin,
+  // then treat a crashed or closed client as offline instead of leaving it online.
+  return Number.isFinite(timestamp) && age >= -30000 && age <= 120000;
+}
+
+function isFriendOnline(friend) {
+  return !!friend && (presenceUserIds.has(friend.id) || hasFreshOnlineHeartbeat(friend.is_online, friend.last_seen_at));
+}
+
 function formatLastSeen(value) {
   if (!value) return "Last seen unavailable";
   const date = new Date(value);
@@ -3547,7 +3560,7 @@ function updateConversationStatus(typing = typingFriendIsTyping) {
   const friend = currentFriends.find(item => item.id === activeConversationFriendId);
   if (typing) {
     status.textContent = "typing…";
-  } else if (presenceUserIds.has(activeConversationFriendId)) {
+  } else if (isFriendOnline(friend)) {
     status.innerHTML = '<span class="presence-check">✓</span><span class="presence-online-text">Online</span>';
     status.classList.add("is-online");
   } else {
@@ -3613,8 +3626,8 @@ async function startPresenceTracking() {
     for (const row of data || []) {
       const friend = currentFriends.find(item => item.id === row.id);
       if (!friend) continue;
-      const online = presenceUserIds.has(row.id);
       const lastSeen = row.last_seen_at || friend.last_seen_at || null;
+      const online = presenceUserIds.has(row.id) || hasFreshOnlineHeartbeat(row.is_online, lastSeen);
       if (friend.is_online !== online || friend.last_seen_at !== lastSeen) changed = true;
       friend.is_online = online;
       friend.last_seen_at = lastSeen;
@@ -3642,8 +3655,7 @@ async function startPresenceTracking() {
       else presenceUserIds.delete(targetId);
       const friend = currentFriends.find(item => item.id === targetId);
       if (friend) {
-        if (friend.is_online && !isOnline) friend.last_seen_at = new Date().toISOString();
-        friend.is_online = isOnline;
+        friend.is_online = isOnline || hasFreshOnlineHeartbeat(friend.is_online, friend.last_seen_at);
       }
       renderChatList();
       updateConversationStatus();
