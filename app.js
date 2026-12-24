@@ -2075,14 +2075,16 @@ async function hydrateMessageExtras(messages) {
           mediaUrl = data?.signedUrl;
         }
         if (element.isConnected && mediaUrl) element.src = mediaUrl;
-        const sizeLabel = row.querySelector("[data-media-size-for]");
-        if (sizeLabel && mediaUrl) {
-          try {
-            const head = await fetch(mediaUrl, { method: "HEAD" });
-            const bytes = Number(head.headers.get("content-length"));
-            if (head.ok && bytes > 0) sizeLabel.textContent = formatMediaBytes(bytes);
-            else sizeLabel.textContent = "Download";
-          } catch { sizeLabel.textContent = "Download"; }
+        if (field === "image_url") {
+          const sizeLabel = row.querySelector("[data-media-size-for]");
+          if (sizeLabel && mediaUrl) {
+            try {
+              const head = await fetch(mediaUrl, { method: "HEAD" });
+              const bytes = Number(head.headers.get("content-length"));
+              if (head.ok && bytes > 0) sizeLabel.textContent = formatMediaBytes(bytes);
+              else sizeLabel.textContent = "Download";
+            } catch { sizeLabel.textContent = "Download"; }
+          }
         }
       };
       mediaJobs.push(loadMedia());
