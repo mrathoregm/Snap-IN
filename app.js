@@ -301,6 +301,39 @@ function escapeHTML(value = "") {
     "'": "&#39;"
   })[char]);
 }
+function linkifyPhoneText(value = "") {
+  return String(value).replace(/(\+?\d[\d\s().-]{6,}\d)/g, (match) => {
+    const digits = match.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15 ||
+        /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(match.trim()) ||
+        /^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(match.trim())) {
+      return escapeHTML(match);
+    }
+    return '<a class="message-phone-link" href="tel:' + digits + '">' + escapeHTML(match) + '</a>';
+  });
+}
+
+function linkifyMessageText(value = "") {
+  const source = String(value || "");
+  const urlPattern = /(?:https?:\/\/|www\.)[^\s]+/gi;
+  let output = "", cursor = 0, match;
+  while ((match = urlPattern.exec(source))) {
+    output += linkifyPhoneText(source.slice(cursor, match.index));
+    let raw = match[0], trailing = "";
+    while (/[.,!?;:)\]}]$/.test(raw)) {
+      trailing = raw.slice(-1) + trailing;
+      raw = raw.slice(0, -1);
+    }
+    if (raw) {
+      const href = /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
+      output += '<a class="message-link" href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(raw) + '</a>';
+    }
+    output += escapeHTML(trailing);
+    cursor = match.index + match[0].length;
+  }
+  output += linkifyPhoneText(source.slice(cursor));
+  return output.replace(/\r?\n/g, "<br>");
+}
 
 function getUsername(user) {
   return (
@@ -2183,7 +2216,7 @@ function messageRowMarkup(message, messageMap) {
       <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
-        ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
+        ${message.content ? `<p>${linkifyMessageText(message.content)}</p>` : ""}
         ${mediaHTML}
         ${audioHTML}
         ${privacyHTML}
@@ -2505,6 +2538,23 @@ async function performMessageAction(action) {
     showMessage(error.message || "Could not complete this message action.");
   }
 }
+
+
+$("paste-message-btn")?.addEventListener("click", async () => {
+  const input = $("message-input");
+  if (!input) return;
+  try {
+    const pasted = await navigator.clipboard.readText();
+    if (!pasted) { showMessage("Clipboard is empty."); return; }
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.setRangeText(pasted, start, end, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  } catch (error) {
+    showMessage("Clipboard access was not allowed. Long-press the message box and choose Paste.");
+  }
+});
 
 $("message-area")?.addEventListener("contextmenu", event => {
   const row = event.target.closest(".message-row[data-message-id]");
