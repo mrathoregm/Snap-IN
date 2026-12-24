@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.23";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.24";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.23", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.24", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -3122,7 +3122,7 @@ async function publishSnapinTextStory(){
  const {error}=await supabaseClient.from("snapin_stories").insert({user_id:currentUser.id,media_type:"text",media_path:null,content});if(error)return showMessage(error.message||"Could not publish status.");showMessage("Your 24-hour status is live.");await loadSnapinStories();
 }
 async function publishSnapinMediaStory(file){
- if(!currentUser||!file)return;const allowed=["image/jpeg","image/png","image/webp"];if(!allowed.includes(file.type))return showMessage("Choose JPG, PNG, WEBP, MP4 or WEBM.");if(file.size>30*1024*1024)return showMessage("Status media must be 30 MB or smaller.");
+ if(!currentUser||!file)return;const allowed=["image/jpeg","image/png","image/webp"];if(!allowed.includes(file.type))return showMessage("Choose a JPG, PNG or WEBP photo.");if(file.size>30*1024*1024)return showMessage("Status media must be 30 MB or smaller.");
  const caption=(prompt("Add a caption (optional):")||"").trim().slice(0,700),ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"}[file.type],id=crypto.randomUUID(),path=`${currentUser.id}/${id}.${ext}`;
  try{showMessage("Uploading your status…");const {error:up}=await supabaseClient.storage.from("snapin-stories").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;
  const {error:ins}=await supabaseClient.from("snapin_stories").insert({id,user_id:currentUser.id,media_type:file.type.startsWith("video/")?"video":"image",media_path:path,content:caption});if(ins){await supabaseClient.storage.from("snapin-stories").remove([path]);throw ins;}showMessage("Your 24-hour status is live.");await loadSnapinStories();
@@ -3135,10 +3135,12 @@ async function loadSnapinStories(){
   const paths=(expired||[]).map(x=>x.media_path).filter(Boolean);if(paths.length){const {error:e}=await supabaseClient.storage.from("snapin-stories").remove(paths);if(e)console.warn("Expired story media cleanup:",e.message);}
   if(expired?.length){const {error:e}=await supabaseClient.from("snapin_stories").delete().eq("user_id",currentUser.id).in("id",expired.map(x=>x.id));if(e)throw e;}
   const {data:stories,error}=await supabaseClient.from("snapin_stories").select("id,user_id,media_type,media_path,content,created_at,expires_at").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:true}).limit(150);if(error)throw error;
-  const ids=[...new Set((stories||[]).map(s=>s.user_id))];let profiles=[];
+  const acceptedFriendIds=new Set((currentFriends||[]).map(friend=>friend.id).filter(Boolean));
+  const circleStories=(stories||[]).filter(story=>story.user_id===currentUser.id||acceptedFriendIds.has(story.user_id));
+  const ids=[...new Set(circleStories.map(s=>s.user_id))];let profiles=[];
   if(ids.length){const {data,error:e}=await supabaseClient.from("public_profiles").select("id,username,display_name,first_name,last_name,profile_picture_url").in("id",ids);if(e)throw e;profiles=data||[];}
   const pmap=new Map(profiles.map(p=>[p.id,{name:getDisplayName(p,"Friend"),avatar:p.profile_picture_url||""}]));snapinStoryGroups=new Map();
-  (stories||[]).forEach(s=>{if(!snapinStoryGroups.has(s.user_id)){const p=pmap.get(s.user_id)||{name:"Friend",avatar:""};snapinStoryGroups.set(s.user_id,{userId:s.user_id,name:s.user_id===currentUser.id?"Your status":p.name,avatar:p.avatar,stories:[]});}snapinStoryGroups.get(s.user_id).stories.push(s);});
+  circleStories.forEach(s=>{if(!snapinStoryGroups.has(s.user_id)){const p=pmap.get(s.user_id)||{name:"Friend",avatar:""};snapinStoryGroups.set(s.user_id,{userId:s.user_id,name:s.user_id===currentUser.id?"Your status":p.name,avatar:p.avatar,stories:[]});}snapinStoryGroups.get(s.user_id).stories.push(s);});
   const mine=snapinStoryGroups.get(currentUser.id),latest=mine?.stories.at(-1);let myUrl="";
   if(latest?.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(latest.media_path,600);myUrl=data?.signedUrl||"";}
   const avatar=currentProfile?.profile_picture_url||"";
@@ -3149,16 +3151,22 @@ async function loadSnapinStories(){
   const friends=[...snapinStoryGroups.values()].filter(g=>g.userId!==currentUser.id).sort((a,b)=>new Date(b.stories.at(-1).created_at)-new Date(a.stories.at(-1).created_at));
   const cards=await Promise.all(friends.map(async g=>{const s=g.stories.at(-1);let cover="";if(s.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,600);cover=data?.signedUrl||"";}return `<button class="snapin-friend-story" data-story-open="${g.userId}"><span class="snapin-friend-story-ring"><span class="snapin-friend-story-avatar">${cover?`<img src="${snapinEscape(cover)}" alt="">`:snapinInitial(g.name)}</span></span><strong>${snapinEscape(g.name)}</strong><small>${g.stories.length} update${g.stories.length===1?"":"s"}</small></button>`;}));
   panel.querySelector("#snapin-friend-stories").innerHTML=cards.join("")||'<div class="snapin-status-empty"><span class="snapin-status-empty-icon">✧</span><strong>No new statuses</strong><p>When your private friends share a moment, it will appear here.</p></div>';
-  panel.querySelector("#snapin-story-count").textContent=String((stories||[]).length);
+  
  }catch(e){console.error("Stories failed:",e);const list=panel.querySelector("#snapin-friend-stories");if(list)list.innerHTML=`<div class="snapin-status-error">${snapinEscape(e.message||"Could not load statuses.")}</div>`;}
 }
 async function openUpdatesPanel(){
  const panel=$("updates-panel");if(!panel||!currentUser)return;
- panel.innerHTML=`<section class="snapin-status-home" aria-label="Private 24-hour status">
- <header class="snapin-status-heading"><span class="snapin-status-eyebrow">YOUR PRIVATE CIRCLE</span><h2>Moments that last 24 hours.</h2><p>Only you and your accepted friends can see these updates. No public feed. No likes or followers.</p><div class="snapin-status-heading-meta"><span>◷ 24-hour expiry</span><span>🔒 Private circle</span></div></header>
- <section class="snapin-my-status-panel"><div class="snapin-my-status-left" id="snapin-my-status-button"><div class="snapin-status-avatar">＋</div></div><div class="snapin-my-status-info"><strong>My status</strong><span id="snapin-my-status-label">Share your first moment</span></div><div class="snapin-status-create-actions"><button type="button" data-story-action="photo">＋ Photo</button><button type="button" data-story-action="text">＋ Text</button></div></section>
- <div class="snapin-status-section-title"><strong>Recent updates</strong><span><b id="snapin-story-count">0</b> active</span></div><div class="snapin-friend-stories" id="snapin-friend-stories"><div class="snapin-status-loading">Loading your private circle…</div></div>
- <input id="snapin-story-file" type="file" accept="image/jpeg,image/png,image/webp" hidden><p class="snapin-status-footnote">Stories expire after 24 hours. You can delete your own status anytime.</p></section>`;
+ panel.innerHTML=`<section class="snapin-status-home" aria-label="Private status updates">
+ <header class="snapin-updates-title"><h2>Updates</h2><span>🔒 Friends only</span></header>
+ <section class="snapin-my-status-panel">
+  <div class="snapin-my-status-left" id="snapin-my-status-button"><div class="snapin-status-avatar">＋</div></div>
+  <div class="snapin-my-status-info"><strong>My status</strong><span id="snapin-my-status-label">Tap + to add a status</span></div>
+  <div class="snapin-status-create-actions"><button type="button" data-story-action="photo" aria-label="Add photo status">＋</button><button type="button" data-story-action="text" aria-label="Add text status">T</button></div>
+ </section>
+ <div class="snapin-status-section-title"><strong>Recent updates</strong></div>
+ <div class="snapin-friend-stories" id="snapin-friend-stories"><div class="snapin-status-loading">Loading updates…</div></div>
+ <input id="snapin-story-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
+ </section>`;
  panel.onclick=async e=>{const action=e.target.closest("[data-story-action]")?.dataset.storyAction;if(action==="photo")panel.querySelector("#snapin-story-file")?.click();if(action==="text")await publishSnapinTextStory();const open=e.target.closest("[data-story-open]");if(open)await showSnapinStory(open.dataset.storyOpen,0);};
  panel.onchange=async e=>{if(e.target.id!=="snapin-story-file")return;const file=e.target.files?.[0];if(file)await publishSnapinMediaStory(file);e.target.value="";};
  await loadSnapinStories();
