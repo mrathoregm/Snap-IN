@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.22";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.23";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.20", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.23", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -3082,41 +3082,86 @@ $("chat-search")?.addEventListener("input", event => {
   });
 });
 
-async function openUpdatesPanel() {
-  const panel = $("updates-panel");
-  if (!panel || !currentUser) return;
-
-  // Updates is reserved for private 24-hour status stories.
-  // Public-feed posts are intentionally not rendered in Snap IN.
-  panel.innerHTML = `
-    <section class="snapin-status-home" aria-label="Private status updates">
-      <header class="snapin-status-heading">
-        <div>
-          <span class="snapin-status-eyebrow">YOUR PRIVATE CIRCLE</span>
-          <h2>Stories &amp; Status</h2>
-          <p>Share a moment with your circle. Status updates are designed to disappear after 24 hours.</p>
-        </div>
-        <span class="snapin-status-clock" aria-hidden="true">◷</span>
-      </header>
-      <div class="snapin-my-status-card">
-        <div class="snapin-status-avatar">＋</div>
-        <div class="snapin-status-copy">
-          <strong>My status</strong>
-          <span>Share a photo or a moment for 24 hours</span>
-        </div>
-        <span class="snapin-status-add" aria-hidden="true">＋</span>
-      </div>
-      <div class="snapin-status-section-title">
-        <strong>Recent updates</strong>
-        <span>Visible to your private circle</span>
-      </div>
-      <div class="snapin-status-empty">
-        <div class="snapin-status-empty-art">◌</div>
-        <strong>Your circle is quiet for now</strong>
-        <p>When your friends share a status, it will appear here.</p>
-      </div>
-    </section>
-  `;
+let snapinStoryGroups = new Map();
+let snapinStoryViewerState = null;
+let snapinStoryTimer = null;
+let snapinStoryViewer = null;
+function snapinEscape(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function snapinInitial(v){const s=String(v||"U").trim();return snapinEscape((s.match(/[A-Za-z0-9]/)?.[0]||s[0]||"U").toUpperCase());}
+function ensureSnapinStoryViewer(){
+ if(snapinStoryViewer)return snapinStoryViewer;
+ const v=document.createElement("div");v.id="snapin-story-viewer";v.className="snapin-story-viewer hidden";
+ v.innerHTML=\`<div class="snapin-story-stage" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="snapin-story-progress" id="snapin-story-progress"></div><header class="snapin-story-viewer-head"><div class="snapin-story-viewer-user" id="snapin-story-viewer-user"></div><button type="button" class="snapin-story-close" data-story-viewer-action="close">×</button></header><button type="button" class="snapin-story-nav prev" data-story-viewer-action="prev">‹</button><div class="snapin-story-media" id="snapin-story-media"></div><button type="button" class="snapin-story-nav next" data-story-viewer-action="next">›</button><footer class="snapin-story-viewer-foot"><p id="snapin-story-viewer-caption"></p><button type="button" class="snapin-story-delete hidden" data-story-viewer-action="delete">Delete my status</button></footer></div>\`;
+ document.body.appendChild(v);snapinStoryViewer=v;
+ v.addEventListener("click",async e=>{const act=e.target.closest("[data-story-viewer-action]")?.dataset.storyViewerAction;if(!act){if(e.target===v)closeSnapinStoryViewer();return;}if(act==="close")closeSnapinStoryViewer();if(act==="next")await stepSnapinStory(1);if(act==="prev")await stepSnapinStory(-1);if(act==="delete")await deleteCurrentSnapinStory();});
+ return v;
+}
+function closeSnapinStoryViewer(){if(snapinStoryTimer)clearTimeout(snapinStoryTimer);snapinStoryTimer=null;snapinStoryViewer?.querySelector("video")?.pause();snapinStoryViewer?.classList.add("hidden");snapinStoryViewerState=null;}
+async function stepSnapinStory(d){if(!snapinStoryViewerState)return;if(snapinStoryTimer)clearTimeout(snapinStoryTimer);const {userId,index}=snapinStoryViewerState;const g=snapinStoryGroups.get(userId);if(!g||index+d<0||index+d>=g.stories.length)return closeSnapinStoryViewer();await showSnapinStory(userId,index+d);}
+async function showSnapinStory(userId,index){
+ const g=snapinStoryGroups.get(userId),s=g?.stories[index];if(!s)return closeSnapinStoryViewer();
+ const v=ensureSnapinStoryViewer();snapinStoryViewerState={userId,index,storyId:s.id};v.classList.remove("hidden");
+ $("snapin-story-viewer-user").textContent=(g.name||"Friend")+" · "+new Date(s.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+ $("snapin-story-viewer-caption").textContent=s.media_type==="text"?"":(s.content||"");
+ $("snapin-story-progress").innerHTML=g.stories.map((_,i)=>\`<span class="\${i<index?"done":i===index?"current":""}"><i></i></span>\`).join("");
+ v.querySelector('[data-story-viewer-action="delete"]').classList.toggle("hidden",s.user_id!==currentUser?.id);
+ const media=$("snapin-story-media");media.innerHTML='<div class="snapin-story-loading">Loading status…</div>';
+ if(s.media_type==="text")media.innerHTML=\`<div class="snapin-story-text-card"><span>SNAP IN · 24 HOURS</span><p>\${snapinEscape(s.content)}</p></div>\`;
+ else{const {data,error}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,900);if(error)media.innerHTML='<div class="snapin-story-loading">Status unavailable.</div>';else if(s.media_type==="video"){media.innerHTML=\`<video src="\${snapinEscape(data.signedUrl)}" autoplay muted playsinline controls></video>\`;media.querySelector("video")?.addEventListener("ended",()=>stepSnapinStory(1),{once:true});}else media.innerHTML=\`<img src="\${snapinEscape(data.signedUrl)}" alt="Status photo">\`;}
+ if(snapinStoryTimer)clearTimeout(snapinStoryTimer);const duration=s.media_type==="video"?15000:6000;const bar=$("snapin-story-progress")?.querySelector(".current i");if(bar){bar.style.transitionDuration=duration+"ms";requestAnimationFrame(()=>bar.style.width="100%");}snapinStoryTimer=setTimeout(()=>stepSnapinStory(1),duration);
+}
+async function deleteCurrentSnapinStory(){
+ if(!snapinStoryViewerState||!currentUser)return;const g=snapinStoryGroups.get(snapinStoryViewerState.userId),s=g?.stories[snapinStoryViewerState.index];if(!s||s.user_id!==currentUser.id)return;
+ if(!confirm("Delete this status for everyone in your private circle?"))return;
+ if(s.media_path){const {error:e}=await supabaseClient.storage.from("snapin-stories").remove([s.media_path]);if(e)return showMessage(e.message||"Could not delete media.");}
+ const {error}=await supabaseClient.from("snapin_stories").delete().eq("id",s.id).eq("user_id",currentUser.id);if(error)return showMessage(error.message||"Could not delete status.");
+ showMessage("Status deleted.");closeSnapinStoryViewer();await loadSnapinStories();const mine=snapinStoryGroups.get(currentUser.id);if(mine?.stories.length)await showSnapinStory(currentUser.id,Math.min(snapinStoryViewerState?.index||0,mine.stories.length-1));
+}
+async function publishSnapinTextStory(){
+ if(!currentUser)return;const raw=prompt("Write a status for your private circle (up to 700 characters):");if(raw===null)return;const content=raw.trim();if(!content)return showMessage("Write something before publishing.");if(content.length>700)return showMessage("Status must be 700 characters or less.");
+ const {error}=await supabaseClient.from("snapin_stories").insert({user_id:currentUser.id,media_type:"text",media_path:null,content});if(error)return showMessage(error.message||"Could not publish status.");showMessage("Your 24-hour status is live.");await loadSnapinStories();
+}
+async function publishSnapinMediaStory(file){
+ if(!currentUser||!file)return;const allowed=["image/jpeg","image/png","image/webp","video/mp4","video/webm"];if(!allowed.includes(file.type))return showMessage("Choose JPG, PNG, WEBP, MP4 or WEBM.");if(file.size>30*1024*1024)return showMessage("Status media must be 30 MB or smaller.");
+ const caption=(prompt("Add a caption (optional):")||"").trim().slice(0,700),ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"}[file.type],id=crypto.randomUUID(),path=\`\${currentUser.id}/\${id}.\${ext}\`;
+ try{showMessage("Uploading your status…");const {error:up}=await supabaseClient.storage.from("snapin-stories").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;
+ const {error:ins}=await supabaseClient.from("snapin_stories").insert({id,user_id:currentUser.id,media_type:file.type.startsWith("video/")?"video":"image",media_path:path,content:caption});if(ins){await supabaseClient.storage.from("snapin-stories").remove([path]);throw ins;}showMessage("Your 24-hour status is live.");await loadSnapinStories();
+ }catch(e){showMessage(e.message||"Could not upload status.");}
+}
+async function loadSnapinStories(){
+ const panel=$("updates-panel");if(!panel||!currentUser)return;const now=new Date().toISOString();
+ try{
+  const {data:expired,error:ee}=await supabaseClient.from("snapin_stories").select("id,media_path").eq("user_id",currentUser.id).lt("expires_at",now).limit(100);if(ee)throw ee;
+  const paths=(expired||[]).map(x=>x.media_path).filter(Boolean);if(paths.length){const {error:e}=await supabaseClient.storage.from("snapin-stories").remove(paths);if(e)console.warn("Expired story media cleanup:",e.message);}
+  if(expired?.length){const {error:e}=await supabaseClient.from("snapin_stories").delete().eq("user_id",currentUser.id).in("id",expired.map(x=>x.id));if(e)throw e;}
+  const {data:stories,error}=await supabaseClient.from("snapin_stories").select("id,user_id,media_type,media_path,content,created_at,expires_at").gt("expires_at",new Date().toISOString()).order("created_at",{ascending:true}).limit(150);if(error)throw error;
+  const ids=[...new Set((stories||[]).map(s=>s.user_id))];let profiles=[];
+  if(ids.length){const {data,error:e}=await supabaseClient.from("public_profiles").select("id,username,display_name,first_name,last_name,profile_picture_url").in("id",ids);if(e)throw e;profiles=data||[];}
+  const pmap=new Map(profiles.map(p=>[p.id,{name:getDisplayName(p,"Friend"),avatar:p.profile_picture_url||""}]));snapinStoryGroups=new Map();
+  (stories||[]).forEach(s=>{if(!snapinStoryGroups.has(s.user_id)){const p=pmap.get(s.user_id)||{name:"Friend",avatar:""};snapinStoryGroups.set(s.user_id,{userId:s.user_id,name:s.user_id===currentUser.id?"Your status":p.name,avatar:p.avatar,stories:[]});}snapinStoryGroups.get(s.user_id).stories.push(s);});
+  const mine=snapinStoryGroups.get(currentUser.id),latest=mine?.stories.at(-1);let myUrl="";
+  if(latest?.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(latest.media_path,600);myUrl=data?.signedUrl||"";}
+  const avatar=currentProfile?.profile_picture_url||"";
+  panel.querySelector("#snapin-my-status-button").innerHTML=latest
+   ?\`<button class="snapin-status-avatar has-story" data-story-open="\${currentUser.id}">\${myUrl?\`<img src="\${snapinEscape(myUrl)}" alt="">\`:"✦"}</button>\`
+   :\`<div class="snapin-status-avatar">\${avatar?\`<img src="\${snapinEscape(avatar)}" alt="">\`:snapinInitial(getDisplayName(currentProfile,"You"))}</div>\`;
+  panel.querySelector("#snapin-my-status-label").textContent=mine?mine.stories.length+" active update(s)":"Share a photo, video or text for 24 hours";
+  const friends=[...snapinStoryGroups.values()].filter(g=>g.userId!==currentUser.id).sort((a,b)=>new Date(b.stories.at(-1).created_at)-new Date(a.stories.at(-1).created_at));
+  const cards=await Promise.all(friends.map(async g=>{const s=g.stories.at(-1);let cover="";if(s.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,600);cover=data?.signedUrl||"";}return \`<button class="snapin-friend-story" data-story-open="\${g.userId}"><span class="snapin-friend-story-ring"><span class="snapin-friend-story-avatar">\${cover?\`<img src="\${snapinEscape(cover)}" alt="">\`:snapinInitial(g.name)}</span></span><strong>\${snapinEscape(g.name)}</strong><small>\${g.stories.length} update\${g.stories.length===1?"":"s"}</small></button>\`;}));
+  panel.querySelector("#snapin-friend-stories").innerHTML=cards.join("")||'<div class="snapin-status-empty"><span class="snapin-status-empty-icon">✧</span><strong>No new statuses</strong><p>When your private friends share a moment, it will appear here.</p></div>';
+  panel.querySelector("#snapin-story-count").textContent=String((stories||[]).length);
+ }catch(e){console.error("Stories failed:",e);const list=panel.querySelector("#snapin-friend-stories");if(list)list.innerHTML=\`<div class="snapin-status-error">\${snapinEscape(e.message||"Could not load statuses.")}</div>\`;}
+}
+async function openUpdatesPanel(){
+ const panel=$("updates-panel");if(!panel||!currentUser)return;
+ panel.innerHTML=\`<section class="snapin-status-home" aria-label="Private 24-hour status">
+ <header class="snapin-status-heading"><span class="snapin-status-eyebrow">YOUR PRIVATE CIRCLE</span><h2>Moments that last 24 hours.</h2><p>Only you and your accepted friends can see these updates. No public feed. No likes or followers.</p><div class="snapin-status-heading-meta"><span>◷ 24-hour expiry</span><span>🔒 Private circle</span></div></header>
+ <section class="snapin-my-status-panel"><div class="snapin-my-status-left" id="snapin-my-status-button"><div class="snapin-status-avatar">＋</div></div><div class="snapin-my-status-info"><strong>My status</strong><span id="snapin-my-status-label">Share your first moment</span></div><div class="snapin-status-create-actions"><button type="button" data-story-action="photo">＋ Photo / video</button><button type="button" data-story-action="text">＋ Text</button></div></section>
+ <div class="snapin-status-section-title"><strong>Recent updates</strong><span><b id="snapin-story-count">0</b> active</span></div><div class="snapin-friend-stories" id="snapin-friend-stories"><div class="snapin-status-loading">Loading your private circle…</div></div>
+ <input id="snapin-story-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden><p class="snapin-status-footnote">Stories expire after 24 hours. You can delete your own status anytime.</p></section>\`;
+ panel.onclick=async e=>{const action=e.target.closest("[data-story-action]")?.dataset.storyAction;if(action==="photo")panel.querySelector("#snapin-story-file")?.click();if(action==="text")await publishSnapinTextStory();const open=e.target.closest("[data-story-open]");if(open)await showSnapinStory(open.dataset.storyOpen,0);};
+ panel.onchange=async e=>{if(e.target.id!=="snapin-story-file")return;const file=e.target.files?.[0];if(file)await publishSnapinMediaStory(file);e.target.value="";};
+ await loadSnapinStories();
 }
 
 let isSendingMessage = false;
@@ -5032,28 +5077,47 @@ async function loadCallHistory() {
     amethyst:"Amethyst • Purple Gem", rainbow:"Rainbow • Prism"
   };
 
+  const snapinRand = (min,max) => min + Math.random() * (max-min);
+  function snapinScatterLayer(layer, theme) {
+    if (!layer) return;
+    const nodes = [...layer.querySelectorAll(".theme-deco,.ambient-gem")];
+    const points = [];
+    nodes.forEach((node,index) => {
+      node.getAnimations?.().forEach(animation => animation.cancel());
+      node.style.animation = theme === "christmas" ? "" : "none";
+      node.style.position = "absolute";
+      node.style.display = "block";
+      node.style.left = "0";
+      node.style.top = "0";
+      node.style.willChange = "transform";
+      let point;
+      for (let attempt=0; attempt<180; attempt++) {
+        const candidate={x:snapinRand(2,98),y:snapinRand(2,98)};
+        if(points.every(p=>Math.hypot(candidate.x-p.x,candidate.y-p.y)>=6.2)){point=candidate;break;}
+      }
+      point ||= {x:snapinRand(2,98),y:snapinRand(2,98)};
+      points.push(point);
+      node.style.left=point.x+"%";
+      node.style.top=point.y+"%";
+      if(theme==="christmas"||typeof node.animate!=="function") return;
+      const frames=Array.from({length:5},(_,step)=>({
+        transform:`translate3d(${snapinRand(-34,34)}vw,${snapinRand(-32,32)}vh,0) rotate(${snapinRand(-150,150)}deg) scale(${snapinRand(.78,1.22)})`,
+        offset:step/4
+      }));
+      node.animate(frames,{duration:snapinRand(22000,59000),delay:-snapinRand(0,58000),iterations:Infinity,direction:"alternate",easing:["ease-in-out","cubic-bezier(.45,0,.55,1)","ease"][index%3],fill:"both"});
+    });
+  }
+
   function updateDecorations(theme) {
     const layer = $("snapin-theme-decoration");
     if (!layer) return;
     const symbols = themeDecorations[theme] || themeDecorations.amoled;
-    const nodes = [...layer.querySelectorAll(".theme-deco")];
-    nodes.forEach((element, index) => {
-      // Independent, scattered coordinates prevent the wallpaper from forming rows or columns.
-      const seed = (index + 1) * 9301 + Math.floor(Math.random() * 9973);
-      const random = (n) => {
-        const value = Math.sin(seed * (n + 1) * 0.017) * 10000;
-        return value - Math.floor(value);
-      };
-      element.textContent = symbols[Math.floor(Math.random() * symbols.length)];
-      element.style.left = `${3 + random(1) * 93}%`;
-      element.style.top = `${2 + random(2) * 94}%`;
-      element.style.fontSize = `${15 + random(3) * 25}px`;
-      element.style.animationDelay = `${-Math.random() * 18}s`;
-      element.style.animationDuration = `${9 + Math.random() * 15}s`;
-      element.classList.remove("drift-a","drift-b","drift-c","drift-d","drift-e");
-      element.classList.add(["drift-a","drift-b","drift-c","drift-d","drift-e"][index % 5]);
-      element.style.opacity = `${0.25 + Math.random() * 0.32}`;
+    layer.querySelectorAll(".theme-deco").forEach(element => {
+      element.textContent = symbols[Math.floor(Math.random()*symbols.length)];
+      element.style.fontSize = snapinRand(15,39)+"px";
+      element.style.opacity = snapinRand(.24,.62);
     });
+    snapinScatterLayer(layer,theme);
   }
 
   function applyTheme(theme) {
@@ -5188,14 +5252,15 @@ async function loadCallHistory() {
 
   function updateAmbientLayers(theme) {
     ["splash-screen","auth-screen","welcome-panel"].forEach(id => {
-      const host = $(id);
-      if (!host) return;
-      const layer = host.querySelector(":scope > .snapin-ambient-layer");
-      if (!layer) return;
-      const symbols = themeDecorations[theme] || themeDecorations.amoled;
-      layer.querySelectorAll(".ambient-gem").forEach((node,index) => {
-        node.textContent = symbols[index % symbols.length];
+      const host=$(id), layer=host?.querySelector(":scope > .snapin-ambient-layer");
+      if(!layer) return;
+      const symbols=themeDecorations[theme]||themeDecorations.amoled;
+      layer.querySelectorAll(".ambient-gem").forEach(node=>{
+        node.textContent=symbols[Math.floor(Math.random()*symbols.length)];
+        node.style.fontSize=snapinRand(14,38)+"px";
+        node.style.opacity=snapinRand(.2,.5);
       });
+      snapinScatterLayer(layer,theme);
     });
   }
 
