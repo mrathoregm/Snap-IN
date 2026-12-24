@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json();
     const identifier = typeof body.identifier === "string" ? body.identifier.trim() : "";
     const password = typeof body.password === "string" ? body.password : "";
-    const action = body.action === "reset" ? "reset" : "login";
+    const action = ["reset", "check_username"].includes(body.action) ? body.action : "login";
     if (!identifier || identifier.length > 254) return respond({ error: "Enter a valid username or email." }, 400);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
@@ -26,8 +26,16 @@ Deno.serve(async (req: Request) => {
     if (!supabaseUrl || !serviceKey || !publishableKey) return respond({ error: "Authentication service is not configured." }, 500);
 
     const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
-    let email = identifier.includes("@") ? identifier.toLowerCase() : "";
 
+    if (action === "check_username") {
+      if (!/^[a-zA-Z0-9_.]{3,24}$/.test(identifier)) return respond({ available: false, error: "Username must be 3–24 characters: letters, numbers, dot or underscore." }, 400);
+      const { data: existing, error: checkError } = await admin
+        .from("profiles").select("id").eq("username", identifier).maybeSingle();
+      if (checkError) return respond({ error: "Could not check username availability." }, 500);
+      return respond({ available: !existing });
+    }
+
+    let email = identifier.includes("@") ? identifier.toLowerCase() : "";
     if (!email) {
       const { data: profile, error: profileError } = await admin
         .from("profiles").select("id").eq("username", identifier).maybeSingle();
