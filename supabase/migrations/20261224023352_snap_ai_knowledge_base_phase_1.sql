@@ -1,3 +1,4 @@
+-- Applied on Supabase project qxmrjwugyoqxnvtruznd; migration history version 20261224023352.
 -- Snap AI Knowledge Base, Phase 1
 -- Owner-private source records, extracted documents, searchable chunks and RLS-safe search.
 begin;
