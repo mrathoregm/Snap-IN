@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.38";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.39";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.38", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.39", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1949,6 +1949,7 @@ function messageRowMarkup(message, messageMap) {
       <div class="message-row ${outgoing ? "outgoing" : "incoming"} emoji-sticker-message" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
         <div class="message-bubble emoji-sticker-bubble" data-image-url="" data-audio-url="">
           <span class="emoji-sticker-content" role="img" aria-label="Emoji sticker">${escapeHTML(message.content.trim())}</span>
+          <time class="emoji-sticker-time">${escapeHTML(messageTimeLabel(message.created_at))} ${receiptHTML}</time>
         </div>
       </div>`;
   }
