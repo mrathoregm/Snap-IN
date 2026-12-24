@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.7";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.11";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -134,7 +134,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.9", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.11", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1110,29 +1110,69 @@ async function handleLiveNotification(payload) {
   await loadNotifications();
 }
 
-/* 13. BROWSER NOTIFICATION PERMISSION */
+/* 13. BROWSER AND WEB PUSH NOTIFICATION PERMISSION */
 
-enableNotifBtn?.addEventListener("click", async () => {
-  if (!("Notification" in window)) {
-    showMessage("Notifications are not supported.");
-    return;
+const SNAPIN_VAPID_PUBLIC_KEY = "BDXqktnsSVjpQiaoFRUoxHaIoT7dNMBdNM7dqZbWdFlv8OAnMBroUVT1H6ZJfNTW6lvbpUD35BRCRz1SDv0zRSE";
+
+function snapInUrlBase64ToUint8Array(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
+async function enableSnapInPushNotifications() {
+  if (!currentUser) throw new Error("Please log in before enabling notifications.");
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    throw new Error("Push notifications need an installed/compatible browser and HTTPS.");
   }
 
-  try {
-    const permission = await Notification.requestPermission();
-    unlockSnapAudio();
-    if (permission === "granted") {
-      showSnapSystemNotification("Snap IN", "Notifications are enabled.", "snapin-permission-test");
-      playSnapMelody("notification");
-    }
-    showMessage(
-      permission === "granted"
-        ? "Notifications enabled. Your phone/computer will use its default system notification sound."
-        : "Notification permission was not granted."
-    );
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Notification permission was not granted.");
 
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: snapInUrlBase64ToUint8Array(SNAPIN_VAPID_PUBLIC_KEY)
+    });
+  }
+
+  const subscriptionJSON = subscription.toJSON();
+  if (!subscriptionJSON.endpoint || !subscriptionJSON.keys?.p256dh || !subscriptionJSON.keys?.auth) {
+    throw new Error("The browser returned an incomplete push subscription. Please try again.");
+  }
+
+  const { error } = await supabaseClient.from("push_subscriptions").upsert({
+    user_id: currentUser.id,
+    endpoint: subscriptionJSON.endpoint,
+    p256dh: subscriptionJSON.keys.p256dh,
+    auth: subscriptionJSON.keys.auth,
+    user_agent: navigator.userAgent.slice(0, 500),
+    updated_at: new Date().toISOString(),
+    last_seen_at: new Date().toISOString()
+  }, { onConflict: "endpoint" });
+
+  if (error) throw error;
+  registration.showNotification("Snap IN", {
+    body: "Push notifications are enabled on this device.",
+    icon: "./app-icon.svg",
+    tag: "snapin-push-enabled"
+  });
+  return true;
+}
+
+enableNotifBtn?.addEventListener("click", async () => {
+  try {
+    unlockSnapAudio();
+    await enableSnapInPushNotifications();
+    playSnapMelody("notification");
+    showMessage("Push notifications enabled on this device.");
+    enableNotifBtn.textContent = "✓ Push Notifications Enabled";
   } catch (error) {
-    showMessage(error.message);
+    console.error("Snap IN push setup failed:", error);
+    showMessage(error.message || "Could not enable push notifications.");
   }
 });
 
