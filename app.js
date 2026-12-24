@@ -19,11 +19,11 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_ANON_KEY
 );
 
-async function sendSnapInPushEvent(type, recordId) {
+async function sendSnapInPushEvent(type, recordId, recipientId = null) {
   if (!currentUser || !recordId) return;
   try {
     const { error } = await supabaseClient.functions.invoke("snapin-push", {
-      body: { type, record_id: recordId }
+      body: { type, record_id: recordId, recipient_id: recipientId }
     });
     if (error) console.warn("Snap IN push event could not be delivered:", error.message || error);
   } catch (error) {
@@ -3597,15 +3597,27 @@ async function createPost() {
       uploadedImagePath = imagePath;
     }
 
-    const { error } = await supabaseClient
+    const { data: createdPost, error } = await supabaseClient
       .from("posts")
       .insert({
         user_id: currentUser.id,
         content,
         image_url: imagePath
-      });
+      })
+      .select("id")
+      .single();
 
     if (error) throw error;
+    const { data: relationships, error: relationshipsError } = await supabaseClient
+      .from("friend_requests")
+      .select("sender_id,receiver_id")
+      .eq("status", "accepted")
+      .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`);
+    if (relationshipsError) throw relationshipsError;
+    const friendIds = [...new Set((relationships || []).map(item =>
+      item.sender_id === currentUser.id ? item.receiver_id : item.sender_id
+    ))];
+    friendIds.forEach(friendId => void sendSnapInPushEvent("new_post", createdPost.id, friendId));
 
     if (postContentInput) postContentInput.value = "";
     if (postImageInput) postImageInput.value = "";
