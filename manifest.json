@@ -15,10 +15,10 @@
   ],
   "icons": [
     {
-      "src": "./snapin-logo.png?v=2026122428",
-      "sizes": "1024x1024",
+      "src": "./snapin-logo.png?v=2026122429",
+      "sizes": "any",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
