@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.34";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.35";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -132,7 +132,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.34", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.35", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1911,14 +1911,18 @@ function messageTimeLabel(createdAt) {
 
 function isSingleEmojiSticker(content) {
   const value = String(content || "").trim();
-  if (!value || !("Segmenter" in Intl)) return false;
+  if (!value) return false;
+  const emojiMarks = /[\\uFE0E\\uFE0F\\u200D\\u20E3\\u{1F3FB}-\\u{1F3FF}\\u{E0020}-\\u{E007F}]/gu;
+  const isEmojiBase = /[\\p{Extended_Pictographic}\\p{Regional_Indicator}]/u;
   try {
-    const parts = [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)];
-    if (parts.length !== 1) return false;
-    const emojiLike = /[\p{Emoji_Presentation}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value);
-    if (!emojiLike) return false;
-    const withoutEmojiMarks = value.replace(/[\uFE0E\uFE0F\u200D\u20E3\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}]/gu, "");
-    return withoutEmojiMarks.length === 0 || (/^[0-9#*]$/u.test(withoutEmojiMarks) && value.includes("\u20E3"));
+    const graphemes = "Segmenter" in Intl
+      ? [...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(value)].map(part => part.segment)
+      : null;
+    if (graphemes && graphemes.length !== 1) return false;
+    if (!graphemes && [...value].length > 8) return false;
+    if (!isEmojiBase.test(value)) return false;
+    const remaining = value.replace(emojiMarks, "");
+    return remaining.length === 0 || (/^[0-9#*]$/u.test(remaining) && value.includes("\\u20E3"));
   } catch {
     return false;
   }
@@ -1938,20 +1942,31 @@ function messageRowMarkup(message, messageMap) {
     ? '<div class="media-privacy-note">Sender requests no screenshots. This cannot be technically enforced in a web browser.</div>' : "";
   const audioHTML = message.audio_url ? `<audio class="message-audio" data-media-kind="audio" data-media-path="${escapeHTML(message.audio_url)}" controls preload="none"></audio>` : "";
   // Retention is a conversation-level setting in the three-dot menu; never print it on every message.
-  const emojiSticker = !message.image_url && !message.audio_url && !message.reply_to_id && isSingleEmojiSticker(message.content);
+  const emojiSticker = !message.image_url && !message.audio_url && !message.reply_to_id && !message.pinned_at && isSingleEmojiSticker(message.content);
   const version = JSON.stringify([message.content, message.reply_to_id, message.edited_at, message.pinned_at, message.kept_by_me, message.kept_by_other]);
+  if (emojiSticker) {
+    return `
+      <div class="message-row ${outgoing ? "outgoing" : "incoming"} emoji-sticker-message" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
+        <div class="message-bubble emoji-sticker-bubble" data-image-url="" data-audio-url="">
+          <span class="emoji-sticker-content" role="img" aria-label="Emoji sticker">${escapeHTML(message.content.trim())}</span>
+        </div>
+      </div>`;
+  }
   return `
-    <div class="message-row ${outgoing ? "outgoing" : "incoming"} ${emojiSticker ? "emoji-sticker-message" : ""}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
+    <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
       <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
-        ${message.content ? (emojiSticker ? `<span class="emoji-sticker-content" aria-label="Emoji sticker">${escapeHTML(message.content.trim())}</span>` : `<p>${escapeHTML(message.content)}</p>`) : ""}
+        ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
+        ${mediaHTML}
+        ${audioHTML}
+        ${saveHTML}
+        ${privacyHTML}
         <div class="message-reactions" data-reactions-for="${escapeHTML(message.id)}"></div>
         <time>${escapeHTML(messageTimeLabel(message.created_at))}${message.edited_at ? " · edited" : ""} ${receiptHTML}</time>
       </div>
     </div>`;
 }
-
 function renderMessages(messages) {
   const messageArea = $("message-area");
   if (!messageArea) return;
