@@ -4111,3 +4111,18 @@ body[data-theme="christmas"] .christmas-snow-pile{
 .chat-item-unread .chat-item-top strong{font-weight:850}
 .chat-item-flags{display:block;margin-top:4px;color:var(--wa-muted);font-size:9px}
 .chat-lock-reset-requests{border-color:var(--wa-green)}
+
+
+/* Clickable links and phone numbers in chat messages */
+.message-bubble p { white-space: pre-wrap; }
+.message-bubble .message-link,
+.message-bubble .message-phone-link {
+  color: #38a9ff;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+  overflow-wrap: anywhere;
+}
+.message-bubble .message-link:visited { color: #9b8cff; }
+.message-bubble .message-phone-link { color: #35b8e8; }
+.paste-message-btn { font-size: 16px; }
