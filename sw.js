@@ -1,4 +1,4 @@
-const CACHE_NAME = "snapin-shell-2026-12-24-7";
+const CACHE_NAME = "snapin-shell-2026-12-24-8";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
@@ -46,5 +46,44 @@ self.addEventListener("fetch", event => {
       }
       throw error;
     }
+  })());
+});
+
+
+/* Web Push: notifications can arrive while Snap IN is closed or in background. */
+self.addEventListener("push", event => {
+  let payload = {};
+  try {
+    payload = event.data ? event.data.json() : {};
+  } catch {
+    payload = { body: event.data?.text?.() || "You have a new notification." };
+  }
+
+  const title = payload.title || "Snap IN";
+  const options = {
+    body: payload.body || "You have a new notification.",
+    icon: payload.icon || "./app-icon.svg",
+    badge: payload.badge || "./app-icon.svg",
+    tag: payload.tag || "snapin-push-" + (payload.notificationId || Date.now()),
+    renotify: Boolean(payload.renotify),
+    data: { url: payload.url || "./index.html", notificationId: payload.notificationId || null },
+    vibrate: [180, 80, 180]
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+self.addEventListener("notificationclick", event => {
+  event.notification.close();
+  const targetUrl = new URL(event.notification.data?.url || "./index.html", self.location.origin).href;
+  event.waitUntil((async () => {
+    const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    for (const client of windows) {
+      if (client.url.startsWith(self.location.origin) && "focus" in client) {
+        await client.focus();
+        if ("navigate" in client && client.url !== targetUrl) await client.navigate(targetUrl);
+        return;
+      }
+    }
+    if (self.clients.openWindow) await self.clients.openWindow(targetUrl);
   })());
 });
