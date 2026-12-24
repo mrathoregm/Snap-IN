@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.18";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.19";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.16", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.19", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -266,6 +266,10 @@ let deliveryChannel = null;
 let typingChannel = null;
 let presenceUserIds = new Set();
 let typingTimer = null;
+let typingChannelReady = false;
+let typingLastSent = false;
+let typingFriendIsTyping = false;
+let messageSwipeStart = null;
 let pendingReplyTo = null;
 let onlineHeartbeat = null;
 let presenceRefreshInterval = null;
@@ -1924,6 +1928,7 @@ async function openConversation(friendId) {
   if (!friend) return;
 
   activeConversationFriendId = friendId;
+  typingFriendIsTyping = false;
   activeMessages = [];
   pendingReplyTo = null;
   $("message-reply-preview")?.remove();
@@ -1946,13 +1951,15 @@ async function openConversation(friendId) {
   }
 
   conversationView?.classList.add("active");
+  applyChatAppearance(friendId);
   if (welcomePanel) welcomePanel.style.display = "none";
   document.querySelector(".messenger-app")?.classList.add("chat-open");
 
   subscribeToMessages();
   await loadMessages(friendId);
   await refreshChatRetentionMenu(friendId);
-  await subscribeToTyping(friendId);
+  try { await subscribeToTyping(friendId); }
+  catch (typingError) { console.warn("Typing indicator subscription failed:", typingError); }
 
   const sendButton = $("send-message-btn");
   const input = $("message-input");
@@ -2048,6 +2055,7 @@ $("chat-options-menu")?.addEventListener("click",async e=>{
  if(retentionToggle){e.stopPropagation();toggleChatRetentionSubmenu();return;}
  let control=e.target.closest("[data-chat-action]")?.dataset.chatAction;
  if(control==="block"&&chatBlockRelations.get(activeConversationFriendId)?.blocker_id===currentUser?.id)control="unblock";
+ if(e.target.closest("[data-chat-appearance-open]")) { closeChatOptionsMenu(); openChatAppearanceModal(); return; }
  if(control){closeChatOptionsMenu();await handleChatControl(control);return;}
  const choice=e.target.closest("[data-chat-retention]")?.dataset.chatRetention;
  if(choice){closeChatOptionsMenu();await saveChatRetentionChoice(choice);return;}
@@ -2079,6 +2087,39 @@ async function saveChatSettings(friendId, patch) {
   updateChatOptionsMenuState();
   return row;
 }
+
+const CHAT_WALLPAPER_OPTIONS = ["default","aurora","midnight","sunset","forest","rose"];
+const CHAT_THEME_OPTIONS = ["default","emerald","ocean","violet","rose","amber"];
+function applyChatAppearance(friendId = activeConversationFriendId) {
+  const settings=chatUserSettings.get(friendId)||{};
+  const wallpaper=CHAT_WALLPAPER_OPTIONS.includes(settings.chat_wallpaper)?settings.chat_wallpaper:"default";
+  const theme=CHAT_THEME_OPTIONS.includes(settings.chat_theme)?settings.chat_theme:"default";
+  if(conversationView)conversationView.dataset.chatTheme=theme;
+  const area=$("message-area");if(area)area.dataset.chatWallpaper=wallpaper;
+}
+function openChatAppearanceModal() {
+  if(!activeConversationFriendId)return;
+  const settings=chatUserSettings.get(activeConversationFriendId)||{},modal=$("chat-appearance-modal");
+  if(!modal)return;
+  $("chat-wallpaper-select").value=CHAT_WALLPAPER_OPTIONS.includes(settings.chat_wallpaper)?settings.chat_wallpaper:"default";
+  $("chat-theme-select").value=CHAT_THEME_OPTIONS.includes(settings.chat_theme)?settings.chat_theme:"default";
+  modal.classList.remove("hidden");modal.setAttribute("aria-hidden","false");
+}
+function closeChatAppearanceModal() {
+  const modal=$("chat-appearance-modal");modal?.classList.add("hidden");modal?.setAttribute("aria-hidden","true");
+}
+$("chat-appearance-cancel")?.addEventListener("click",closeChatAppearanceModal);
+$("chat-appearance-modal")?.addEventListener("click",event=>{if(event.target.id==="chat-appearance-modal")closeChatAppearanceModal();});
+$("chat-appearance-save")?.addEventListener("click",async()=>{
+  const friendId=activeConversationFriendId;if(!friendId||!currentUser)return;
+  const wallpaper=$("chat-wallpaper-select")?.value||"default",theme=$("chat-theme-select")?.value||"default";
+  if(!CHAT_WALLPAPER_OPTIONS.includes(wallpaper)||!CHAT_THEME_OPTIONS.includes(theme))return;
+  const button=$("chat-appearance-save");if(button){button.disabled=true;button.textContent="Saving…";}
+  try{await saveChatSettings(friendId,{chat_wallpaper:wallpaper,chat_theme:theme});applyChatAppearance(friendId);closeChatAppearanceModal();}
+  catch(error){showMessage(error.message||"Could not save chat appearance.");}
+  finally{if(button){button.disabled=false;button.textContent="Save appearance";}}
+});
+
 function chatLockDigest(password, saltHex) {
   const bytes = new Uint8Array(saltHex.match(/.{2}/g).map(x => parseInt(x,16)));
   return crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"])
@@ -2634,8 +2675,7 @@ async function performMessageAction(action) {
       return;
     }
     if (action === "reply") {
-      pendingReplyTo = { id: target.id, content: target.content || "Attachment" };
-      ensureReplyPreview();
+      beginReplyToMessage(target.id);
       closeMessageActionMenu();
       $("message-input")?.focus();
       return;
@@ -2738,18 +2778,39 @@ $("message-area")?.addEventListener("contextmenu", event => {
   event.preventDefault();
   openMessageActionMenu(row.dataset.messageId, event.clientX, event.clientY);
 });
+function beginReplyToMessage(messageId) {
+  const message = activeMessages.find(item => item.id === messageId);
+  if (!message) return;
+  pendingReplyTo = { id:message.id, content:message.content || (message.audio_url ? "Voice message" : message.image_url ? "Photo" : "Attachment") };
+  ensureReplyPreview(); $("message-input")?.focus();
+}
 $("message-area")?.addEventListener("pointerdown", event => {
   const row = event.target.closest(".message-row[data-message-id]");
-  if (!row || event.pointerType === "mouse") return;
+  if (!row || event.pointerType === "mouse" || event.target.closest("button,a,audio,video")) return;
   clearTimeout(messageLongPressTimer);
+  messageSwipeStart = { id:row.dataset.messageId, x:event.clientX, y:event.clientY, pointerId:event.pointerId, moved:false, longPressed:false };
   messageLongPressTimer = setTimeout(() => {
-    const rect = row.getBoundingClientRect();
-    openMessageActionMenu(row.dataset.messageId, rect.left + rect.width / 2, rect.top + rect.height / 2);
+    if (!messageSwipeStart || messageSwipeStart.moved) return;
+    const rect = row.getBoundingClientRect(); messageSwipeStart.longPressed = true;
+    openMessageActionMenu(row.dataset.messageId, rect.left + rect.width/2, rect.top + rect.height/2);
   }, 550);
 });
-["pointerup","pointercancel","pointermove"].forEach(name =>
-  $("message-area")?.addEventListener(name, () => clearTimeout(messageLongPressTimer), { passive: true })
-);
+$("message-area")?.addEventListener("pointermove", event => {
+  if (!messageSwipeStart || event.pointerId !== messageSwipeStart.pointerId) return;
+  if (Math.abs(event.clientX-messageSwipeStart.x)>12 || Math.abs(event.clientY-messageSwipeStart.y)>12) {
+    messageSwipeStart.moved = true; clearTimeout(messageLongPressTimer);
+  }
+});
+$("message-area")?.addEventListener("pointerup", event => {
+  clearTimeout(messageLongPressTimer);
+  const start = messageSwipeStart; messageSwipeStart = null;
+  if (!start || start.longPressed || event.pointerId !== start.pointerId) return;
+  const dx=event.clientX-start.x, dy=event.clientY-start.y;
+  if (dx>=58 && Math.abs(dx)>Math.abs(dy)*1.25) beginReplyToMessage(start.id);
+});
+["pointercancel","pointerleave"].forEach(name => $("message-area")?.addEventListener(name, () => {
+  clearTimeout(messageLongPressTimer); messageSwipeStart=null;
+}, { passive:true }));
 document.addEventListener("click", event => {
   const button = event.target.closest("[data-message-action]");
   if (button) { performMessageAction(button.dataset.messageAction); return; }
@@ -3078,6 +3139,7 @@ $("message-input")?.addEventListener("input", () => {
   const send = $("send-message-btn");
   if (send) send.disabled = !($("message-input")?.value.trim() || messageImageUpload || window.pendingVoiceMessage);
 });
+$("message-input")?.addEventListener("blur", () => sendTypingState(false));
 $("message-input")?.addEventListener("keydown", event => {
   if (event.key === "Enter" && !event.shiftKey) {
     event.preventDefault();
@@ -3479,7 +3541,7 @@ function formatLastSeen(value) {
   return `Last seen ${day} at ${date.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}`;
 }
 
-function updateConversationStatus(typing = false) {
+function updateConversationStatus(typing = typingFriendIsTyping) {
   const status = $("active-chat-status");
   if (!status || !activeConversationFriendId) return;
   const friend = currentFriends.find(item => item.id === activeConversationFriendId);
@@ -3497,21 +3559,24 @@ function updateConversationStatus(typing = false) {
 
 async function setOwnOnlineStatus(online) {
   if (!currentUser) return;
-  const update = online
-    ? { is_online: true, last_seen_at: new Date().toISOString() }
-    : { is_online: false, last_seen_at: new Date().toISOString() };
+  const timestamp = new Date().toISOString();
+  const update = { is_online: !!online, last_seen_at: timestamp };
   const { error } = await supabaseClient.from("profiles").update(update).eq("id", currentUser.id);
-  if (error) console.warn("Online status update failed:", error);
-  if (!online && currentProfile) {
-    currentProfile.is_online = false;
-    currentProfile.last_seen_at = update.last_seen_at;
+  if (error) { console.warn("Online status update failed:", error); return; }
+  if (currentProfile) {
+    currentProfile.is_online = !!online;
+    if (!online) currentProfile.last_seen_at = timestamp;
   }
 }
 
 async function startPresenceTracking() {
   if (!currentUser) return;
   await supabaseClient.realtime.setAuth();
-  if (deliveryChannel) await supabaseClient.removeChannel(deliveryChannel);
+  if (deliveryChannel) {
+    await supabaseClient.removeChannel(deliveryChannel);
+    realtimeChannels = realtimeChannels.filter(item => item !== deliveryChannel);
+    deliveryChannel = null;
+  }
   deliveryChannel = supabaseClient.channel(`snapin-delivery-${currentUser.id}`);
   deliveryChannel.on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, payload => {
     const message = payload.new;
@@ -3520,7 +3585,9 @@ async function startPresenceTracking() {
         .then(({ error }) => { if (error) console.warn("Delivery receipt update failed:", error); });
       updateLatestChatPreview(message);
     }
-  }).subscribe();
+  }).subscribe(status => {
+    if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") console.warn("Delivery realtime channel status:", status);
+  });
   realtimeChannels.push(deliveryChannel);
 
   const { data: pendingDeliveryRows, error: pendingDeliveryError } = await supabaseClient
@@ -3534,84 +3601,64 @@ async function startPresenceTracking() {
   await setOwnOnlineStatus(true);
   if (onlineHeartbeat) clearInterval(onlineHeartbeat);
   onlineHeartbeat = setInterval(() => {
-    if (currentUser && document.visibilityState === "visible") setOwnOnlineStatus(true);
+    if (currentUser && document.visibilityState === "visible") void setOwnOnlineStatus(true);
   }, 45000);
-
   if (presenceRefreshInterval) clearInterval(presenceRefreshInterval);
   presenceRefreshInterval = setInterval(async () => {
     if (!currentUser || document.visibilityState !== "visible" || !currentFriends.length) return;
     const ids = currentFriends.map(friend => friend.id);
-    const { data, error } = await supabaseClient.from("friend_presence")
-      .select("id,is_online,last_seen_at").in("id", ids);
-    if (error) {
-      console.warn("Live online status refresh failed:", error);
-      return;
-    }
+    const { data, error } = await supabaseClient.from("friend_presence").select("id,is_online,last_seen_at").in("id", ids);
+    if (error) { console.warn("Live online status refresh failed:", error); return; }
     let changed = false;
     for (const row of data || []) {
       const friend = currentFriends.find(item => item.id === row.id);
       if (!friend) continue;
-      const lastSeen = row.last_seen_at || friend.last_seen_at;
-      // Do not infer Online from a fresh DB heartbeat; only an active
-      // Realtime Presence connection may mark a friend Online.
       const online = presenceUserIds.has(row.id);
+      const lastSeen = row.last_seen_at || friend.last_seen_at || null;
       if (friend.is_online !== online || friend.last_seen_at !== lastSeen) changed = true;
       friend.is_online = online;
-      friend.last_seen_at = lastSeen || null;
-      if (online) presenceUserIds.add(row.id);
-      else presenceUserIds.delete(row.id);
+      friend.last_seen_at = lastSeen;
     }
-    if (changed) {
-      renderChatList();
-      updateConversationStatus();
-    }
+    if (changed) { renderChatList(); updateConversationStatus(); }
   }, 12000);
 
-  for (const channel of presenceChannels.values()) await supabaseClient.removeChannel(channel);
+  const oldPresenceChannels = [...presenceChannels.values()];
+  if (oldPresenceChannels.length) {
+    await Promise.all(oldPresenceChannels.map(channel => supabaseClient.removeChannel(channel)));
+    realtimeChannels = realtimeChannels.filter(item => !oldPresenceChannels.includes(item));
+  }
   presenceChannels.clear();
+  presenceUserIds.clear();
+
   const targetIds = [...new Set([currentUser.id, ...currentFriends.map(friend => friend.id)])];
   for (const targetId of targetIds) {
     const channel = supabaseClient.channel(`snapin-presence:${targetId}`, {
       config: { private: true, presence: { key: currentUser.id } }
     });
-    channel.on("presence", { event: "sync" }, () => {
+    const syncTargetPresence = () => {
       const state = channel.presenceState();
-      const presenceOnline = Object.values(state).flat().some(item => item.user_id === targetId);
-      const friend = currentFriends.find(item => item.id === targetId);
-      const online = presenceOnline;
-      if (online) presenceUserIds.add(targetId);
+      const isOnline = Object.values(state).flat().some(item => item.user_id === targetId);
+      if (isOnline) presenceUserIds.add(targetId);
       else presenceUserIds.delete(targetId);
-      if (friend) friend.is_online = online;
+      const friend = currentFriends.find(item => item.id === targetId);
+      if (friend) {
+        if (friend.is_online && !isOnline) friend.last_seen_at = new Date().toISOString();
+        friend.is_online = isOnline;
+      }
       renderChatList();
       updateConversationStatus();
-    });
-    channel.on("presence", { event: "join" }, ({ newPresences }) => {
-      if ((newPresences || []).some(item => item.user_id === targetId)) {
-        presenceUserIds.add(targetId);
-        const friend = currentFriends.find(item => item.id === targetId);
-        if (friend) friend.is_online = true;
-        renderChatList();
-        updateConversationStatus();
-      }
-    });
-    channel.on("presence", { event: "leave" }, ({ leftPresences }) => {
-      if ((leftPresences || []).some(item => item.user_id === targetId)) {
-        presenceUserIds.delete(targetId);
-        const friend = currentFriends.find(item => item.id === targetId);
-        if (friend) {
-          friend.is_online = false;
-          friend.last_seen_at = new Date().toISOString();
-        }
-        renderChatList();
-        updateConversationStatus();
-      }
-    });
+    };
+    channel.on("presence", { event: "sync" }, syncTargetPresence);
+    channel.on("presence", { event: "join" }, syncTargetPresence);
+    channel.on("presence", { event: "leave" }, syncTargetPresence);
     presenceChannels.set(targetId, channel);
     realtimeChannels.push(channel);
     channel.subscribe(async status => {
       console.info("Snap IN presence channel", targetId, status);
       if (status === "SUBSCRIBED" && targetId === currentUser.id && currentUser) {
         await setOwnPresence(true);
+      } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        console.warn("Presence channel is not connected:", targetId, status);
       }
     });
   }
@@ -3634,43 +3681,64 @@ async function setOwnPresence(online) {
 
 async function subscribeToTyping(friendId) {
   if (!currentUser || !friendId) return;
-  if (typingChannel) await supabaseClient.removeChannel(typingChannel);
+  if (typingChannel) {
+    await supabaseClient.removeChannel(typingChannel);
+    realtimeChannels = realtimeChannels.filter(item => item !== typingChannel);
+    typingChannel = null;
+  }
+  typingChannelReady = false; typingLastSent = false; typingFriendIsTyping = false;
+  if (typingTimer) clearTimeout(typingTimer);
   const ids = [currentUser.id, friendId].sort();
   await supabaseClient.realtime.setAuth();
-  typingChannel = supabaseClient.channel(`snapin-typing:${ids[0]}:${ids[1]}`, {
-    config: { private: true }
-  });
-  realtimeChannels.push(typingChannel);
-  typingChannel.on("broadcast", { event: "typing" }, payload => {
-    if (payload.payload?.user_id !== friendId) return;
-    updateConversationStatus(!!payload.payload.is_typing);
+  const channel = supabaseClient.channel(`snapin-typing:${ids[0]}:${ids[1]}`, { config: { private: true } });
+  channel.on("broadcast", { event: "typing" }, message => {
+    if (message.payload?.user_id !== friendId) return;
+    typingFriendIsTyping = !!message.payload.is_typing;
+    updateConversationStatus(typingFriendIsTyping);
     if (typingTimer) clearTimeout(typingTimer);
-    if (payload.payload.is_typing) typingTimer = setTimeout(() => updateConversationStatus(false), 3000);
+    if (typingFriendIsTyping) typingTimer = setTimeout(() => {
+      typingFriendIsTyping = false; updateConversationStatus(false);
+    }, 3000);
   });
-  await new Promise(resolve => typingChannel.subscribe(() => resolve()));
+  typingChannel = channel; realtimeChannels.push(channel);
+  await new Promise((resolve, reject) => {
+    let settled = false;
+    const timeout = setTimeout(() => {
+      if (settled) return; settled = true;
+      reject(new Error("Typing channel subscription timed out."));
+    }, 10000);
+    channel.subscribe(status => {
+      if (status === "SUBSCRIBED" && !settled) {
+        settled = true; clearTimeout(timeout); typingChannelReady = true; resolve();
+      } else if (["CHANNEL_ERROR","TIMED_OUT","CLOSED"].includes(status) && !settled) {
+        settled = true; clearTimeout(timeout); reject(new Error("Typing channel connection failed: " + status));
+      }
+    });
+  });
 }
 
 function sendTypingState(isTyping) {
-  if (!typingChannel || !currentUser) return;
-  typingChannel.send({
-    type: "broadcast",
-    event: "typing",
-    payload: { user_id: currentUser.id, is_typing: isTyping }
-  }).catch(error => console.warn("Typing indicator send failed:", error));
+  if (!typingChannel || !typingChannelReady || !currentUser) return;
   if (typingTimer) clearTimeout(typingTimer);
   if (isTyping) typingTimer = setTimeout(() => sendTypingState(false), 1800);
+  if (typingLastSent === !!isTyping) return;
+  typingLastSent = !!isTyping;
+  typingChannel.send({ type:"broadcast", event:"typing", payload:{ user_id:currentUser.id, is_typing:!!isTyping } })
+    .then(status => { if (status !== "ok") console.warn("Typing broadcast was not acknowledged:", status); })
+    .catch(error => { console.warn("Typing indicator send failed:", error); typingLastSent = false; });
 }
 
 document.addEventListener("visibilitychange", () => {
   if (!currentUser) return;
   if (document.visibilityState === "visible") {
-    setOwnOnlineStatus(true);
-    setOwnPresence(true);
-    if (activeConversationFriendId) loadMessages(activeConversationFriendId);
+    void startPresenceTracking().catch(error => console.warn("Presence reconnect failed:", error));
+    if (activeConversationFriendId) {
+      void subscribeToTyping(activeConversationFriendId).catch(error => console.warn("Typing reconnect failed:", error));
+      loadMessages(activeConversationFriendId);
+    }
   } else {
-    setOwnPresence(false);
-    setOwnOnlineStatus(false);
-    sendTypingState(false);
+    sendTypingState(false); typingFriendIsTyping = false;
+    setOwnPresence(false); setOwnOnlineStatus(false);
   }
 });
 window.addEventListener("pagehide", () => {
