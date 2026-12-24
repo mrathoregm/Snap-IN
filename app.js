@@ -155,6 +155,39 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+
+/* Snap IN signature two-note plucked chime for foreground/live app sessions.
+   Android Web Push background sound remains controlled by the browser/OS. */
+let snapInAudioContext = null;
+function playSnapInSignatureTone() {
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return;
+    snapInAudioContext ||= new AudioContextClass();
+    if (snapInAudioContext.state === "suspended") snapInAudioContext.resume().catch(() => {});
+    const ctx = snapInAudioContext, start = ctx.currentTime + 0.015;
+    [659.25, 987.77].forEach((frequency, index) => {
+      const at = start + index * 0.115;
+      const osc = ctx.createOscillator(), overtone = ctx.createOscillator();
+      const gain = ctx.createGain(), overtoneGain = ctx.createGain();
+      osc.type = "triangle"; osc.frequency.setValueAtTime(frequency, at);
+      overtone.type = "sine"; overtone.frequency.setValueAtTime(frequency * 2.01, at);
+      gain.gain.setValueAtTime(0.0001, at);
+      gain.gain.exponentialRampToValueAtTime(index === 0 ? 0.105 : 0.085, at + 0.012);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.42);
+      overtoneGain.gain.setValueAtTime(0.0001, at);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.018, at + 0.01);
+      overtoneGain.gain.exponentialRampToValueAtTime(0.0001, at + 0.19);
+      osc.connect(gain); gain.connect(ctx.destination);
+      overtone.connect(overtoneGain); overtoneGain.connect(ctx.destination);
+      osc.start(at); overtone.start(at); osc.stop(at + 0.44); overtone.stop(at + 0.2);
+    });
+  } catch (error) { console.debug("Snap IN tone unavailable:", error); }
+}
+navigator.serviceWorker?.addEventListener("message", event => {
+  if (event.data?.type === "SNAPIN_PUSH_RECEIVED") playSnapInSignatureTone();
+});
+
 const postContentInput = $("post-content-input");
 const postImageInput = $("post-image-input");
 const createPostBtn = $("create-post-btn");
@@ -877,6 +910,7 @@ async function updateUserInterface(user) {
       loadNotifications()
     ]);
 
+    await applySnapInNotificationRoute();
     await startPresenceTracking();
     subscribeToUpdates();
 
@@ -892,6 +926,30 @@ async function updateUserInterface(user) {
 
   } finally {
     interfaceLoadingUserId = null;
+  }
+}
+
+
+async function applySnapInNotificationRoute() {
+  const params = new URLSearchParams(location.search), destination = params.get("open");
+  if (!destination) return;
+  try {
+    if (destination === "chat") {
+      const friendId = params.get("friend");
+      document.querySelector('.chat-tab[data-tab="chats"]')?.click();
+      if (friendId && currentFriends.some(friend => friend.id === friendId)) await openConversation(friendId);
+    } else if (destination === "calls") {
+      document.querySelector('.chat-tab[data-tab="calls"]')?.click();
+    } else if (destination === "feed") {
+      document.querySelector('.chat-tab[data-tab="updates"]')?.click();
+      const postId = params.get("post");
+      if (postId) setTimeout(() => document.querySelector('[data-post-id="' + CSS.escape(postId) + '"]')?.scrollIntoView({ behavior: "smooth", block: "center" }), 700);
+    } else if (destination === "friends") {
+      document.querySelector('.chat-tab[data-tab="updates"]')?.click();
+    }
+  } finally {
+    ["open","friend","call","request","post"].forEach(key => params.delete(key));
+    history.replaceState(history.state, "", location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash);
   }
 }
 
