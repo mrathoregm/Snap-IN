@@ -3115,7 +3115,7 @@ async function deleteCurrentSnapinStory(){
  if(!confirm("Delete this status for everyone in your private circle?"))return;
  if(s.media_path){const {error:e}=await supabaseClient.storage.from("snapin-stories").remove([s.media_path]);if(e)return showMessage(e.message||"Could not delete media.");}
  const {error}=await supabaseClient.from("snapin_stories").delete().eq("id",s.id).eq("user_id",currentUser.id);if(error)return showMessage(error.message||"Could not delete status.");
- showMessage("Status deleted.");closeSnapinStoryViewer();await loadSnapinStories();const mine=snapinStoryGroups.get(currentUser.id);if(mine?.stories.length)await showSnapinStory(currentUser.id,Math.min(snapinStoryViewerState?.index||0,mine.stories.length-1));
+ const nextIndex=snapinStoryViewerState.index;showMessage("Status deleted.");closeSnapinStoryViewer();await loadSnapinStories();const mine=snapinStoryGroups.get(currentUser.id);if(mine?.stories.length)await showSnapinStory(currentUser.id,Math.min(nextIndex,mine.stories.length-1));
 }
 async function publishSnapinTextStory(){
  if(!currentUser)return;const raw=prompt("Write a status for your private circle (up to 700 characters):");if(raw===null)return;const content=raw.trim();if(!content)return showMessage("Write something before publishing.");if(content.length>700)return showMessage("Status must be 700 characters or less.");
