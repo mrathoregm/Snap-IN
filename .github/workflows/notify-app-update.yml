@@ -1,0 +1,32 @@
+name: Notify Snap IN users about production updates
+
+on:
+  deployment_status:
+
+permissions:
+  contents: read
+
+jobs:
+  notify-users:
+    if: >-
+      github.event.deployment_status.state == 'success' &&
+      (github.event.deployment.environment == 'Production' ||
+       github.event.deployment.environment == 'production')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send app update push notification
+        env:
+          SNAPIN_PUSH_ADMIN_SECRET: ${{ secrets.SNAPIN_PUSH_ADMIN_SECRET }}
+          DEPLOYED_SHA: ${{ github.event.deployment.sha }}
+        run: |
+          if [ -z "$SNAPIN_PUSH_ADMIN_SECRET" ]; then
+            echo "::error::Add SNAPIN_PUSH_ADMIN_SECRET in repository Actions secrets."
+            exit 1
+          fi
+          VERSION="${DEPLOYED_SHA:0:7}"
+          curl --fail-with-body --silent --show-error \
+            --request POST \
+            --url "https://qxmrjwugyoqxnvtruznd.supabase.co/functions/v1/snapin-push" \
+            --header "Content-Type: application/json" \
+            --header "x-snapin-admin-secret: $SNAPIN_PUSH_ADMIN_SECRET" \
+            --data "{\"type\":\"app_update\",\"version\":\"$VERSION\"}"

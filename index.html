@@ -3,14 +3,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.24.8">
+  <meta name="app-version" content="2026.12.24.12">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=2026.12.24.8">
-  <link rel="manifest" href="manifest.json?v=202612248">
+  <link rel="stylesheet" href="style.css?v=2026.12.24.12">
+  <link rel="manifest" href="manifest.json?v=2026122412">
   <link rel="icon" type="image/svg+xml" href="./app-icon.svg?v=2026122415">
   <link rel="apple-touch-icon" sizes="192x192" href="./app-icon.svg?v=2026122415">
 
@@ -136,7 +136,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.24.8</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.24.12</small>
 
             </div>
           </div>
@@ -318,14 +318,14 @@
               <button id="chat-options-btn" class="icon-btn" type="button" aria-label="Chat options" aria-haspopup="true">⋮</button>
               <div id="chat-options-menu" class="chat-options-menu hidden" role="menu" aria-label="Chat options">
                 <div class="chat-options-title">Chat options</div>
-                <button type="button" data-chat-action="lock">🔒 Lock / Hide Chat</button>
-                <button type="button" data-chat-action="mute">🔕 Mute / Unmute Notifications</button>
-                <button type="button" data-chat-action="pin">📌 Pin / Unpin Chat</button>
-                <button type="button" data-chat-action="archive">📦 Archive / Unarchive Chat</button>
+                <button type="button" data-chat-action="lock">🔐 Set Chat Lock</button>
+                <button type="button" data-chat-action="mute">🔕 Mute Notifications</button>
+                <button type="button" data-chat-action="pin">📌 Pin Chat</button>
+                <button type="button" data-chat-action="archive">📦 Archive Chat</button>
                 <button type="button" data-chat-action="unread">● Mark as Unread</button>
                 <button type="button" data-chat-action="clear">🧹 Clear Chat</button>
                 <div class="chat-options-divider"></div>
-                <button type="button" data-chat-action="block">⛔ Block / Unblock</button>
+                <button type="button" data-chat-action="block">⛔ Block Friend</button>
                 <button type="button" data-chat-action="report" class="delete-chat-option">⚑ Report</button>
                 <div class="chat-options-divider"></div>
                 <button type="button" class="chat-options-item" data-open-retention aria-expanded="false" aria-controls="chat-retention-submenu">
@@ -403,6 +403,7 @@
           </div>
           <div class="composer">
             <button id="emoji-picker-btn" class="composer-icon" type="button" aria-label="Choose emoji" title="Emoji">😊</button>
+            <button id="paste-message-btn" class="composer-icon paste-message-btn" type="button" aria-label="Paste copied text" title="Paste text">📋</button>
             <input id="message-input" type="text" inputmode="text" placeholder="Type a message">
             <input id="message-image-input" class="hidden" type="file" accept="image/jpeg,image/png,image/webp">
             <button id="attach-message-image-btn" class="composer-icon composer-svg-btn" type="button" aria-label="Attach image or file" title="Attach image or file">
@@ -721,7 +722,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=2026.12.24.8"></script>
+  <script src="app.js?v=2026.12.24.12"></script>
 
 </body>
 </html>

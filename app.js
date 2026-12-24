@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.7";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.12";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -18,6 +18,18 @@ const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY
 );
+
+async function sendSnapInPushEvent(type, recordId, recipientId = null) {
+  if (!currentUser || !recordId) return;
+  try {
+    const { error } = await supabaseClient.functions.invoke("snapin-push", {
+      body: { type, record_id: recordId, recipient_id: recipientId }
+    });
+    if (error) console.warn("Snap IN push event could not be delivered:", error.message || error);
+  } catch (error) {
+    console.warn("Snap IN push event failed:", error);
+  }
+}
 
 /* 2. HTML ELEMENTS */
 
@@ -134,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.7", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.12", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -300,6 +312,39 @@ function escapeHTML(value = "") {
     '"': "&quot;",
     "'": "&#39;"
   })[char]);
+}
+function linkifyPhoneText(value = "") {
+  return String(value).replace(/(\+?\d[\d\s().-]{6,}\d)/g, (match) => {
+    const digits = match.replace(/\D/g, "");
+    if (digits.length < 8 || digits.length > 15 ||
+        /^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}$/.test(match.trim()) ||
+        /^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(match.trim())) {
+      return escapeHTML(match);
+    }
+    return '<a class="message-phone-link" href="tel:' + digits + '">' + escapeHTML(match) + '</a>';
+  });
+}
+
+function linkifyMessageText(value = "") {
+  const source = String(value || "");
+  const urlPattern = /(?:https?:\/\/|www\.)[^\s]+/gi;
+  let output = "", cursor = 0, match;
+  while ((match = urlPattern.exec(source))) {
+    output += linkifyPhoneText(source.slice(cursor, match.index));
+    let raw = match[0], trailing = "";
+    while (/[.,!?;:)\]}]$/.test(raw)) {
+      trailing = raw.slice(-1) + trailing;
+      raw = raw.slice(0, -1);
+    }
+    if (raw) {
+      const href = /^https?:\/\//i.test(raw) ? raw : "https://" + raw;
+      output += '<a class="message-link" href="' + escapeHTML(href) + '" target="_blank" rel="noopener noreferrer">' + escapeHTML(raw) + '</a>';
+    }
+    output += escapeHTML(trailing);
+    cursor = match.index + match[0].length;
+  }
+  output += linkifyPhoneText(source.slice(cursor));
+  return output.replace(/\r?\n/g, "<br>");
 }
 
 function getUsername(user) {
@@ -1077,29 +1122,69 @@ async function handleLiveNotification(payload) {
   await loadNotifications();
 }
 
-/* 13. BROWSER NOTIFICATION PERMISSION */
+/* 13. BROWSER AND WEB PUSH NOTIFICATION PERMISSION */
 
-enableNotifBtn?.addEventListener("click", async () => {
-  if (!("Notification" in window)) {
-    showMessage("Notifications are not supported.");
-    return;
+const SNAPIN_VAPID_PUBLIC_KEY = "BBdWCGf7ntkeoXKyeMD_mf_n_US4fjHndkIq5YZoFILk1g4XpTOVPCftBVKQH7W0WT0LVa8vvSpZ5tAgZnlcPtM";
+
+function snapInUrlBase64ToUint8Array(value) {
+  const padding = "=".repeat((4 - value.length % 4) % 4);
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = atob(base64);
+  return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+}
+
+async function enableSnapInPushNotifications() {
+  if (!currentUser) throw new Error("Please log in before enabling notifications.");
+  if (!("Notification" in window) || !("serviceWorker" in navigator) || !("PushManager" in window)) {
+    throw new Error("Push notifications need an installed/compatible browser and HTTPS.");
   }
 
-  try {
-    const permission = await Notification.requestPermission();
-    unlockSnapAudio();
-    if (permission === "granted") {
-      showSnapSystemNotification("Snap IN", "Notifications are enabled.", "snapin-permission-test");
-      playSnapMelody("notification");
-    }
-    showMessage(
-      permission === "granted"
-        ? "Notifications enabled. Your phone/computer will use its default system notification sound."
-        : "Notification permission was not granted."
-    );
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") throw new Error("Notification permission was not granted.");
 
+  const registration = await navigator.serviceWorker.ready;
+  let subscription = await registration.pushManager.getSubscription();
+  if (!subscription) {
+    subscription = await registration.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: snapInUrlBase64ToUint8Array(SNAPIN_VAPID_PUBLIC_KEY)
+    });
+  }
+
+  const subscriptionJSON = subscription.toJSON();
+  if (!subscriptionJSON.endpoint || !subscriptionJSON.keys?.p256dh || !subscriptionJSON.keys?.auth) {
+    throw new Error("The browser returned an incomplete push subscription. Please try again.");
+  }
+
+  const { error } = await supabaseClient.from("push_subscriptions").upsert({
+    user_id: currentUser.id,
+    endpoint: subscriptionJSON.endpoint,
+    p256dh: subscriptionJSON.keys.p256dh,
+    auth: subscriptionJSON.keys.auth,
+    user_agent: navigator.userAgent.slice(0, 500),
+    updated_at: new Date().toISOString(),
+    last_seen_at: new Date().toISOString()
+  }, { onConflict: "endpoint" });
+
+  if (error) throw error;
+  registration.showNotification("Snap IN", {
+    body: "Push notifications are enabled on this device.",
+    icon: "./app-icon.svg",
+    tag: "snapin-push-enabled"
+  });
+  return true;
+}
+
+enableNotifBtn?.addEventListener("click", async () => {
+  try {
+    unlockSnapAudio();
+    await enableSnapInPushNotifications();
+    playSnapMelody("notification");
+    showMessage("Push notifications enabled on this device.");
+    enableNotifBtn.textContent = "✓ Push Notifications Enabled";
   } catch (error) {
-    showMessage(error.message);
+    console.error("Snap IN push setup failed:", error);
+    showMessage(error.message || "Could not enable push notifications.");
   }
 });
 
@@ -1269,14 +1354,17 @@ async function handleFriendSearchResultClick(event) {
       const receiverId = sendButton
         ? sendButton.dataset.sendRequest
         : resendButton.dataset.resendUser;
-      const { error } = await supabaseClient
+      const { data: createdRequest, error } = await supabaseClient
         .from("friend_requests")
         .insert({
           sender_id: currentUser.id,
           receiver_id: receiverId,
           status: "pending"
-        });
+        })
+        .select("id")
+        .single();
       if (error) throw error;
+      void sendSnapInPushEvent("friend_request", createdRequest.id);
       showMessage(resendButton ? "A new friend request has been sent." : "Friend request sent.");
     }
 
@@ -1303,6 +1391,7 @@ async function handleFriendSearchResultClick(event) {
         .eq("receiver_id", currentUser.id)
         .eq("status", "pending");
       if (error) throw error;
+      if (acceptButton) void sendSnapInPushEvent("friend_request_accepted", requestId);
       showMessage(acceptButton ? "Friend request accepted." : "Friend request declined.");
     }
 
@@ -1797,6 +1886,30 @@ function closeChatOptionsMenu(){
  const menu=$("chat-options-menu"),submenu=$("chat-retention-submenu"),toggle=menu?.querySelector("[data-open-retention]");
  menu?.classList.add("hidden");submenu?.classList.add("hidden");if(toggle)toggle.setAttribute("aria-expanded","false");
 }
+function updateChatOptionsMenuState(){
+ const friendId=activeConversationFriendId,settings=chatUserSettings.get(friendId)||{},menu=$("chat-options-menu");
+ if(!friendId||!menu)return;
+ const actions={
+  lock:settings.lock_hash?"🔒 Lock / Hide Chat":"🔐 Set Chat Lock",
+  mute:settings.is_muted?"🔔 Unmute Notifications":"🔕 Mute Notifications",
+  pin:settings.is_pinned?"📍 Unpin Chat":"📌 Pin Chat",
+  archive:settings.is_archived?"📂 Unarchive Chat":"📦 Archive Chat",
+  unread:settings.is_unread?"✓ Mark as Read":"● Mark as Unread",
+  clear:"🧹 Clear Chat"
+ };
+ Object.entries(actions).forEach(([key,label])=>{
+  const button=menu.querySelector('[data-chat-action="'+key+'"]');
+  if(button){button.textContent=label;button.classList.toggle("hidden",key==="lock"&&!!settings.is_locked);}
+ });
+ const relation=chatBlockRelations.get(friendId);
+ const blockButton=menu.querySelector('[data-chat-action="block"]');
+ if(blockButton){
+  const blockedByMe=relation?.blocker_id===currentUser?.id;
+  const blockedByFriend=relation?.blocked_id===currentUser?.id;
+  blockButton.textContent=blockedByMe?"✅ Unblock Friend":blockedByFriend?"⛔ Blocked by Friend":"⛔ Block Friend";
+  blockButton.disabled=blockedByFriend&&!blockedByMe;
+ }
+}
 function toggleChatRetentionSubmenu(force){
  const submenu=$("chat-retention-submenu"),toggle=$("chat-options-menu")?.querySelector("[data-open-retention]");
  if(!submenu||!toggle)return;
@@ -1817,7 +1930,16 @@ async function refreshChatRetentionMenu(friendId){
   if(theirs?.keep_forever&&!mine?.keep_forever)label+=" · Friend keeps indefinitely";
   else if(!mine?.keep_forever&&effectiveDays>mineDays)label+=" · Chat retained at least "+prettyDays+" by the other setting";
   if(status)status.textContent=label;
-  menu.querySelectorAll("[data-chat-retention]").forEach(b=>{const v=b.dataset.chatRetention;const selected=v==="keep"?!!mine?.keep_forever:v==="default"?!mine:!mine?.keep_forever&&Number(v)===Number(mine?.retention_days);b.classList.toggle("selected",selected);b.setAttribute("aria-pressed",String(selected));});
+  menu.querySelectorAll("[data-chat-retention]").forEach(b=>{
+   const v=b.dataset.chatRetention;
+   const currentDays=mine?.keep_forever?Infinity:(mine?.retention_days||30);
+   const selected=v==="keep"?!!mine?.keep_forever:v==="default"?!mine:!mine?.keep_forever&&Number(v)===Number(mine?.retention_days);
+   const sameAsCurrent=v==="keep"?currentDays===Infinity:v==="default"?currentDays===30:currentDays===Number(v);
+   b.classList.toggle("selected",selected);
+   b.setAttribute("aria-pressed",String(selected));
+   b.classList.toggle("hidden",sameAsCurrent);
+  });
+  updateChatOptionsMenuState();
  }catch(e){console.warn("Chat retention status unavailable",e);if(status)status.textContent="Retention status unavailable";}
 }
 async function saveChatRetentionChoice(choice){
@@ -1831,7 +1953,7 @@ async function saveChatRetentionChoice(choice){
 $("chat-options-btn")?.addEventListener("click",async e=>{
  e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;
  const opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);
- if(opening){toggleChatRetentionSubmenu(false);await refreshChatRetentionMenu(activeConversationFriendId);}
+ if(opening){toggleChatRetentionSubmenu(false);updateChatOptionsMenuState();await refreshChatRetentionMenu(activeConversationFriendId);}
 });
 $("chat-options-menu")?.addEventListener("click",async e=>{
  const retentionToggle=e.target.closest("[data-open-retention]");
@@ -1866,6 +1988,7 @@ async function saveChatSettings(friendId, patch) {
   if (error) throw error;
   chatUserSettings.set(friendId, row);
   renderChatList();
+  updateChatOptionsMenuState();
   return row;
 }
 function chatLockDigest(password, saltHex) {
@@ -1946,7 +2069,7 @@ async function handleChatControl(action){
     if(action==="mute"){await saveChatSettings(friendId,{is_muted:!s.is_muted});showMessage(s.is_muted?"Notifications unmuted.":"Notifications muted.");}
     else if(action==="pin"){await saveChatSettings(friendId,{is_pinned:!s.is_pinned});showMessage(s.is_pinned?"Chat unpinned.":"Chat pinned.");}
     else if(action==="archive"){await saveChatSettings(friendId,{is_archived:!s.is_archived});showMessage(s.is_archived?"Chat unarchived.":"Chat archived.");}
-    else if(action==="unread"){await saveChatSettings(friendId,{is_unread:true});showMessage("Chat marked as unread.");}
+    else if(action==="unread"){const next=!s.is_unread;await saveChatSettings(friendId,{is_unread:next});showMessage(next?"Chat marked as unread.":"Chat marked as read.");}
     else if(action==="clear"||action==="delete"){
       if(!confirm(action==="clear"?"Clear this chat from your view? The other person's messages remain.":"Delete this chat from your view? The other person's copy remains."))return;
       const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+friendId+"),and(sender_id.eq."+friendId+",receiver_id.eq."+currentUser.id+")");
@@ -1962,7 +2085,7 @@ async function handleChatControl(action){
         const {error}=await supabaseClient.from("chat_blocks").delete().eq("blocker_id",currentUser.id).eq("blocked_id",friendId);if(error)throw error;
         chatBlockRelations.delete(friendId);showMessage("Friend unblocked.");
       }
-      renderChatList();
+      renderChatList();updateChatOptionsMenuState();
     }else if(action==="report"){
       const reason=prompt("Report reason: spam, harassment, scam, inappropriate, other","other");if(reason===null)return;
       const allowed=["spam","harassment","scam","inappropriate","other"];
@@ -2149,7 +2272,7 @@ function messageRowMarkup(message, messageMap) {
       <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
         ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
         ${replyHTML}
-        ${message.content ? `<p>${escapeHTML(message.content)}</p>` : ""}
+        ${message.content ? `<p>${linkifyMessageText(message.content)}</p>` : ""}
         ${mediaHTML}
         ${audioHTML}
         ${privacyHTML}
@@ -2471,6 +2594,23 @@ async function performMessageAction(action) {
     showMessage(error.message || "Could not complete this message action.");
   }
 }
+
+
+$("paste-message-btn")?.addEventListener("click", async () => {
+  const input = $("message-input");
+  if (!input) return;
+  try {
+    const pasted = await navigator.clipboard.readText();
+    if (!pasted) { showMessage("Clipboard is empty."); return; }
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? input.value.length;
+    input.setRangeText(pasted, start, end, "end");
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+  } catch (error) {
+    showMessage("Clipboard access was not allowed. Long-press the message box and choose Paste.");
+  }
+});
 
 $("message-area")?.addEventListener("contextmenu", event => {
   const row = event.target.closest(".message-row[data-message-id]");
@@ -3055,6 +3195,7 @@ async function sendMessage() {
       reply_to_id: pendingReplyTo?.id || null
     }).select("*").single();
     if (error) throw error;
+    if (insertedMessage?.id) void sendSnapInPushEvent("message", insertedMessage.id);
     if (insertedMessage && activeConversationFriendId === insertedMessage.receiver_id) upsertLiveMessage(insertedMessage);
     if (input) input.value = "";
     messageImageUpload = null; messageMediaType = null;
@@ -3176,6 +3317,7 @@ $("message-area")?.addEventListener("click", async event => {
       .from("message_reactions").select("emoji")
       .eq("message_id", messageId).eq("user_id", currentUser.id).maybeSingle();
     if (readError) throw readError;
+    let reactionAdded = false;
     if (existing?.emoji === emoji) {
       const { error } = await supabaseClient.from("message_reactions")
         .delete().eq("message_id", messageId).eq("user_id", currentUser.id);
@@ -3189,7 +3331,9 @@ $("message-area")?.addEventListener("click", async event => {
       const { error } = await supabaseClient.from("message_reactions")
         .insert({ message_id: messageId, user_id: currentUser.id, emoji });
       if (error) throw error;
+      reactionAdded = true;
     }
+    if (reactionAdded) void sendSnapInPushEvent("reaction", messageId);
     await loadMessages(activeConversationFriendId);
   } catch (error) {
     console.error("Reaction update failed:", error);
@@ -3453,15 +3597,27 @@ async function createPost() {
       uploadedImagePath = imagePath;
     }
 
-    const { error } = await supabaseClient
+    const { data: createdPost, error } = await supabaseClient
       .from("posts")
       .insert({
         user_id: currentUser.id,
         content,
         image_url: imagePath
-      });
+      })
+      .select("id")
+      .single();
 
     if (error) throw error;
+    const { data: relationships, error: relationshipsError } = await supabaseClient
+      .from("friend_requests")
+      .select("sender_id,receiver_id")
+      .eq("status", "accepted")
+      .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`);
+    if (relationshipsError) throw relationshipsError;
+    const friendIds = [...new Set((relationships || []).map(item =>
+      item.sender_id === currentUser.id ? item.receiver_id : item.sender_id
+    ))];
+    friendIds.forEach(friendId => void sendSnapInPushEvent("new_post", createdPost.id, friendId));
 
     if (postContentInput) postContentInput.value = "";
     if (postImageInput) postImageInput.value = "";
@@ -4281,6 +4437,7 @@ async function startCall(friendId, callType) {
 
     if (error) throw error;
 
+    void sendSnapInPushEvent("call", call.id);
     activeCall = call;
     if (callStatus) callStatus.textContent = "Ringing...";
 
