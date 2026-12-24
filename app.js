@@ -134,7 +134,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.7", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.9", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1810,7 +1810,7 @@ function updateChatOptionsMenuState(){
  };
  Object.entries(actions).forEach(([key,label])=>{
   const button=menu.querySelector('[data-chat-action="'+key+'"]');
-  if(button){button.textContent=label;button.hidden=key==="lock"&&!!settings.is_locked;}
+  if(button){button.textContent=label;button.classList.toggle("hidden",key==="lock"&&!!settings.is_locked);}
  });
  const relation=chatBlockRelations.get(friendId);
  const blockButton=menu.querySelector('[data-chat-action="block"]');
@@ -1848,7 +1848,7 @@ async function refreshChatRetentionMenu(friendId){
    const sameAsCurrent=v==="keep"?currentDays===Infinity:v==="default"?currentDays===30:currentDays===Number(v);
    b.classList.toggle("selected",selected);
    b.setAttribute("aria-pressed",String(selected));
-   b.hidden=sameAsCurrent;
+   b.classList.toggle("hidden",sameAsCurrent);
   });
   updateChatOptionsMenuState();
  }catch(e){console.warn("Chat retention status unavailable",e);if(status)status.textContent="Retention status unavailable";}
