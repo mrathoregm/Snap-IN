@@ -4095,3 +4095,13 @@ body[data-theme="christmas"] .christmas-snow-pile{
   .snap-ai-actions { display: grid; grid-template-columns: 1fr; }
   .snap-ai-primary, .snap-ai-secondary { width: 100%; }
 }
+
+/* Chat options: Message Retention is a nested submenu, not a flat list. */
+.chat-options-menu{max-height:min(72vh,560px);overflow-y:auto;overscroll-behavior:contain}
+.chat-options-menu .chat-options-item{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:650}
+.chat-options-chevron{font-size:21px;line-height:1;opacity:.7}
+.chat-retention-submenu{margin:3px 0 2px 9px;padding:7px 0 4px 8px;border-left:2px solid var(--wa-border)}
+.chat-retention-submenu.hidden{display:none}
+.chat-retention-submenu button{font-size:12px}
+.chat-retention-submenu .chat-retention-status{line-height:1.5;overflow-wrap:anywhere}
+.chat-options-menu button:focus-visible{outline:2px solid var(--wa-green);outline-offset:1px}
