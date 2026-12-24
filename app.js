@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.5";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.5";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -46,13 +46,15 @@ const appUpdateStatus = $("app-update-status");
 // A single manual tap installs the latest published build; the service worker
 // then serves fresh HTML on every future launch while retaining offline fallback.
 function compareSnapInVersions(left, right) {
-  const a = String(left || "").split(".").map(part => Number(part) || 0);
-  const b = String(right || "").split(".").map(part => Number(part) || 0);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    const difference = (a[i] || 0) - (b[i] || 0);
-    if (difference) return difference > 0 ? 1 : -1;
-  }
-  return 0;
+  // The final segment is the update sequence (5, 6, 7...).
+  // The date in the label is a calendar date and may be corrected independently.
+  const buildNumber = value => {
+    const parts = String(value || "").split(".");
+    return Number(parts[parts.length - 1]) || 0;
+  };
+  const a = buildNumber(left);
+  const b = buildNumber(right);
+  return a === b ? 0 : (a > b ? 1 : -1);
 }
 
 let snapInUpdateCheckRunning = false;
@@ -132,7 +134,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.5", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.5", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
