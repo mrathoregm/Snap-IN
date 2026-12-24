@@ -1061,6 +1061,10 @@ async function handleLiveNotification(payload) {
   if (!payload || payload.eventType !== "INSERT" || !currentUser) return;
   const item = payload.new;
   if (!item || item.recipient_id !== currentUser.id) return;
+  if (item.sender_id && chatUserSettings.get(item.sender_id)?.is_muted && /message|chat/i.test(String(item.notification_type || ""))) {
+    await loadNotifications();
+    return;
+  }
   const now = Date.now();
   if (now - lastLiveNotificationAt < 350) return;
   lastLiveNotificationAt = now;
@@ -1702,6 +1706,11 @@ function renderChatList() {
   const empty = !friendsMarkup ? `<div class="empty-chat-list"><strong>${showArchived?"No archived chats":"No chats to show"}</strong><p>${showArchived?"Archived conversations will appear here.":"Add a friend to start a conversation."}</p></div>` : "";
   chatList.innerHTML = toolsMarkup + lockRequestMarkup + requestMarkup + (showArchived ? "" : "") + friendsMarkup + empty;
 }
+document.addEventListener("click", event => {
+  if (event.target.closest("[data-tab]") && activeConversationFriendId) {
+    relockChatIfNeeded(activeConversationFriendId);
+  }
+});
 chatList?.addEventListener("click", handleFriendSearchResultClick);
 chatList?.addEventListener("click", event => {
   const chatItem = event.target.closest("[data-chat-user-id]");
@@ -1719,6 +1728,7 @@ async function openConversation(friendId) {
     if (!unlocked) return;
     await saveChatSettings(friendId, { is_locked: false });
   }
+  if (chatUserSettings.get(friendId)?.is_unread) await saveChatSettings(friendId, { is_unread: false });
   if (chatBlockRelations.has(friendId)) {
     const relation = chatBlockRelations.get(friendId);
     if (relation.blocker_id === friendId) { showMessage("This account has blocked you. You cannot send messages."); }
@@ -1816,7 +1826,8 @@ $("chat-options-btn")?.addEventListener("click",async e=>{
 $("chat-options-menu")?.addEventListener("click",async e=>{
  const retentionToggle=e.target.closest("[data-open-retention]");
  if(retentionToggle){e.stopPropagation();toggleChatRetentionSubmenu();return;}
- const control=e.target.closest("[data-chat-action]")?.dataset.chatAction;
+ let control=e.target.closest("[data-chat-action]")?.dataset.chatAction;
+ if(control==="block"&&chatBlockRelations.get(activeConversationFriendId)?.blocker_id===currentUser?.id)control="unblock";
  if(control){closeChatOptionsMenu();await handleChatControl(control);return;}
  const choice=e.target.closest("[data-chat-retention]")?.dataset.chatRetention;
  if(choice){closeChatOptionsMenu();await saveChatRetentionChoice(choice);return;}
