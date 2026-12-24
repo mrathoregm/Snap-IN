@@ -4412,3 +4412,41 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
   object-fit: cover;
   border-radius: inherit;
 }
+
+
+/* Logo-only splash: no surrounding tile, glow, shadow or text backdrop. */
+#splash-screen {
+  background: transparent !important;
+}
+#splash-screen .splash-content {
+  width: 100%;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: transparent !important;
+}
+#splash-screen .app-logo {
+  width: min(72vw, 320px);
+  height: min(72vw, 320px);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible;
+}
+#splash-screen .app-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent !important;
+}
+#splash-screen .splash-content h1,
+#splash-screen .splash-content p,
+#splash-screen .loader {
+  display: none !important;
+}
