@@ -3,16 +3,16 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.24.25">
+  <meta name="app-version" content="2026.12.24.26">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=2026.12.24.25">
-  <link rel="manifest" href="manifest.json?v=2026122413">
-  <link rel="icon" type="image/svg+xml" href="./app-icon.svg?v=2026122415">
-  <link rel="apple-touch-icon" sizes="192x192" href="./app-icon.svg?v=2026122415">
+  <link rel="stylesheet" href="style.css?v=2026.12.24.26">
+  <link rel="manifest" href="manifest.json?v=2026122426">
+  <link rel="icon" type="image/svg+xml" href="./app-icon.svg?v=2026122426">
+  <link rel="apple-touch-icon" sizes="192x192" href="./app-icon.svg?v=2026122426">
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,50 +33,68 @@
     </div>
   </section>
 
-  <!-- LOGIN -->
+  <!-- LOGIN / SIGN UP / PASSWORD RECOVERY -->
   <section id="auth-screen" class="screen">
     <div class="auth-container">
       <div class="app-logo">✦</div>
       <h1>Snap <span>IN</span></h1>
-      <p class="subtitle">Welcome to your space</p>
+      <p class="subtitle" id="auth-subtitle">Welcome back</p>
 
-      <div class="input-group">
-        <label for="username-input">Username</label>
-        <input
-          id="username-input"
-          type="text"
-          placeholder="Enter username"
-          autocomplete="username"
-        >
+      <div id="auth-login-view">
+        <div class="input-group">
+          <label for="auth-identifier">Username or Email</label>
+          <input id="auth-identifier" type="text" placeholder="Enter username or email" autocomplete="username">
+        </div>
+        <div class="input-group">
+          <label for="password-input">Password</label>
+          <input id="password-input" type="password" placeholder="Enter password" autocomplete="current-password">
+        </div>
+        <button id="forgot-password-link" class="auth-text-btn" type="button">Forgot Password?</button>
+        <button id="login-btn" class="primary-btn" type="button">Login</button>
+        <button id="show-signup-btn" class="auth-secondary-btn" type="button">Create Account</button>
       </div>
 
-      <div class="input-group">
-        <label for="email-input">Email Address</label>
-        <input
-          id="email-input"
-          type="email"
-          placeholder="Enter your email"
-          autocomplete="email"
-        >
+      <div id="auth-signup-view" class="hidden">
+        <div class="input-group">
+          <label for="signup-username">Username</label>
+          <input id="signup-username" type="text" maxlength="24" placeholder="Choose a username" autocomplete="username">
+        </div>
+        <div class="input-group">
+          <label for="signup-email">Email Address</label>
+          <input id="signup-email" type="email" placeholder="Enter your email" autocomplete="email">
+        </div>
+        <div class="input-group">
+          <label for="signup-password">Password</label>
+          <input id="signup-password" type="password" placeholder="Create a password" autocomplete="new-password">
+        </div>
+        <button id="create-account-btn" class="primary-btn" type="button">Create Account</button>
+        <button id="show-login-btn" class="auth-secondary-btn" type="button">Back to Login</button>
       </div>
 
-      <div class="input-group">
-        <label for="password-input">Password</label>
-        <input
-          id="password-input"
-          type="password"
-          placeholder="Enter password"
-          autocomplete="current-password"
-        >
+      <div id="auth-forgot-view" class="hidden">
+        <p class="auth-help">Enter your username or registered email. We will send a password reset link to your registered email address.</p>
+        <div class="input-group">
+          <label for="forgot-identifier">Username or Email</label>
+          <input id="forgot-identifier" type="text" placeholder="Enter username or email" autocomplete="username">
+        </div>
+        <button id="send-reset-link-btn" class="primary-btn" type="button">Send Reset Link</button>
+        <button id="forgot-back-btn" class="auth-secondary-btn" type="button">Back to Login</button>
       </div>
 
-      <button id="login-btn" class="primary-btn" type="button">
-        Login / Sign Up
-      </button>
+      <div id="auth-reset-view" class="hidden">
+        <p class="auth-help">Your email has been verified. Set a new password for your account.</p>
+        <div class="input-group">
+          <label for="new-password-input">New Password</label>
+          <input id="new-password-input" type="password" placeholder="Enter new password" autocomplete="new-password">
+        </div>
+        <div class="input-group">
+          <label for="confirm-password-input">Confirm New Password</label>
+          <input id="confirm-password-input" type="password" placeholder="Enter password again" autocomplete="new-password">
+        </div>
+        <button id="save-new-password-btn" class="primary-btn" type="button">Save New Password</button>
+      </div>
 
-      <p class="auth-note">
-        Email verification is required for new accounts.
-      </p>
+      <p id="auth-status" class="auth-note" aria-live="polite">New accounts require email verification.</p>
     </div>
   </section>
 
@@ -136,7 +154,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.24.25</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.24.26</small>
 
             </div>
           </div>
@@ -639,6 +657,9 @@
       </section>
 
       <div class="profile-edit-grid">
+        <label class="profile-full-field">Change Username
+          <input id="profile-username" type="text" maxlength="24" autocomplete="username" placeholder="Choose a unique username">
+        </label>
         <label>First Name
           <input id="profile-first-name" type="text" maxlength="60">
         </label>
@@ -731,7 +752,7 @@
 </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=2026.12.24.25"></script>
+  <script src="app.js?v=2026.12.24.26"></script>
 
 
 </body>
