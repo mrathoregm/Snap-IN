@@ -3163,7 +3163,7 @@ function snapinInitial(v){const s=String(v||"U").trim();return snapinEscape((s.m
 function ensureSnapinStoryViewer(){
  if(snapinStoryViewer)return snapinStoryViewer;
  const v=document.createElement("div");v.id="snapin-story-viewer";v.className="snapin-story-viewer hidden";
- v.innerHTML=`<div class="snapin-story-stage" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="snapin-story-progress" id="snapin-story-progress"></div><header class="snapin-story-viewer-head"><div class="snapin-story-viewer-user" id="snapin-story-viewer-user"></div><button type="button" class="snapin-story-close" data-story-viewer-action="close">×</button></header><button type="button" class="snapin-story-nav prev" data-story-viewer-action="prev">‹</button><div class="snapin-story-media" id="snapin-story-media"></div><button type="button" class="snapin-story-nav next" data-story-viewer-action="next">›</button><footer class="snapin-story-viewer-foot"><p id="snapin-story-viewer-caption"></p><button type="button" class="snapin-story-delete hidden" data-story-viewer-action="delete">Delete my status</button></footer></div>`;
+ v.innerHTML=`<div class="snapin-story-stage" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="snapin-story-progress" id="snapin-story-progress"></div><header class="snapin-story-viewer-head"><div class="snapin-story-viewer-user" id="snapin-story-viewer-user"></div><button type="button" class="snapin-story-close" data-story-viewer-action="close">×</button></header><button type="button" class="snapin-story-nav prev" data-story-viewer-action="prev">‹</button><div class="snapin-story-media" id="snapin-story-media"></div><button type="button" class="snapin-story-nav next" data-story-viewer-action="next">›</button><footer class="snapin-story-viewer-foot"><div class="snapin-story-caption-wrap"><p id="snapin-story-viewer-caption"></p><div id="snapin-story-viewers" class="snapin-story-viewers hidden"></div></div><button type="button" class="snapin-story-delete hidden" data-story-viewer-action="delete">Delete my status</button></footer></div>`;
  document.body.appendChild(v);snapinStoryViewer=v;
  v.addEventListener("click",async e=>{const act=e.target.closest("[data-story-viewer-action]")?.dataset.storyViewerAction;if(!act){if(e.target===v)closeSnapinStoryViewer();return;}if(act==="close")closeSnapinStoryViewer();if(act==="next")await stepSnapinStory(1);if(act==="prev")await stepSnapinStory(-1);if(act==="delete")await deleteCurrentSnapinStory();});
  return v;
@@ -3173,6 +3173,11 @@ async function stepSnapinStory(d){if(!snapinStoryViewerState)return;if(snapinSto
 async function showSnapinStory(userId,index){
  const g=snapinStoryGroups.get(userId),s=g?.stories[index];if(!s)return closeSnapinStoryViewer();
  const v=ensureSnapinStoryViewer();snapinStoryViewerState={userId,index,storyId:s.id};v.classList.remove("hidden");
+ const viewersBox=$("snapin-story-viewers");if(viewersBox){viewersBox.classList.add("hidden");viewersBox.innerHTML="";}
+ if(s.user_id!==currentUser?.id){
+  const {error:viewError}=await supabaseClient.from("snapin_story_views").upsert({story_id:s.id,viewer_id:currentUser.id,viewed_at:new Date().toISOString()},{onConflict:"story_id,viewer_id"});
+  if(viewError)console.warn("Story view receipt could not be saved:",viewError.message);
+ }else{await loadSnapinStoryViewers(s.id);}
  $("snapin-story-viewer-user").textContent=(g.name||"Friend")+" · "+new Date(s.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
  $("snapin-story-viewer-caption").textContent=s.media_type==="text"?"":(s.content||"");
  $("snapin-story-progress").innerHTML=g.stories.map((_,i)=>`<span class="${i<index?"done":i===index?"current":""}"><i></i></span>`).join("");
@@ -3181,6 +3186,18 @@ async function showSnapinStory(userId,index){
  if(s.media_type==="text")media.innerHTML=`<div class="snapin-story-text-card"><span>SNAP IN · 24 HOURS</span><p>${snapinEscape(s.content)}</p></div>`;
  else{const {data,error}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,900);if(error)media.innerHTML='<div class="snapin-story-loading">Status unavailable.</div>';else if(s.media_type==="video"){media.innerHTML=`<video src="${snapinEscape(data.signedUrl)}" autoplay muted playsinline controls></video>`;media.querySelector("video")?.addEventListener("ended",()=>stepSnapinStory(1),{once:true});}else media.innerHTML=`<img src="${snapinEscape(data.signedUrl)}" alt="Status photo">`;}
  if(snapinStoryTimer)clearTimeout(snapinStoryTimer);const duration=s.media_type==="video"?15000:6000;const bar=$("snapin-story-progress")?.querySelector(".current i");if(bar){bar.style.transitionDuration=duration+"ms";requestAnimationFrame(()=>bar.style.width="100%");}snapinStoryTimer=setTimeout(()=>stepSnapinStory(1),duration);
+}
+async function loadSnapinStoryViewers(storyId){
+ const box=$("snapin-story-viewers");if(!box||!currentUser)return;
+ box.classList.remove("hidden");box.innerHTML='<div class="snapin-story-viewers-loading">Loading viewers…</div>';
+ const {data:views,error}=await supabaseClient.from("snapin_story_views").select("viewer_id,viewed_at").eq("story_id",storyId).order("viewed_at",{ascending:false});
+ if(error){box.innerHTML='<div class="snapin-story-viewers-loading">Could not load viewers.</div>';console.error("Story viewers failed:",error);return;}
+ if(!views?.length){box.innerHTML='<div class="snapin-story-viewers-loading">No views yet.</div>';return;}
+ const ids=[...new Set(views.map(v=>v.viewer_id))];
+ const {data:profiles,error:profileError}=await supabaseClient.from("public_profiles").select("id,username,display_name,first_name,last_name,profile_picture_url").in("id",ids);
+ const names=new Map((profiles||[]).map(p=>[p.id,getDisplayName(p,"Friend")]));
+ box.innerHTML='<div class="snapin-story-viewers-title">👁 Seen by '+views.length+'</div>'+views.map(v=>'<div class="snapin-story-viewer-row"><strong>'+snapinEscape(names.get(v.viewer_id)||"Friend")+'</strong><time>'+new Date(v.viewed_at).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})+'</time></div>').join("");
+ if(profileError)console.warn("Story viewer profiles:",profileError.message);
 }
 async function deleteCurrentSnapinStory(){
  if(!snapinStoryViewerState||!currentUser)return;const g=snapinStoryGroups.get(snapinStoryViewerState.userId),s=g?.stories[snapinStoryViewerState.index];if(!s||s.user_id!==currentUser.id)return;
@@ -3193,11 +3210,26 @@ async function publishSnapinTextStory(){
  if(!currentUser)return;const raw=prompt("Write a status for your private circle (up to 700 characters):");if(raw===null)return;const content=raw.trim();if(!content)return showMessage("Write something before publishing.");if(content.length>700)return showMessage("Status must be 700 characters or less.");
  const {error}=await supabaseClient.from("snapin_stories").insert({user_id:currentUser.id,media_type:"text",media_path:null,content});if(error)return showMessage(error.message||"Could not publish status.");showMessage("Your 24-hour status is live.");await loadSnapinStories();
 }
-async function publishSnapinMediaStory(file){
+let snapinStoryDraftFile=null,snapinStoryDraftUrl=null;
+function closeSnapinStoryComposer(){
+ const modal=$("snapin-story-composer");if(modal)modal.remove();
+ if(snapinStoryDraftUrl)URL.revokeObjectURL(snapinStoryDraftUrl);
+ snapinStoryDraftUrl=null;snapinStoryDraftFile=null;
+}
+function openSnapinStoryComposer(file){
+ closeSnapinStoryComposer();snapinStoryDraftFile=file;snapinStoryDraftUrl=URL.createObjectURL(file);
+ const modal=document.createElement("div");modal.id="snapin-story-composer";modal.className="snapin-story-composer";
+ modal.innerHTML='<div class="snapin-story-composer-stage"><header><button type="button" data-story-compose="cancel">×</button><strong>Preview status</strong><span>24 hours</span></header><div class="snapin-story-composer-photo"><img src="'+snapinEscape(snapinStoryDraftUrl)+'" alt="Status preview"><label class="snapin-story-caption-overlay"><textarea id="snapin-story-caption-input" maxlength="700" placeholder="Add a caption…"></textarea></label></div><footer><span id="snapin-story-caption-count">0/700</span><button type="button" data-story-compose="share">Share status ↗</button></footer></div>';
+ document.body.appendChild(modal);
+ const input=$("snapin-story-caption-input"),count=$("snapin-story-caption-count");
+ input?.addEventListener("input",()=>{if(count)count.textContent=input.value.length+"/700";});
+ modal.addEventListener("click",async e=>{const action=e.target.closest("[data-story-compose]")?.dataset.storyCompose;if(action==="cancel")closeSnapinStoryComposer();if(action==="share"){const caption=input?.value.trim()||"";const chosen=snapinStoryDraftFile;closeSnapinStoryComposer();await publishSnapinMediaStory(chosen,caption);}});
+}
+async function publishSnapinMediaStory(file,caption=""){
  if(!currentUser||!file)return;const allowed=["image/jpeg","image/png","image/webp"];if(!allowed.includes(file.type))return showMessage("Choose a JPG, PNG or WEBP photo.");if(file.size>30*1024*1024)return showMessage("Status media must be 30 MB or smaller.");
- const caption=(prompt("Add a caption (optional):")||"").trim().slice(0,700),ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"}[file.type],id=crypto.randomUUID(),path=`${currentUser.id}/${id}.${ext}`;
+ const ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp"}[file.type],id=crypto.randomUUID(),path=`${currentUser.id}/${id}.${ext}`;
  try{showMessage("Uploading your status…");const {error:up}=await supabaseClient.storage.from("snapin-stories").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;
- const {error:ins}=await supabaseClient.from("snapin_stories").insert({id,user_id:currentUser.id,media_type:file.type.startsWith("video/")?"video":"image",media_path:path,content:caption});if(ins){await supabaseClient.storage.from("snapin-stories").remove([path]);throw ins;}showMessage("Your 24-hour status is live.");await loadSnapinStories();
+ const {error:ins}=await supabaseClient.from("snapin_stories").insert({id,user_id:currentUser.id,media_type:"image",media_path:path,content:String(caption||"").trim().slice(0,700)});if(ins){await supabaseClient.storage.from("snapin-stories").remove([path]);throw ins;}showMessage("Your 24-hour status is live.");await loadSnapinStories();
  }catch(e){showMessage(e.message||"Could not upload status.");}
 }
 async function loadSnapinStories(){
@@ -3240,7 +3272,7 @@ async function openUpdatesPanel(){
  <input id="snapin-story-file" type="file" accept="image/jpeg,image/png,image/webp" hidden>
  </section>`;
  panel.onclick=async e=>{const action=e.target.closest("[data-story-action]")?.dataset.storyAction;if(action==="photo")panel.querySelector("#snapin-story-file")?.click();if(action==="text")await publishSnapinTextStory();const open=e.target.closest("[data-story-open]");if(open)await showSnapinStory(open.dataset.storyOpen,0);};
- panel.onchange=async e=>{if(e.target.id!=="snapin-story-file")return;const file=e.target.files?.[0];if(file)await publishSnapinMediaStory(file);e.target.value="";};
+ panel.onchange=async e=>{if(e.target.id!=="snapin-story-file")return;const file=e.target.files?.[0];if(file)openSnapinStoryComposer(file);e.target.value="";};
  await loadSnapinStories();
 }
 
