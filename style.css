@@ -4321,3 +4321,7 @@ body[data-theme="christmas"] .christmas-snow-pile{
 .snapin-story-nav{position:absolute;top:48%;z-index:3;width:40px;height:60px;border:0;background:transparent;color:#fff;font-size:38px;opacity:.78}
 .snapin-story-nav.prev{left:3px}.snapin-story-nav.next{right:3px}
 @media(max-width:600px){.snapin-status-home{padding:12px 9px}.snapin-my-status-panel{flex-wrap:wrap}.snapin-status-create-actions{width:100%;flex-direction:row}.snapin-status-create-actions button{flex:1}.snapin-friend-stories{grid-template-columns:repeat(3,minmax(0,1fr))}.snapin-story-viewer{padding:0}.snapin-story-stage{width:100%;height:100dvh;max-height:none;border-radius:0;border:0}}
+
+/* Preserve the separate Christmas snow treatment; random independent motion applies to other themes. */
+body[data-theme="christmas"] #snapin-theme-decoration .theme-deco{animation:snapin-snow-drift 11s ease-in-out infinite alternate!important}
+body[data-theme="christmas"] .snapin-ambient-layer .ambient-gem{animation:snapin-gem-float 8s ease-in-out infinite alternate!important}
