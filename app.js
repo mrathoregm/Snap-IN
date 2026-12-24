@@ -1771,7 +1771,16 @@ function withMessageTimeout(promise, ms, label) {
   ]).finally(() => clearTimeout(timer));
 }
 
-function closeChatOptionsMenu(){ $("chat-options-menu")?.classList.add("hidden"); }
+function closeChatOptionsMenu(){
+ const menu=$("chat-options-menu"),submenu=$("chat-retention-submenu"),toggle=menu?.querySelector("[data-open-retention]");
+ menu?.classList.add("hidden");submenu?.classList.add("hidden");if(toggle)toggle.setAttribute("aria-expanded","false");
+}
+function toggleChatRetentionSubmenu(force){
+ const submenu=$("chat-retention-submenu"),toggle=$("chat-options-menu")?.querySelector("[data-open-retention]");
+ if(!submenu||!toggle)return;
+ const open=typeof force==="boolean"?force:submenu.classList.contains("hidden");
+ submenu.classList.toggle("hidden",!open);toggle.setAttribute("aria-expanded",String(open));
+}
 async function refreshChatRetentionMenu(friendId){
  const status=$("chat-retention-status"),menu=$("chat-options-menu");
  if(!currentUser||!friendId||!menu)return;
@@ -1780,10 +1789,8 @@ async function refreshChatRetentionMenu(friendId){
    .or("and(user_id.eq."+currentUser.id+",friend_id.eq."+friendId+"),and(user_id.eq."+friendId+",friend_id.eq."+currentUser.id+")");
   if(error)throw error;if(activeConversationFriendId!==friendId)return;
   const rows=data||[],mine=rows.find(r=>r.user_id===currentUser.id),theirs=rows.find(r=>r.user_id===friendId);
-  const mineDays=mine?.keep_forever?Infinity:(mine?.retention_days||30);
-  const theirDays=theirs?.keep_forever?Infinity:(theirs?.retention_days||30);
-  const effectiveDays=Math.max(mineDays,theirDays);
-  const prettyDays=effectiveDays===Infinity?"indefinitely":effectiveDays===180?"6 months":effectiveDays+" days";
+  const mineDays=mine?.keep_forever?Infinity:(mine?.retention_days||30),theirDays=theirs?.keep_forever?Infinity:(theirs?.retention_days||30);
+  const effectiveDays=Math.max(mineDays,theirDays),prettyDays=effectiveDays===Infinity?"indefinitely":effectiveDays===180?"6 months":effectiveDays+" days";
   let label=mine?.keep_forever?"Kept indefinitely":"Your setting: "+(mine?.retention_days?(mine.retention_days===180?"6 months":mine.retention_days+" days"):"30 days");
   if(theirs?.keep_forever&&!mine?.keep_forever)label+=" · Friend keeps indefinitely";
   else if(!mine?.keep_forever&&effectiveDays>mineDays)label+=" · Chat retained at least "+prettyDays+" by the other setting";
@@ -1799,14 +1806,26 @@ async function saveChatRetentionChoice(choice){
   await refreshChatRetentionMenu(friendId);showMessage(choice==="keep"?"This entire conversation, including older messages, is now kept on the server.":choice==="default"?"Default 30-day auto-delete restored.":"Auto-delete setting saved.");
  }catch(e){console.error(e);showMessage(e.message||"Could not update chat retention.");}finally{if(button)button.disabled=false;}
 }
-$("chat-options-btn")?.addEventListener("click",async e=>{e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;menu.classList.toggle("hidden");if(!menu.classList.contains("hidden"))await refreshChatRetentionMenu(activeConversationFriendId);});
+$("chat-options-btn")?.addEventListener("click",async e=>{
+ e.stopPropagation();const menu=$("chat-options-menu");if(!menu)return;
+ const opening=menu.classList.contains("hidden");menu.classList.toggle("hidden",!opening);
+ if(opening){toggleChatRetentionSubmenu(false);await refreshChatRetentionMenu(activeConversationFriendId);}
+});
 $("chat-options-menu")?.addEventListener("click",async e=>{
+ const retentionToggle=e.target.closest("[data-open-retention]");
+ if(retentionToggle){e.stopPropagation();toggleChatRetentionSubmenu();return;}
  const choice=e.target.closest("[data-chat-retention]")?.dataset.chatRetention;
  if(choice){closeChatOptionsMenu();await saveChatRetentionChoice(choice);return;}
- if(e.target.closest("[data-delete-chat]")){closeChatOptionsMenu();if(!currentUser||!activeConversationFriendId)return;if(!confirm("Delete this conversation from your chat view? Your friend will still have their copy."))return;
-  try{const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+activeConversationFriendId+"),and(sender_id.eq."+activeConversationFriendId+",receiver_id.eq."+currentUser.id+")");if(error)throw error;
-   const rows=(data||[]).map(x=>({user_id:currentUser.id,message_id:x.id}));for(let i=0;i<rows.length;i+=100){const {error:hideError}=await supabaseClient.from("hidden_messages").upsert(rows.slice(i,i+100),{onConflict:"user_id,message_id",ignoreDuplicates:true});if(hideError)throw hideError;}
-   await loadMessages(activeConversationFriendId);showMessage("Chat deleted from your view. Your friend's copy is unchanged.");
+ if(e.target.closest("[data-delete-chat]")){
+  closeChatOptionsMenu();if(!currentUser||!activeConversationFriendId)return;
+  if(!confirm("Delete this conversation from your chat view? Your friend will still have their copy."))return;
+  try{
+   const friendId=activeConversationFriendId;
+   const {data,error}=await supabaseClient.from("messages").select("id").or("and(sender_id.eq."+currentUser.id+",receiver_id.eq."+friendId+"),and(sender_id.eq."+friendId+",receiver_id.eq."+currentUser.id+")");
+   if(error)throw error;
+   const rows=(data||[]).map(x=>({user_id:currentUser.id,message_id:x.id}));
+   for(let i=0;i<rows.length;i+=100){const {error:hideError}=await supabaseClient.from("hidden_messages").upsert(rows.slice(i,i+100),{onConflict:"user_id,message_id",ignoreDuplicates:true});if(hideError)throw hideError;}
+   await loadMessages(friendId);showMessage("Chat deleted from your view. Your friend's copy is unchanged.");
   }catch(err){showMessage(err.message||"Could not delete chat.");}
  }
 });
