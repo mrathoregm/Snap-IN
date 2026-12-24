@@ -324,6 +324,7 @@
                 <button type="button" data-chat-action="archive">📦 Archive Chat</button>
                 <button type="button" data-chat-action="unread">● Mark as Unread</button>
                 <button type="button" data-chat-action="clear">🧹 Clear Chat</button>
+                <button type="button" data-chat-appearance-open>🎨 Chat Appearance</button>
                 <div class="chat-options-divider"></div>
                 <button type="button" data-chat-action="block">⛔ Block Friend</button>
                 <button type="button" data-chat-action="report" class="delete-chat-option">⚑ Report</button>
@@ -724,5 +725,13 @@
   <!-- APP SCRIPT -->
   <script src="app.js?v=2026.12.24.18"></script>
 
+<div id="chat-appearance-modal" class="chat-appearance-modal hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="chat-appearance-title">
+  <div class="chat-appearance-panel">
+    <h3 id="chat-appearance-title">🎨 Chat Appearance</h3>
+    <label>Chat wallpaper<select id="chat-wallpaper-select"><option value="default">Default</option><option value="aurora">Aurora Glow</option><option value="midnight">Midnight</option><option value="sunset">Sunset</option><option value="forest">Forest</option><option value="rose">Rose Mist</option></select></label>
+    <label>Chat colour theme<select id="chat-theme-select"><option value="default">Default</option><option value="emerald">Emerald</option><option value="ocean">Ocean Blue</option><option value="violet">Violet</option><option value="rose">Rose</option><option value="amber">Amber</option></select></label>
+    <div class="chat-appearance-actions"><button type="button" id="chat-appearance-cancel">Cancel</button><button type="button" id="chat-appearance-save">Save appearance</button></div>
+  </div>
+</div>
 </body>
 </html>
