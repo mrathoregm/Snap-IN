@@ -1124,7 +1124,7 @@ async function handleLiveNotification(payload) {
 
 /* 13. BROWSER AND WEB PUSH NOTIFICATION PERMISSION */
 
-const SNAPIN_VAPID_PUBLIC_KEY = "BOh8uvpjFybf-rZldAgHED63JYEdAn4lBa-XMzW6mmWLLvzpQd9bIGpLA8BKIIjszJLnOEDJq7XpgkP6FG83fz0";
+const SNAPIN_VAPID_PUBLIC_KEY = "BBdWCGf7ntkeoXKyeMD_mf_n_US4fjHndkIq5YZoFILk1g4XpTOVPCftBVKQH7W0WT0LVa8vvSpZ5tAgZnlcPtM";
 
 function snapInUrlBase64ToUint8Array(value) {
   const padding = "=".repeat((4 - value.length % 4) % 4);
