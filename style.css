@@ -3739,3 +3739,24 @@ body[data-theme="christmas"] .christmas-snow-pile{
   body[data-theme="christmas"] .christmas-santa-static{font-size:39px!important}
   body[data-theme="christmas"] .christmas-tree-ground{font-size:59px!important;bottom:11px!important}
 }
+
+
+/* Christmas wallpaper v11: lift the tree to the snow surface; let the snow foreground hide only its base. */
+body[data-theme="christmas"] .christmas-tree-ground{
+  bottom:32px!important;
+  z-index:4!important;
+  font-size:68px!important;
+}
+body[data-theme="christmas"] .christmas-snow-pile{
+  height:38px!important;
+  z-index:5!important;
+}
+@media(max-width:600px){
+  body[data-theme="christmas"] .christmas-tree-ground{
+    bottom:27px!important;
+    font-size:59px!important;
+  }
+  body[data-theme="christmas"] .christmas-snow-pile{
+    height:31px!important;
+  }
+}
