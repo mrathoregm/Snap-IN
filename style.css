@@ -3760,3 +3760,30 @@ body[data-theme="christmas"] .christmas-snow-pile{
     height:31px!important;
   }
 }
+
+
+/* Emoji-only messages render as clean, animated WhatsApp-style stickers. */
+.message-row.emoji-sticker-message .message-bubble{
+  width:auto!important;max-width:none!important;padding:0!important;border:0!important;
+  border-radius:0!important;background:transparent!important;box-shadow:none!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-end!important;
+}
+.message-row.emoji-sticker-message.incoming .message-bubble{align-items:flex-start!important}
+.message-row.emoji-sticker-message .emoji-sticker-content{
+  display:block;padding:3px 5px;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  font-size:clamp(58px,15vw,78px);line-height:1.12;transform-origin:50% 75%;
+  filter:drop-shadow(0 5px 9px rgba(0,0,0,.20));
+  animation:snapin-emoji-sticker-float 1.9s ease-in-out infinite;will-change:transform,filter;
+}
+.message-row.emoji-sticker-message .message-reactions{margin-top:3px}
+.message-row.emoji-sticker-message .message-bubble time{
+  margin-top:2px;color:var(--wa-muted)!important;text-shadow:0 1px 3px rgba(0,0,0,.28);font-size:9px;
+}
+@keyframes snapin-emoji-sticker-float{
+  0%,100%{transform:translateY(0) scale(1) rotate(0deg);filter:drop-shadow(0 5px 9px rgba(0,0,0,.20))}
+  25%{transform:translateY(-5px) scale(1.06) rotate(-3deg);filter:drop-shadow(0 9px 12px rgba(0,0,0,.24))}
+  55%{transform:translateY(1px) scale(1.02) rotate(2deg)}
+  78%{transform:translateY(-3px) scale(1.05) rotate(-1deg)}
+}
+@media(prefers-reduced-motion:reduce){.message-row.emoji-sticker-message .emoji-sticker-content{animation:none!important}}
