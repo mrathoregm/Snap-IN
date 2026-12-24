@@ -4392,3 +4392,23 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 .auth-container .input-group{margin-top:16px}
 .auth-container .primary-btn{margin-top:18px}
 @media(max-width:480px){#auth-screen{padding:16px}.auth-container{padding:26px 22px;border-radius:22px}}
+
+
+/* Snap-IN glass-star identity */
+.app-logo,
+.brand-icon,
+.welcome-logo {
+  padding: 0;
+  overflow: hidden;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.app-logo img,
+.brand-icon img,
+.welcome-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: inherit;
+}
