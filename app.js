@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.24";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.25";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.24", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.25", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1878,7 +1878,7 @@ function renderChatList() {
     const time = lastMessage?.created_at ? new Date(lastMessage.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "New chat";
     const online = isFriendOnline(friend);
     const statusMarkup = online ? '<small class="chat-presence-label is-online"><span class="presence-check">✓</span>Online</small>' : `<small class="chat-presence-label">${escapeHTML(formatLastSeen(friend.last_seen_at))}</small>`;
-    const tags=[settings.is_pinned?"📌 Pinned":"",settings.is_muted?"🔕 Muted":"",chatBlockRelations.has(friend.id)?"⛔ Blocked":"",settings.is_unread?"● Unread":""].filter(Boolean).join(" · ");
+    const tags=[settings.is_pinned?"Pinned":"",settings.is_muted?"🔕 Muted":"",chatBlockRelations.has(friend.id)?"⛔ Blocked":"",settings.is_unread?"● Unread":""].filter(Boolean).join(" · ");
     return `<div class="chat-item ${settings.is_unread?"chat-item-unread":""}" data-chat-user-id="${escapeHTML(friend.id)}">
       <button type="button" class="chat-avatar-open" data-view-profile="${escapeHTML(friend.id)}" aria-label="View ${escapeHTML(getDisplayName(friend))} profile">${renderAvatar(friend, "chat-item-profile")}</button>
       <div class="chat-item-content"><div class="chat-item-top"><strong>${escapeHTML(getDisplayName(friend))}</strong><time>${escapeHTML(time)}</time></div>
@@ -1987,7 +1987,7 @@ function updateChatOptionsMenuState(){
  const actions={
   lock:settings.lock_hash?"🔒 Lock / Hide Chat":"🔐 Set Chat Lock",
   mute:settings.is_muted?"🔔 Unmute Notifications":"🔕 Mute Notifications",
-  pin:settings.is_pinned?"📍 Unpin Chat":"📌 Pin Chat",
+  pin:settings.is_pinned?"📍 Unpin Chat":"Pin Chat",
   archive:settings.is_archived?"📂 Unarchive Chat":"📦 Archive Chat",
   unread:settings.is_unread?"✓ Mark as Read":"● Mark as Unread",
   clear:"🧹 Clear Chat"
@@ -2429,7 +2429,7 @@ function messageRowMarkup(message, messageMap) {
   return `
     <div class="message-row ${outgoing ? "outgoing" : "incoming"}" data-message-id="${escapeHTML(message.id)}" data-message-version="${escapeHTML(version)}">
       <div class="message-bubble" data-image-url="${escapeHTML(message.image_url || "")}" data-audio-url="${escapeHTML(message.audio_url || "")}">
-        ${message.pinned_at ? '<div class="message-pinned-label">📌 Pinned message</div>' : ""}
+        ${message.pinned_at ? '<div class="message-pinned-label">Pinned message</div>' : ""}
         ${replyHTML}
         ${message.content ? `<p>${linkifyMessageText(message.content)}</p>` : ""}
         ${mediaHTML}
@@ -2637,14 +2637,14 @@ function openMessageActionMenu(messageId, x, y) {
   messageActionMenu.className = "message-action-menu";
   const messageData = activeMessages.find(item => item.id === messageId);
   const actions = [
-    ...(isMine && content ? [["edit","✏️ Edit"]] : []),
-    ["copy","📋 Copy"], ["forward","↗ Forward"],
-    ["keep",messageData?.kept_by_me ? "🔓 Resume 30-day auto-delete" : "🔒 Keep on server"],
-    ["pin",isPinned ? "📌 Unpin" : "📌 Pin"],
-    ["delete-me","🗑 Delete for me"],
-    ...(isMine ? [["delete-everyone","🚫 Delete for everyone"]] : [])
+    ...(isMine && content ? [["edit","Edit"]] : []),
+    ["copy","Copy"], ["forward","Forward"],
+    ["keep",messageData?.kept_by_me ? "Resume 30-day auto-delete" : "Keep on server"],
+    ["pin",isPinned ? "Unpin" : "Pin"],
+    ["delete-me","Delete for me"],
+    ...(isMine ? [["delete-everyone","Delete for everyone"]] : [])
   ];
-  actions.splice(0, 0, ["reply","↩ Reply"], ["react","😊 React"]);
+  actions.splice(0, 0, ["reply","Reply"], ["react","React"]);
   messageActionMenu.innerHTML = actions.map(([action,label]) =>
     `<button type="button" data-message-action="${action}">${label}</button>`).join("");
   document.body.appendChild(messageActionMenu);
@@ -2755,22 +2755,6 @@ async function performMessageAction(action) {
   }
 }
 
-
-$("paste-message-btn")?.addEventListener("click", async () => {
-  const input = $("message-input");
-  if (!input) return;
-  try {
-    const pasted = await navigator.clipboard.readText();
-    if (!pasted) { showMessage("Clipboard is empty."); return; }
-    const start = input.selectionStart ?? input.value.length;
-    const end = input.selectionEnd ?? input.value.length;
-    input.setRangeText(pasted, start, end, "end");
-    input.dispatchEvent(new Event("input", { bubbles: true }));
-    input.focus();
-  } catch (error) {
-    showMessage("Clipboard access was not allowed. Long-press the message box and choose Paste.");
-  }
-});
 
 $("message-area")?.addEventListener("contextmenu", event => {
   const row = event.target.closest(".message-row[data-message-id]");
