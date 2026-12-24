@@ -3091,7 +3091,7 @@ function snapinInitial(v){const s=String(v||"U").trim();return snapinEscape((s.m
 function ensureSnapinStoryViewer(){
  if(snapinStoryViewer)return snapinStoryViewer;
  const v=document.createElement("div");v.id="snapin-story-viewer";v.className="snapin-story-viewer hidden";
- v.innerHTML=\`<div class="snapin-story-stage" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="snapin-story-progress" id="snapin-story-progress"></div><header class="snapin-story-viewer-head"><div class="snapin-story-viewer-user" id="snapin-story-viewer-user"></div><button type="button" class="snapin-story-close" data-story-viewer-action="close">×</button></header><button type="button" class="snapin-story-nav prev" data-story-viewer-action="prev">‹</button><div class="snapin-story-media" id="snapin-story-media"></div><button type="button" class="snapin-story-nav next" data-story-viewer-action="next">›</button><footer class="snapin-story-viewer-foot"><p id="snapin-story-viewer-caption"></p><button type="button" class="snapin-story-delete hidden" data-story-viewer-action="delete">Delete my status</button></footer></div>\`;
+ v.innerHTML=`<div class="snapin-story-stage" role="dialog" aria-modal="true" aria-label="Story viewer"><div class="snapin-story-progress" id="snapin-story-progress"></div><header class="snapin-story-viewer-head"><div class="snapin-story-viewer-user" id="snapin-story-viewer-user"></div><button type="button" class="snapin-story-close" data-story-viewer-action="close">×</button></header><button type="button" class="snapin-story-nav prev" data-story-viewer-action="prev">‹</button><div class="snapin-story-media" id="snapin-story-media"></div><button type="button" class="snapin-story-nav next" data-story-viewer-action="next">›</button><footer class="snapin-story-viewer-foot"><p id="snapin-story-viewer-caption"></p><button type="button" class="snapin-story-delete hidden" data-story-viewer-action="delete">Delete my status</button></footer></div>`;
  document.body.appendChild(v);snapinStoryViewer=v;
  v.addEventListener("click",async e=>{const act=e.target.closest("[data-story-viewer-action]")?.dataset.storyViewerAction;if(!act){if(e.target===v)closeSnapinStoryViewer();return;}if(act==="close")closeSnapinStoryViewer();if(act==="next")await stepSnapinStory(1);if(act==="prev")await stepSnapinStory(-1);if(act==="delete")await deleteCurrentSnapinStory();});
  return v;
@@ -3103,11 +3103,11 @@ async function showSnapinStory(userId,index){
  const v=ensureSnapinStoryViewer();snapinStoryViewerState={userId,index,storyId:s.id};v.classList.remove("hidden");
  $("snapin-story-viewer-user").textContent=(g.name||"Friend")+" · "+new Date(s.created_at).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
  $("snapin-story-viewer-caption").textContent=s.media_type==="text"?"":(s.content||"");
- $("snapin-story-progress").innerHTML=g.stories.map((_,i)=>\`<span class="\${i<index?"done":i===index?"current":""}"><i></i></span>\`).join("");
+ $("snapin-story-progress").innerHTML=g.stories.map((_,i)=>`<span class="${i<index?"done":i===index?"current":""}"><i></i></span>`).join("");
  v.querySelector('[data-story-viewer-action="delete"]').classList.toggle("hidden",s.user_id!==currentUser?.id);
  const media=$("snapin-story-media");media.innerHTML='<div class="snapin-story-loading">Loading status…</div>';
- if(s.media_type==="text")media.innerHTML=\`<div class="snapin-story-text-card"><span>SNAP IN · 24 HOURS</span><p>\${snapinEscape(s.content)}</p></div>\`;
- else{const {data,error}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,900);if(error)media.innerHTML='<div class="snapin-story-loading">Status unavailable.</div>';else if(s.media_type==="video"){media.innerHTML=\`<video src="\${snapinEscape(data.signedUrl)}" autoplay muted playsinline controls></video>\`;media.querySelector("video")?.addEventListener("ended",()=>stepSnapinStory(1),{once:true});}else media.innerHTML=\`<img src="\${snapinEscape(data.signedUrl)}" alt="Status photo">\`;}
+ if(s.media_type==="text")media.innerHTML=`<div class="snapin-story-text-card"><span>SNAP IN · 24 HOURS</span><p>${snapinEscape(s.content)}</p></div>`;
+ else{const {data,error}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,900);if(error)media.innerHTML='<div class="snapin-story-loading">Status unavailable.</div>';else if(s.media_type==="video"){media.innerHTML=`<video src="${snapinEscape(data.signedUrl)}" autoplay muted playsinline controls></video>`;media.querySelector("video")?.addEventListener("ended",()=>stepSnapinStory(1),{once:true});}else media.innerHTML=`<img src="${snapinEscape(data.signedUrl)}" alt="Status photo">`;}
  if(snapinStoryTimer)clearTimeout(snapinStoryTimer);const duration=s.media_type==="video"?15000:6000;const bar=$("snapin-story-progress")?.querySelector(".current i");if(bar){bar.style.transitionDuration=duration+"ms";requestAnimationFrame(()=>bar.style.width="100%");}snapinStoryTimer=setTimeout(()=>stepSnapinStory(1),duration);
 }
 async function deleteCurrentSnapinStory(){
@@ -3123,7 +3123,7 @@ async function publishSnapinTextStory(){
 }
 async function publishSnapinMediaStory(file){
  if(!currentUser||!file)return;const allowed=["image/jpeg","image/png","image/webp","video/mp4","video/webm"];if(!allowed.includes(file.type))return showMessage("Choose JPG, PNG, WEBP, MP4 or WEBM.");if(file.size>30*1024*1024)return showMessage("Status media must be 30 MB or smaller.");
- const caption=(prompt("Add a caption (optional):")||"").trim().slice(0,700),ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"}[file.type],id=crypto.randomUUID(),path=\`\${currentUser.id}/\${id}.\${ext}\`;
+ const caption=(prompt("Add a caption (optional):")||"").trim().slice(0,700),ext={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","video/mp4":"mp4","video/webm":"webm"}[file.type],id=crypto.randomUUID(),path=`${currentUser.id}/${id}.${ext}`;
  try{showMessage("Uploading your status…");const {error:up}=await supabaseClient.storage.from("snapin-stories").upload(path,file,{contentType:file.type,upsert:false});if(up)throw up;
  const {error:ins}=await supabaseClient.from("snapin_stories").insert({id,user_id:currentUser.id,media_type:file.type.startsWith("video/")?"video":"image",media_path:path,content:caption});if(ins){await supabaseClient.storage.from("snapin-stories").remove([path]);throw ins;}showMessage("Your 24-hour status is live.");await loadSnapinStories();
  }catch(e){showMessage(e.message||"Could not upload status.");}
@@ -3143,22 +3143,22 @@ async function loadSnapinStories(){
   if(latest?.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(latest.media_path,600);myUrl=data?.signedUrl||"";}
   const avatar=currentProfile?.profile_picture_url||"";
   panel.querySelector("#snapin-my-status-button").innerHTML=latest
-   ?\`<button class="snapin-status-avatar has-story" data-story-open="\${currentUser.id}">\${myUrl?\`<img src="\${snapinEscape(myUrl)}" alt="">\`:"✦"}</button>\`
-   :\`<div class="snapin-status-avatar">\${avatar?\`<img src="\${snapinEscape(avatar)}" alt="">\`:snapinInitial(getDisplayName(currentProfile,"You"))}</div>\`;
+   ?`<button class="snapin-status-avatar has-story" data-story-open="${currentUser.id}">${myUrl?`<img src="${snapinEscape(myUrl)}" alt="">`:"✦"}</button>`
+   :`<div class="snapin-status-avatar">${avatar?`<img src="${snapinEscape(avatar)}" alt="">`:snapinInitial(getDisplayName(currentProfile,"You"))}</div>`;
   panel.querySelector("#snapin-my-status-label").textContent=mine?mine.stories.length+" active update(s)":"Share a photo, video or text for 24 hours";
   const friends=[...snapinStoryGroups.values()].filter(g=>g.userId!==currentUser.id).sort((a,b)=>new Date(b.stories.at(-1).created_at)-new Date(a.stories.at(-1).created_at));
-  const cards=await Promise.all(friends.map(async g=>{const s=g.stories.at(-1);let cover="";if(s.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,600);cover=data?.signedUrl||"";}return \`<button class="snapin-friend-story" data-story-open="\${g.userId}"><span class="snapin-friend-story-ring"><span class="snapin-friend-story-avatar">\${cover?\`<img src="\${snapinEscape(cover)}" alt="">\`:snapinInitial(g.name)}</span></span><strong>\${snapinEscape(g.name)}</strong><small>\${g.stories.length} update\${g.stories.length===1?"":"s"}</small></button>\`;}));
+  const cards=await Promise.all(friends.map(async g=>{const s=g.stories.at(-1);let cover="";if(s.media_path){const {data}=await supabaseClient.storage.from("snapin-stories").createSignedUrl(s.media_path,600);cover=data?.signedUrl||"";}return `<button class="snapin-friend-story" data-story-open="${g.userId}"><span class="snapin-friend-story-ring"><span class="snapin-friend-story-avatar">${cover?`<img src="${snapinEscape(cover)}" alt="">`:snapinInitial(g.name)}</span></span><strong>${snapinEscape(g.name)}</strong><small>${g.stories.length} update${g.stories.length===1?"":"s"}</small></button>`;}));
   panel.querySelector("#snapin-friend-stories").innerHTML=cards.join("")||'<div class="snapin-status-empty"><span class="snapin-status-empty-icon">✧</span><strong>No new statuses</strong><p>When your private friends share a moment, it will appear here.</p></div>';
   panel.querySelector("#snapin-story-count").textContent=String((stories||[]).length);
- }catch(e){console.error("Stories failed:",e);const list=panel.querySelector("#snapin-friend-stories");if(list)list.innerHTML=\`<div class="snapin-status-error">\${snapinEscape(e.message||"Could not load statuses.")}</div>\`;}
+ }catch(e){console.error("Stories failed:",e);const list=panel.querySelector("#snapin-friend-stories");if(list)list.innerHTML=`<div class="snapin-status-error">${snapinEscape(e.message||"Could not load statuses.")}</div>`;}
 }
 async function openUpdatesPanel(){
  const panel=$("updates-panel");if(!panel||!currentUser)return;
- panel.innerHTML=\`<section class="snapin-status-home" aria-label="Private 24-hour status">
+ panel.innerHTML=`<section class="snapin-status-home" aria-label="Private 24-hour status">
  <header class="snapin-status-heading"><span class="snapin-status-eyebrow">YOUR PRIVATE CIRCLE</span><h2>Moments that last 24 hours.</h2><p>Only you and your accepted friends can see these updates. No public feed. No likes or followers.</p><div class="snapin-status-heading-meta"><span>◷ 24-hour expiry</span><span>🔒 Private circle</span></div></header>
  <section class="snapin-my-status-panel"><div class="snapin-my-status-left" id="snapin-my-status-button"><div class="snapin-status-avatar">＋</div></div><div class="snapin-my-status-info"><strong>My status</strong><span id="snapin-my-status-label">Share your first moment</span></div><div class="snapin-status-create-actions"><button type="button" data-story-action="photo">＋ Photo / video</button><button type="button" data-story-action="text">＋ Text</button></div></section>
  <div class="snapin-status-section-title"><strong>Recent updates</strong><span><b id="snapin-story-count">0</b> active</span></div><div class="snapin-friend-stories" id="snapin-friend-stories"><div class="snapin-status-loading">Loading your private circle…</div></div>
- <input id="snapin-story-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden><p class="snapin-status-footnote">Stories expire after 24 hours. You can delete your own status anytime.</p></section>\`;
+ <input id="snapin-story-file" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden><p class="snapin-status-footnote">Stories expire after 24 hours. You can delete your own status anytime.</p></section>`;
  panel.onclick=async e=>{const action=e.target.closest("[data-story-action]")?.dataset.storyAction;if(action==="photo")panel.querySelector("#snapin-story-file")?.click();if(action==="text")await publishSnapinTextStory();const open=e.target.closest("[data-story-open]");if(open)await showSnapinStory(open.dataset.storyOpen,0);};
  panel.onchange=async e=>{if(e.target.id!=="snapin-story-file")return;const file=e.target.files?.[0];if(file)await publishSnapinMediaStory(file);e.target.value="";};
  await loadSnapinStories();
