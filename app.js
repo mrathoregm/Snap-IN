@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.12";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.14";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -146,7 +146,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.24.12", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.24.14", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1705,6 +1705,18 @@ async function loadFriendRequests() {
 
 /* 17. FRIEND LIST */
 
+async function refreshChatLockResetRequests() {
+  if (!currentUser) return;
+  const { data, error } = await supabaseClient.from("chat_lock_reset_requests")
+    .select("id,requester_id,friend_id,status,created_at")
+    .or("requester_id.eq." + currentUser.id + ",friend_id.eq." + currentUser.id)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  if (error) throw error;
+  chatLockResetRequests = data || [];
+  renderChatList();
+}
+
 async function loadFriends() {
   if (!currentUser) return;
 
@@ -1733,47 +1745,39 @@ async function loadFriends() {
     return;
   }
 
-  const { data: profiles, error: profileError } =
-    await supabaseClient
-      .from("public_profiles")
-      .select("*")
-      .in("id", friendIds);
-
+  const [
+    { data: profiles, error: profileError },
+    { data: presenceProfiles, error: presenceError },
+    { data: settingRows, error: settingError },
+    { data: blockRows, error: blockError },
+    { data: resetRows, error: resetError },
+    { data: recentMessages, error: messagesError }
+  ] = await Promise.all([
+    supabaseClient.from("public_profiles").select("*").in("id", friendIds),
+    supabaseClient.from("friend_presence").select("id,is_online,last_seen_at").in("id", friendIds),
+    supabaseClient.from("chat_user_settings").select("*").eq("user_id", currentUser.id),
+    supabaseClient.from("chat_blocks").select("blocker_id,blocked_id").or("blocker_id.eq." + currentUser.id + ",blocked_id.eq." + currentUser.id),
+    supabaseClient.from("chat_lock_reset_requests").select("id,requester_id,friend_id,status,created_at").or("requester_id.eq." + currentUser.id + ",friend_id.eq." + currentUser.id).order("created_at", { ascending: false }).limit(50),
+    supabaseClient.from("messages").select("sender_id, receiver_id, created_at").or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`).order("created_at", { ascending: false }).limit(500)
+  ]);
   if (profileError) throw profileError;
-
-  const { data: presenceProfiles, error: presenceError } = await supabaseClient
-    .from("friend_presence").select("id,is_online,last_seen_at").in("id", friendIds);
   if (presenceError) console.warn("Friend presence details could not be loaded:", presenceError);
+  if (settingError) console.warn("Chat settings could not be loaded:", settingError);
+  if (blockError) console.warn("Block list could not be loaded:", blockError);
+  if (resetError) console.warn("Chat lock reset requests could not be loaded:", resetError);
+  if (messagesError) console.warn("Recent chat previews could not be loaded:", messagesError);
+
   const presenceMap = new Map((presenceProfiles || []).map(item => [item.id, item]));
   currentFriends = (profiles || []).map(profile => {
     const presence = presenceMap.get(profile.id);
     const lastSeen = presence?.last_seen_at || profile.last_seen_at || null;
-    // Realtime Presence is the only source of truth for Online.
-    // Database is_online can remain stale after a force-close/background kill.
     const isOnline = presenceUserIds.has(profile.id);
     return { ...profile, is_online: isOnline, last_seen_at: lastSeen };
   });
-
-  // Load per-user chat controls and block state for the current account.
-  const [{ data: settingRows, error: settingError }, { data: blockRows, error: blockError }, { data: resetRows, error: resetError }] = await Promise.all([
-    supabaseClient.from("chat_user_settings").select("*").eq("user_id", currentUser.id),
-    supabaseClient.from("chat_blocks").select("blocker_id,blocked_id").or("blocker_id.eq." + currentUser.id + ",blocked_id.eq." + currentUser.id),
-    supabaseClient.from("chat_lock_reset_requests").select("id,requester_id,friend_id,status,created_at").or("requester_id.eq." + currentUser.id + ",friend_id.eq." + currentUser.id).order("created_at", { ascending: false }).limit(50)
-  ]);
-  if (settingError) console.warn("Chat settings could not be loaded:", settingError);
-  if (blockError) console.warn("Block list could not be loaded:", blockError);
-  if (resetError) console.warn("Chat lock reset requests could not be loaded:", resetError);
   chatUserSettings = new Map((settingRows || []).map(row => [row.friend_id, row]));
   chatBlockRelations = new Map((blockRows || []).map(row => [row.blocker_id === currentUser.id ? row.blocked_id : row.blocker_id, row]));
   chatLockResetRequests = resetRows || [];
 
-  const { data: recentMessages, error: messagesError } = await supabaseClient
-    .from("messages")
-    .select("sender_id, receiver_id, created_at")
-    .or(`sender_id.eq.${currentUser.id},receiver_id.eq.${currentUser.id}`)
-    .order("created_at", { ascending: false })
-    .limit(500);
-  if (messagesError) console.warn("Recent chat previews could not be loaded:", messagesError);
   latestChatMessages = new Map();
   (recentMessages || []).forEach(message => {
     const otherId = message.sender_id === currentUser.id ? message.receiver_id : message.sender_id;
@@ -1844,8 +1848,9 @@ function renderChatList() {
       }).join("")}
     </section>` : "";
   const lockRequestMarkup = incomingLockRequests.length ? `
-    <section class="chat-friend-requests chat-lock-reset-requests"><div class="chat-request-heading"><strong>Lock reset requests</strong><span>${incomingLockRequests.length} PENDING</span></div>
-      ${incomingLockRequests.map(row=>{const requester=currentFriends.find(f=>f.id===row.requester_id);return `<div class="friend-request-chat-item"><div class="friend-request-chat-content"><strong>${escapeHTML(requester?getDisplayName(requester):"A friend")} wants to reset their Chat Lock.</strong><div class="friend-request-chat-actions"><button type="button" data-lock-reset-approve="${row.id}">Allow</button><button type="button" class="danger-btn" data-lock-reset-deny="${row.id}">Deny</button></div></div></div>`;}).join("")}
+    <section class="chat-friend-requests chat-lock-reset-requests">
+      <div class="chat-request-heading"><strong>🔴 Chat Password Reset Requests</strong><span class="chat-request-critical">IMPORTANT · ${incomingLockRequests.length} PENDING</span></div>
+      ${incomingLockRequests.map(row=>{const requester=currentFriends.find(f=>f.id===row.requester_id);return `<div class="friend-request-chat-item chat-lock-reset-item"><div class="friend-request-chat-avatar chat-lock-reset-avatar">!</div><div class="friend-request-chat-content"><div class="chat-lock-reset-label">PASSWORD RESET REQUEST</div><strong>${escapeHTML(requester?getDisplayName(requester):"A friend")} wants to reset their Chat Lock.</strong><small>Review this request before allowing access.</small><div class="friend-request-chat-actions"><button type="button" data-lock-reset-approve="${row.id}">Allow Reset</button><button type="button" class="danger-btn" data-lock-reset-deny="${row.id}">Deny</button></div></div></div>`;}).join("")}
     </section>` : "";
   const toolsMarkup = `<div class="chat-list-tools">
     <button type="button" data-toggle-archived>${showArchived ? "← Back to Chats" : "📦 Archived ("+archivedFriends.length+")"}</button>
@@ -2082,7 +2087,7 @@ async function verifyChatLock(friendId, settings) {
   if(confirm("Incorrect password. Send a password-reset request to your friend?")){
     const {data,error}=await supabaseClient.from("chat_lock_reset_requests").insert({requester_id:currentUser.id,friend_id:friendId,status:"pending"}).select("id,requester_id,friend_id,status,created_at").single();
     if(error)showMessage(error.message||"Could not send reset request.");
-    else{chatLockResetRequests.unshift(data);showMessage("Reset request sent. Your friend must Allow it; until then this chat stays locked.");}
+    else{chatLockResetRequests.unshift(data);renderChatList();showMessage("Reset request sent. Your friend must Allow it; until then this chat stays locked.");}
   }
   return false;
 }
@@ -2107,11 +2112,7 @@ async function lockCurrentChat(){
   }catch(e){showMessage(e.message||"Could not lock chat.");}
 }
 async function unlockLockedChatPrompt(){
-  const {data:latestRequests,error:requestError}=await supabaseClient.from("chat_lock_reset_requests")
-    .select("id,requester_id,friend_id,status,created_at")
-    .or("requester_id.eq."+currentUser.id+",friend_id.eq."+currentUser.id)
-    .order("created_at",{ascending:false}).limit(50);
-  if(!requestError)chatLockResetRequests=latestRequests||[];
+  await refreshChatLockResetRequests().catch(error=>console.warn("Latest chat lock requests unavailable:",error));
   const locked=currentFriends.filter(f=>chatUserSettings.get(f.id)?.is_locked);
   if(!locked.length){showMessage("No locked chats.");return;}
   const usernames=locked.map(f=>"@"+f.username).join(", ");
@@ -2179,7 +2180,7 @@ chatList?.addEventListener("click",async e=>{
     const id=(approve||deny).dataset.lockResetApprove||(deny?.dataset.lockResetDeny);
     const status=approve?"approved":"denied";
     const {error}=await supabaseClient.from("chat_lock_reset_requests").update({status,resolved_at:new Date().toISOString()}).eq("id",id).eq("friend_id",currentUser.id);
-    if(error)showMessage(error.message);else{showMessage(status==="approved"?"Password reset allowed.":"Password reset denied.");await loadFriends();}
+    if(error)showMessage(error.message);else{showMessage(status==="approved"?"Password reset allowed.":"Password reset denied.");await refreshChatLockResetRequests();}
     return;
   }
 });
@@ -4147,9 +4148,18 @@ function subscribeToUpdates() {
   const tables = [
     ["posts", loadFeed],
 
-    ["friend_requests", async () => {
+    ["friend_requests", async payload => {
       await loadFriendRequests();
-      await loadFriends();
+      // Pending requests only affect the request strip; accepted/deleted
+      // relationships also need the heavier friend/profile/chat refresh.
+      if (payload?.eventType === "DELETE" || payload?.new?.status === "accepted" || payload?.old?.status === "accepted") {
+        await loadFriends();
+      }
+    }],
+
+    ["chat_lock_reset_requests", async () => {
+      try { await refreshChatLockResetRequests(); }
+      catch (error) { console.warn("Live chat lock request refresh failed:", error); }
     }],
 
     ["notifications", handleLiveNotification],

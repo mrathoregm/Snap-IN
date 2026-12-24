@@ -4126,3 +4126,45 @@ body[data-theme="christmas"] .christmas-snow-pile{
 .message-bubble .message-link:visited { color: #9b8cff; }
 .message-bubble .message-phone-link { color: #35b8e8; }
 .paste-message-btn { font-size: 16px; }
+
+
+/* Critical Chat Lock reset requests stay pinned above regular conversations. */
+.chat-lock-reset-requests {
+  border: 1px solid rgba(239, 68, 68, .62) !important;
+  border-radius: 13px;
+  background: rgba(220, 53, 69, .075) !important;
+  box-shadow: 0 0 0 1px rgba(220, 53, 69, .08), 0 7px 22px rgba(220, 53, 69, .08);
+}
+.chat-lock-reset-requests .chat-request-heading,
+.chat-lock-reset-requests .chat-request-heading strong { color: #ff5a67; }
+.chat-request-critical {
+  color: #fff !important;
+  background: #d92d3a;
+  border-radius: 999px;
+  padding: 4px 7px;
+  font-size: 8px !important;
+  font-weight: 900;
+  letter-spacing: .04em;
+}
+.chat-lock-reset-item {
+  border-color: rgba(239, 68, 68, .45) !important;
+  background: rgba(220, 53, 69, .055) !important;
+}
+.chat-lock-reset-avatar {
+  background: rgba(220, 53, 69, .16) !important;
+  color: #ff5967 !important;
+  font-weight: 900;
+}
+.chat-lock-reset-label {
+  display: inline-block;
+  margin: 0 0 5px;
+  padding: 3px 6px;
+  border-radius: 5px;
+  color: #fff;
+  background: #d92d3a;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: .06em;
+}
+.chat-lock-reset-item .friend-request-chat-content > strong { display: block; }
+.chat-lock-reset-item .friend-request-chat-content > small { display: block; margin-top: 5px; color: var(--wa-muted); }
