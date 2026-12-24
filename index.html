@@ -3,14 +3,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.24.6">
+  <meta name="app-version" content="2026.12.24.7">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#071426">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
-  <link rel="stylesheet" href="style.css?v=2026.12.24.6">
-  <link rel="manifest" href="manifest.json?v=202612246">
+  <link rel="stylesheet" href="style.css?v=2026.12.24.7">
+  <link rel="manifest" href="manifest.json?v=202612247">
   <link rel="icon" type="image/svg+xml" href="./app-icon.svg?v=2026122415">
   <link rel="apple-touch-icon" sizes="192x192" href="./app-icon.svg?v=2026122415">
 
@@ -136,7 +136,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.24.25</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.24.7</small>
 
             </div>
           </div>
@@ -181,6 +181,10 @@
             Calls
           </button>
 
+          <button class="chat-tab" type="button" data-tab="ai">
+            ✦ AI
+          </button>
+
         </nav>
 
         <!-- CHAT LIST HEADING -->
@@ -208,7 +212,59 @@
       </aside>
 
       <!-- RIGHT CONVERSATION PANEL -->
+
       <main class="conversation-panel">
+
+        <section id="snap-ai-panel" class="snap-ai-panel hidden" aria-label="Snap AI">
+          <header class="snap-ai-header">
+            <div class="snap-ai-brand">
+              <div class="snap-ai-mark">✦</div>
+              <div>
+                <h2>Snap AI</h2>
+                <p>Web research · Your private Knowledge Base</p>
+              </div>
+            </div>
+            <button id="snap-ai-refresh-btn" class="snap-ai-refresh" type="button">↻ Refresh</button>
+          </header>
+
+          <div class="snap-ai-workspace">
+            <div class="snap-ai-intro">
+              <span class="snap-ai-eyebrow">LEARN FROM THE WEB</span>
+              <h3>Build your own knowledge.</h3>
+              <p>Search a topic. Snap AI will collect relevant web pages and save searchable sections to your private Knowledge Base.</p>
+            </div>
+
+            <div class="snap-ai-search-box">
+              <label for="snap-ai-query">What should Snap AI research?</label>
+              <textarea id="snap-ai-query" rows="2" maxlength="1200" placeholder="Example: Supabase Edge Functions security best practices"></textarea>
+              <div class="snap-ai-actions">
+                <button id="snap-ai-learn-btn" class="snap-ai-primary" type="button">Search web &amp; learn</button>
+                <button id="snap-ai-kb-search-btn" class="snap-ai-secondary" type="button">Search my knowledge</button>
+              </div>
+              <p id="snap-ai-status" class="snap-ai-status" aria-live="polite">Your saved sources stay private to your account.</p>
+            </div>
+
+            <section class="snap-ai-section">
+              <div class="snap-ai-section-heading">
+                <h3>Research results</h3>
+                <span>Sources and saved text</span>
+              </div>
+              <div id="snap-ai-results" class="snap-ai-results">
+                <div class="snap-ai-empty">Start by researching a topic from the web or searching your saved knowledge.</div>
+              </div>
+            </section>
+
+            <section class="snap-ai-section">
+              <div class="snap-ai-section-heading">
+                <h3>My Knowledge Base</h3>
+                <span>Latest 20 sources</span>
+              </div>
+              <div id="snap-ai-sources" class="snap-ai-sources">
+                <div class="snap-ai-empty">Saved sources will appear here.</div>
+              </div>
+            </section>
+          </div>
+        </section>
 
         <!-- WELCOME SCREEN -->
         <div class="welcome-panel" id="welcome-panel">
@@ -645,7 +701,7 @@
   </div>
 
   <!-- APP SCRIPT -->
-  <script src="app.js?v=2026.12.24.6"></script>
+  <script src="app.js?v=2026.12.24.7"></script>
 
 </body>
 </html>
