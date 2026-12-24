@@ -4147,3 +4147,26 @@ body[data-theme="christmas"] .christmas-snow-pile{
 
 /* Keep in-chat password reset actions visually attached to the active conversation. */
 .chat-lock-reset-inline{margin:8px 10px 14px;}
+
+/* Per-chat wallpaper and accent themes */
+.conversation-view[data-chat-theme="emerald"] { --wa-accent:#20c978; --wa-accent-soft:rgba(32,201,120,.14); --wa-bubble-out:#164b38; --wa-bubble-in:#253b32; }
+.conversation-view[data-chat-theme="ocean"] { --wa-accent:#35b9ee; --wa-accent-soft:rgba(53,185,238,.15); --wa-bubble-out:#164765; --wa-bubble-in:#253b4a; }
+.conversation-view[data-chat-theme="violet"] { --wa-accent:#b18aff; --wa-accent-soft:rgba(177,138,255,.16); --wa-bubble-out:#49346d; --wa-bubble-in:#332b49; }
+.conversation-view[data-chat-theme="rose"] { --wa-accent:#ff8cae; --wa-accent-soft:rgba(255,140,174,.15); --wa-bubble-out:#66364a; --wa-bubble-in:#49313b; }
+.conversation-view[data-chat-theme="amber"] { --wa-accent:#ffc15c; --wa-accent-soft:rgba(255,193,92,.15); --wa-bubble-out:#654a25; --wa-bubble-in:#483a29; }
+#message-area[data-chat-wallpaper="aurora"] { background-image:radial-gradient(ellipse at 12% 8%,rgba(45,212,191,.20),transparent 48%),radial-gradient(ellipse at 88% 88%,rgba(139,92,246,.22),transparent 48%); }
+#message-area[data-chat-wallpaper="midnight"] { background-image:radial-gradient(ellipse at 50% 0%,rgba(96,115,255,.18),transparent 58%),linear-gradient(145deg,rgba(13,19,40,.35),rgba(4,8,20,.18)); }
+#message-area[data-chat-wallpaper="sunset"] { background-image:radial-gradient(ellipse at 8% 10%,rgba(255,145,77,.22),transparent 50%),radial-gradient(ellipse at 90% 90%,rgba(220,80,130,.20),transparent 52%); }
+#message-area[data-chat-wallpaper="forest"] { background-image:radial-gradient(ellipse at 10% 10%,rgba(54,150,95,.23),transparent 52%),radial-gradient(ellipse at 90% 90%,rgba(170,190,90,.14),transparent 52%); }
+#message-area[data-chat-wallpaper="rose"] { background-image:radial-gradient(ellipse at 10% 12%,rgba(255,120,170,.20),transparent 52%),radial-gradient(ellipse at 90% 88%,rgba(175,100,200,.17),transparent 50%); }
+#message-area[data-chat-wallpaper="default"] { background-image:none; }
+.message-row .message-bubble { touch-action:pan-y; transition:transform .16s ease; }
+.chat-appearance-modal { position:fixed; inset:0; z-index:25000; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(0,0,0,.72); }
+.chat-appearance-modal.hidden { display:none !important; }
+.chat-appearance-panel { width:min(100%,390px); padding:22px; border:1px solid var(--wa-border); border-radius:20px; background:var(--wa-panel); color:var(--wa-text); box-shadow:0 20px 70px rgba(0,0,0,.4); display:grid; gap:14px; }
+.chat-appearance-panel h3 { margin:0; font-size:18px; }
+.chat-appearance-panel label { display:grid; gap:7px; font-size:12px; font-weight:700; color:var(--wa-muted); }
+.chat-appearance-panel select { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--wa-border); border-radius:11px; background:var(--wa-input); color:var(--wa-text); font:inherit; }
+.chat-appearance-actions { display:flex; justify-content:flex-end; gap:9px; }
+.chat-appearance-actions button { min-height:40px; padding:9px 14px; border:1px solid var(--wa-border); border-radius:11px; background:var(--wa-input); color:var(--wa-text); font-weight:800; }
+.chat-appearance-actions #chat-appearance-save { border:0; background:var(--wa-green); color:white; }
