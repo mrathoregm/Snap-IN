@@ -1,4 +1,4 @@
-const CACHE_NAME = "snapin-shell-2026-12-25-5";
+const CACHE_NAME = "snapin-shell-2026-12-24-5";
 
 self.addEventListener("install", event => {
   self.skipWaiting();
