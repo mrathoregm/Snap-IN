@@ -916,3 +916,17 @@ create policy snapin_stories_media_delete on storage.objects for delete to authe
 );
 do $$ begin alter publication supabase_realtime add table public.snapin_stories;
 exception when duplicate_object then null; when undefined_object then null; end $$;
+
+
+-- Stories are photo and text only; no video feature.
+alter table public.snapin_stories drop constraint if exists snapin_stories_media_type_check;
+alter table public.snapin_stories add constraint snapin_stories_media_type_check
+  check (media_type in ('image','text'));
+alter table public.snapin_stories drop constraint if exists snapin_stories_payload_check;
+alter table public.snapin_stories add constraint snapin_stories_payload_check check (
+  (media_type='text' and media_path is null and content is not null and length(btrim(content)) between 1 and 700)
+  or (media_type='image' and media_path is not null and content is not null and length(content)<=700)
+);
+update storage.buckets
+set allowed_mime_types=array['image/jpeg','image/png','image/webp']
+where id='snapin-stories';
