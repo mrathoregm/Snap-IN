@@ -4744,3 +4744,35 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 }
 #avatar-lightbox-emoji[hidden],#avatar-lightbox-image[hidden]{display:none!important}
 #active-chat-name{cursor:pointer}
+
+
+/* v49: AMOLED-first appearance. Themes keep accent colors for controls and message bubbles only. */
+#main-screen,
+#main-screen .messenger-app,
+#main-screen .chat-sidebar,
+#main-screen .conversation-panel,
+#main-screen .welcome-panel,
+#main-screen .tab-panel,
+#auth-screen,
+#splash-screen{
+  background:#000!important;
+  background-color:#000!important;
+  background-image:none!important;
+}
+#main-screen::before,#main-screen::after,
+#main-screen .chat-sidebar::before,#main-screen .chat-sidebar::after,
+#main-screen .conversation-panel::before,#main-screen .conversation-panel::after,
+#main-screen .welcome-panel::before,#main-screen .welcome-panel::after,
+#auth-screen::before,#auth-screen::after{
+  content:none!important;display:none!important;background:none!important;box-shadow:none!important;
+}
+#snapin-theme-decoration .theme-deco,
+.snapin-ambient-layer .ambient-gem{
+  filter:none!important;
+  -webkit-filter:none!important;
+  text-shadow:none!important;
+  box-shadow:none!important;
+}
+#snapin-theme-decoration{filter:none!important;box-shadow:none!important}
+#snapin-theme-decoration .theme-deco{opacity:.82!important}
+.snapin-ambient-layer .ambient-gem{opacity:.9!important}
