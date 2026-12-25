@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.52";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.53";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.52", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.53", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1321,36 +1321,30 @@ apiHubConnections?.addEventListener("click", async event => {
 
 /* OWNER ACCESS + MANAGEMENT DASHBOARD */
 let snapInIsOwner = false;
+let ownerManagementData = { users: [], reports: [], stats: {} };
+let ownerReportFilter = "open";
 const ownerManagementModal = $("owner-management-modal");
 const ownerManagementStatus = $("owner-management-status");
 
-async function callOwnerManagement(action) {
+async function callOwnerManagement(action, extra = {}) {
   if (!currentUser) throw new Error("Please sign in first.");
-  const { data, error } = await supabaseClient.functions.invoke("snapin-owner-management", { body: { action } });
+  const { data, error } = await supabaseClient.functions.invoke("snapin-owner-management", { body: { action, ...extra } });
   if (error) throw new Error(error.message || "Owner management request failed.");
   if (!data || data.error) throw new Error(data?.error || "Owner management returned no data.");
   return data;
 }
 
 async function refreshSnapInOwnerAccess() {
-  if (!currentUser) {
-    snapInIsOwner = false;
-  } else {
-    try {
-      const result = await callOwnerManagement("bootstrap");
-      snapInIsOwner = Boolean(result.is_owner);
-    } catch (error) {
-      console.warn("Snap-IN owner access check failed:", error);
-      snapInIsOwner = false;
-    }
+  if (!currentUser) snapInIsOwner = false;
+  else {
+    try { const result = await callOwnerManagement("bootstrap"); snapInIsOwner = Boolean(result.is_owner); }
+    catch (error) { console.warn("Snap-IN owner access check failed:", error); snapInIsOwner = false; }
   }
   $("api-hub-btn")?.classList.toggle("hidden", !snapInIsOwner);
   $("owner-management-btn")?.classList.toggle("hidden", !snapInIsOwner);
   const aiTab = document.querySelector('.chat-tab[data-tab="ai"]');
   aiTab?.classList.toggle("hidden", !snapInIsOwner);
-  if (!snapInIsOwner && aiTab?.classList.contains("active")) {
-    document.querySelector('.chat-tab[data-tab="chats"]')?.click();
-  }
+  if (!snapInIsOwner && aiTab?.classList.contains("active")) document.querySelector('.chat-tab[data-tab="chats"]')?.click();
   return snapInIsOwner;
 }
 
@@ -1359,71 +1353,126 @@ function setOwnerManagementStatus(message, isError = false) {
   ownerManagementStatus.textContent = message;
   ownerManagementStatus.classList.toggle("is-error", isError);
 }
-
 function formatOwnerDate(value) {
   if (!value) return "Not available";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Not available" : date.toLocaleString();
 }
-
-function renderOwnerManagement(data) {
-  const stats = data.stats || {};
-  const statLabels = [
-    ["users","Total users"],["online_now","Online now"],["active_24h","Active in 24h"],
-    ["posts","Posts"],["stories","Stories"],["friend_requests","Friend requests"],
-    ["messages","Messages sent"],["calls","Calls"],["reports","Reports"],["notifications","Notifications"]
+function renderOwnerManagementStats(stats = {}) {
+  const cards = [
+    ["total_users","Registered users"],["new_users_7d","New this week"],
+    ["open_reports","Open reports"],["suspended_users","Suspended accounts"]
   ];
-  const statsHost = $("owner-management-stats");
-  if (statsHost) statsHost.innerHTML = statLabels.map(([key,label]) =>
+  const host = $("owner-management-stats");
+  if (host) host.innerHTML = cards.map(([key,label]) =>
     '<article class="owner-stat-card"><span>'+escapeHTML(label)+'</span><strong>'+Number(stats[key] || 0).toLocaleString()+'</strong></article>'
   ).join("");
-
-  const usersHost = $("owner-management-users");
-  const users = data.users || [];
-  if (usersHost) usersHost.innerHTML = users.length ? users.map(user => {
-    const name = user.display_name || user.username || "Snap-IN user";
-    return '<article class="owner-management-item"><div><strong>'+escapeHTML(name)+'</strong><small>@'+escapeHTML(user.username || "user")+'</small></div><span class="owner-user-presence '+(user.is_online ? "is-online" : "")+'">'+(user.is_online ? "Online" : "Offline")+'</span><small>Joined '+escapeHTML(formatOwnerDate(user.created_at))+' · Last seen '+escapeHTML(formatOwnerDate(user.last_seen_at))+'</small></article>';
-  }).join("") : '<p class="api-hub-empty">No user profiles found.</p>';
-
-  const reportsHost = $("owner-management-reports");
-  const reports = data.reports || [];
-  if (reportsHost) reportsHost.innerHTML = reports.length ? reports.map(report =>
-    '<article class="owner-management-item"><div><strong>'+escapeHTML(report.reason || "User report")+'</strong><small>'+escapeHTML(report.reporter_name)+' reported '+escapeHTML(report.reported_name)+'</small></div><p>'+escapeHTML(report.details || "No additional details.")+'</p><small>'+escapeHTML(formatOwnerDate(report.created_at))+'</small></article>'
-  ).join("") : '<p class="api-hub-empty">No reports have been submitted.</p>';
-
-  const activityHost = $("owner-management-activity");
-  const activity = data.activity || [];
-  if (activityHost) activityHost.innerHTML = activity.length ? activity.map(item =>
-    '<article class="owner-management-item"><div><strong>'+escapeHTML(item.actor_name || "Snap-IN user")+'</strong><small>'+escapeHTML(item.summary || item.type || "Activity")+(item.target_name ? " · "+escapeHTML(item.target_name) : "")+'</small></div><small>'+escapeHTML(formatOwnerDate(item.created_at))+'</small></article>'
-  ).join("") : '<p class="api-hub-empty">No recent activity found.</p>';
 }
-
+function renderOwnerManagementUsers() {
+  const host = $("owner-management-users");
+  if (!host) return;
+  const query = ($("owner-management-user-search")?.value || "").trim().toLowerCase();
+  const users = (ownerManagementData.users || []).filter(user =>
+    [user.display_name,user.username,user.email].some(value => String(value || "").toLowerCase().includes(query))
+  );
+  host.innerHTML = users.length ? users.map(user => {
+    const name = user.display_name || user.username || "Snap-IN user";
+    const state = user.is_suspended ? "Suspended" : (user.is_online ? "Online" : "Active account");
+    return '<button type="button" class="owner-management-user-card" data-owner-user-id="'+escapeHTML(user.id)+'"><span class="owner-management-user-main"><strong>'+escapeHTML(name)+'</strong><small>@'+escapeHTML(user.username || "username unavailable")+' · '+escapeHTML(user.email || "Email unavailable")+'</small></span><span class="owner-management-user-state '+(user.is_suspended ? "is-suspended" : "")+'">'+escapeHTML(state)+'</span><span class="owner-management-open">Manage ›</span></button>';
+  }).join("") : '<p class="api-hub-empty">No matching user accounts.</p>';
+}
+function renderOwnerManagementReports() {
+  const host = $("owner-management-reports");
+  if (!host) return;
+  const reports = (ownerManagementData.reports || []).filter(report => ownerReportFilter === "all" || report.status === "open");
+  host.innerHTML = reports.length ? reports.map(report => {
+    const open = report.status === "open";
+    return '<article class="owner-management-report"><div class="owner-management-report-top"><strong>'+escapeHTML(report.reason || "User report")+'</strong><span class="owner-report-status '+(open ? "is-open" : "")+'">'+escapeHTML(report.status || "open")+'</span></div><p><b>Reported:</b> '+escapeHTML(report.reported_name)+' · <b>By:</b> '+escapeHTML(report.reporter_name)+'</p><p>'+escapeHTML(report.details || "No additional details were provided.")+'</p><small>'+escapeHTML(formatOwnerDate(report.created_at))+'</small>'+(open ? '<div class="owner-management-report-actions"><button type="button" data-report-action="resolved" data-report-id="'+escapeHTML(report.id)+'">Mark resolved</button><button type="button" data-report-action="dismissed" data-report-id="'+escapeHTML(report.id)+'">Dismiss report</button></div>' : (report.admin_note ? '<small>Owner note: '+escapeHTML(report.admin_note)+'</small>' : ""))+'</article>';
+  }).join("") : '<p class="api-hub-empty">'+(ownerReportFilter === "open" ? "No open safety reports." : "No reports found.")+'</p>';
+}
+function renderOwnerUserDetails(user) {
+  const host = $("owner-management-users");
+  if (!host) return;
+  const name = user.display_name || user.username || "Snap-IN user";
+  const detail = document.createElement("section");
+  detail.className = "owner-management-user-detail";
+  detail.innerHTML = '<div class="owner-management-detail-head"><div><h5>'+escapeHTML(name)+'</h5><small>'+escapeHTML(user.email || "Email unavailable")+'</small></div><button type="button" data-owner-detail-close>Close</button></div><dl><div><dt>Username</dt><dd>@'+escapeHTML(user.username || "—")+'</dd></div><div><dt>Joined</dt><dd>'+escapeHTML(formatOwnerDate(user.created_at))+'</dd></div><div><dt>Last seen</dt><dd>'+escapeHTML(formatOwnerDate(user.last_seen_at))+'</dd></div><div><dt>Account status</dt><dd>'+(user.is_suspended ? "Suspended" : "Not suspended")+'</dd></div><div><dt>Account ID</dt><dd>'+escapeHTML(user.id)+'</dd></div></dl><label class="owner-management-reason-label">Reason / admin note<textarea id="owner-management-action-reason" rows="2" maxlength="500" placeholder="Enter a reason before changing account access"></textarea></label><div class="owner-management-detail-actions">'+(user.is_suspended ? '<button type="button" data-user-action="restore" data-user-id="'+escapeHTML(user.id)+'">Restore account</button>' : '<button type="button" class="danger" data-user-action="suspend" data-user-id="'+escapeHTML(user.id)+'">Suspend account</button>')+'</div>';
+  host.querySelector(".owner-management-user-detail")?.remove();
+  host.prepend(detail);
+  detail.scrollIntoView({behavior:"smooth",block:"nearest"});
+}
 async function refreshOwnerManagementDashboard() {
   if (!snapInIsOwner) return;
-  setOwnerManagementStatus("Loading users, reports and activity…");
+  setOwnerManagementStatus("Loading important account and safety information…");
   try {
     const data = await callOwnerManagement("dashboard");
-    renderOwnerManagement(data);
+    ownerManagementData = data;
+    renderOwnerManagementStats(data.stats);
+    renderOwnerManagementUsers();
+    renderOwnerManagementReports();
     setOwnerManagementStatus(data.privacy_note || "Dashboard updated.");
-  } catch (error) {
-    setOwnerManagementStatus(error.message || "Could not load management data.", true);
-  }
+  } catch (error) { setOwnerManagementStatus(error.message || "Could not load management data.", true); }
 }
-
 async function openOwnerManagement() {
   if (!snapInIsOwner || !ownerManagementModal) return;
   settingsMenu?.classList.add("hidden");
   ownerManagementModal.classList.remove("hidden");
+  ownerReportFilter = "open";
+  document.querySelectorAll("[data-report-filter]").forEach(button => button.classList.toggle("active", button.dataset.reportFilter === "open"));
   await refreshOwnerManagementDashboard();
 }
-
 $("owner-management-btn")?.addEventListener("click", openOwnerManagement);
 $("owner-management-close")?.addEventListener("click", () => ownerManagementModal?.classList.add("hidden"));
 $("owner-management-refresh")?.addEventListener("click", refreshOwnerManagementDashboard);
+$("owner-management-user-search")?.addEventListener("input", renderOwnerManagementUsers);
+$("owner-management-report-filter")?.addEventListener("click", event => {
+  const button = event.target.closest("[data-report-filter]");
+  if (!button) return;
+  ownerReportFilter = button.dataset.reportFilter;
+  document.querySelectorAll("[data-report-filter]").forEach(item => item.classList.toggle("active", item === button));
+  renderOwnerManagementReports();
+});
+$("owner-management-users")?.addEventListener("click", async event => {
+  const close = event.target.closest("[data-owner-detail-close]");
+  if (close) { close.closest(".owner-management-user-detail")?.remove(); return; }
+  const action = event.target.closest("[data-user-action]");
+  if (action) {
+    const user = ownerManagementData.users.find(item => item.id === action.dataset.userId);
+    if (!user) return;
+    const reason = $("owner-management-action-reason")?.value.trim() || "";
+    if (!reason) return showMessage("Please enter a reason before changing account access.");
+    const verb = action.dataset.userAction === "suspend" ? "suspend" : "restore access to";
+    if (!window.confirm("Are you sure you want to "+verb+" this account?")) return;
+    action.disabled = true;
+    try {
+      await callOwnerManagement("moderate_user", { user_id: user.id, moderation_action: action.dataset.userAction, reason });
+      showMessage(action.dataset.userAction === "suspend" ? "Account suspended." : "Account access restored.");
+      await refreshOwnerManagementDashboard();
+    } catch (error) { showMessage(error.message || "Could not update account."); action.disabled = false; }
+    return;
+  }
+  const card = event.target.closest("[data-owner-user-id]");
+  if (card) {
+    const user = ownerManagementData.users.find(item => item.id === card.dataset.ownerUserId);
+    if (user) renderOwnerUserDetails(user);
+  }
+});
+$("owner-management-reports")?.addEventListener("click", async event => {
+  const button = event.target.closest("[data-report-action]");
+  if (!button) return;
+  const status = button.dataset.reportAction;
+  const note = window.prompt(status === "resolved" ? "Optional note about how this report was handled:" : "Why is this report being dismissed? (optional)") || "";
+  if (status === "dismissed" && !window.confirm("Dismiss this report?")) return;
+  button.disabled = true;
+  try {
+    await callOwnerManagement("review_report", { report_id: button.dataset.reportId, status, admin_note: note });
+    showMessage(status === "resolved" ? "Report marked resolved." : "Report dismissed.");
+    await refreshOwnerManagementDashboard();
+  } catch (error) { showMessage(error.message || "Could not update report."); button.disabled = false; }
+});
 ownerManagementModal?.addEventListener("click", event => {
   if (event.target === ownerManagementModal) ownerManagementModal.classList.add("hidden");
 });
-
 
 settingsMenu?.addEventListener("click", event => {
   event.stopPropagation();
