@@ -4488,10 +4488,10 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 
 /* Splash-only refinement: half-size logo with three orbiting star trails. */
 #splash-screen .app-logo{
-  width:36px!important;
-  height:36px!important;
+  width:74px!important;
+  height:74px!important;
   margin:0 auto 20px!important;
-  border-radius:12px!important;
+  border-radius:20px!important;
   background:transparent!important;
   box-shadow:none!important;
   overflow:visible!important;
@@ -4529,6 +4529,12 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 #splash-screen .trail-three{
   width:88px;height:88px;margin:-44px 0 0 -44px;
   animation-duration:3.5s;opacity:.58;transform:rotate(235deg);
+}
+#splash-screen .trail-four{
+  width:100px;height:100px;margin:-50px 0 0 -50px;
+  animation-duration:2.55s;animation-direction:reverse;
+  opacity:.68;transform:rotate(300deg);
+  filter:drop-shadow(0 0 4px rgba(255,190,105,.8));
 }
 @keyframes splash-star-orbit{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){
