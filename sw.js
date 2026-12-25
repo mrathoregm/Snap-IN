@@ -41,21 +41,20 @@ self.addEventListener("fetch", event => {
   }
 
   // App shell: serve instantly from Cache Storage, then refresh quietly in background.
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request);
-    const refresh = fetch(request).then(async response => {
-      if (response && response.ok) await cache.put(request, response.clone());
-      return response;
-    });
+  const cachePromise = caches.open(CACHE_NAME);
+  const refreshPromise = cachePromise.then(cache => fetch(request).then(async response => {
+    if (response && response.ok) await cache.put(request, response.clone());
+    return response;
+  }));
+  event.waitUntil(refreshPromise.catch(() => {}));
 
-    if (cached) {
-      event.waitUntil(refresh.catch(() => {}));
-      return cached;
-    }
+  event.respondWith((async () => {
+    const cache = await cachePromise;
+    const cached = await cache.match(request);
+    if (cached) return cached;
 
     try {
-      return await refresh;
+      return await refreshPromise;
     } catch (error) {
       if (request.mode === "navigate") {
         const fallback = await cache.match("./index.html");
