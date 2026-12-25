@@ -4592,3 +4592,31 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
     radial-gradient(ellipse at 88% 88%,rgba(139,92,246,.22),transparent 48%),
     linear-gradient(145deg,#07121b,#080d1b)!important;
 }
+
+
+/* v44: black opening backdrop with the same floating emoji field as chat; logo untouched. */
+#splash-screen{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  background:#000!important;
+  background-image:none!important;
+}
+#splash-screen>.snapin-ambient-layer{
+  position:absolute!important;
+  inset:0!important;
+  z-index:0!important;
+  display:block!important;
+  opacity:1!important;
+  pointer-events:none!important;
+  overflow:hidden!important;
+}
+#splash-screen>.snapin-ambient-layer .ambient-gem{
+  opacity:.34!important;
+  filter:drop-shadow(0 0 5px rgba(255,255,255,.16))!important;
+}
+#splash-screen>.splash-content{
+  position:relative!important;
+  z-index:2!important;
+  background:transparent!important;
+}
