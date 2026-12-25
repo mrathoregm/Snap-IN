@@ -4582,3 +4582,13 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 #splash-screen .splash-star-trail{animation-play-state:paused!important;}
 #splash-screen .app-logo.logo-ready,
 #splash-screen .app-logo.logo-ready .splash-star-trail{animation-play-state:running!important;}
+
+
+/* Splash background matched to the chat wallpaper: dark aurora glow. */
+#splash-screen{
+  background-color:#07121b!important;
+  background-image:
+    radial-gradient(ellipse at 12% 8%,rgba(45,212,191,.20),transparent 48%),
+    radial-gradient(ellipse at 88% 88%,rgba(139,92,246,.22),transparent 48%),
+    linear-gradient(145deg,#07121b,#080d1b)!important;
+}
