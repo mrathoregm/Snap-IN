@@ -4484,3 +4484,53 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
   opacity: 1 !important;
   mix-blend-mode: normal !important;
 }
+
+
+/* Splash-only refinement: half-size logo with three orbiting star trails. */
+#splash-screen .app-logo{
+  width:36px!important;
+  height:36px!important;
+  margin:0 auto 20px!important;
+  border-radius:12px!important;
+  background:transparent!important;
+  box-shadow:none!important;
+  overflow:visible!important;
+  isolation:isolate;
+}
+#splash-screen .app-logo img{
+  width:100%!important;
+  height:100%!important;
+  object-fit:contain!important;
+  position:relative;
+  z-index:2;
+}
+#splash-screen .splash-star-trail{
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:62px;
+  height:62px;
+  margin:-31px 0 0 -31px;
+  border-radius:50%;
+  pointer-events:none;
+  z-index:1;
+  background:conic-gradient(from 0deg,transparent 0deg,transparent 250deg,rgba(255,255,255,.03) 270deg,rgba(255,255,255,.95) 315deg,rgba(111,235,255,.55) 332deg,transparent 350deg);
+  -webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
+  mask:radial-gradient(farthest-side,transparent calc(100% - 2px),#000 calc(100% - 1.5px));
+  animation:splash-star-orbit 2.1s linear infinite;
+  filter:drop-shadow(0 0 4px rgba(130,220,255,.85));
+}
+#splash-screen .trail-two{
+  width:76px;height:76px;margin:-38px 0 0 -38px;
+  animation-duration:2.8s;animation-direction:reverse;
+  opacity:.78;transform:rotate(115deg);
+  filter:drop-shadow(0 0 4px rgba(255,190,105,.8));
+}
+#splash-screen .trail-three{
+  width:88px;height:88px;margin:-44px 0 0 -44px;
+  animation-duration:3.5s;opacity:.58;transform:rotate(235deg);
+}
+@keyframes splash-star-orbit{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){
+  #splash-screen .splash-star-trail{animation:none!important}
+}
