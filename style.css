@@ -4646,3 +4646,30 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 #splash-screen>.splash-content{
   background:transparent!important;
 }
+
+
+/* v46: render profile emojis as large, centered avatar artwork in every avatar size. */
+.avatar.avatar-emoji,
+.my-avatar.avatar-emoji,
+.public-profile-avatar.avatar-emoji,
+#incoming-call-avatar.avatar-emoji{
+  display:grid!important;
+  place-items:center!important;
+  padding:0!important;
+  line-height:1!important;
+  text-align:center!important;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif!important;
+  font-size:clamp(25px,calc(var(--avatar-size,44px)*.78),68px)!important;
+  font-weight:400!important;
+  letter-spacing:0!important;
+  overflow:hidden!important;
+  vertical-align:middle!important;
+}
+.avatar.avatar-emoji{font-size:34px!important}
+.public-profile-avatar.avatar-emoji{font-size:66px!important}
+#incoming-call-avatar.avatar-emoji{font-size:42px!important}
+.profile-search-card .avatar.avatar-emoji,
+.call-history-card .avatar.avatar-emoji{font-size:36px!important}
+.chat-avatar-open .avatar.avatar-emoji{width:44px!important;height:44px!important;font-size:34px!important}
+.public-profile-avatar-wrap{width:100%;display:flex;justify-content:center;align-items:center}
+.public-profile-avatar{flex:0 0 88px}
