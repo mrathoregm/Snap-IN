@@ -4851,3 +4851,47 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 .owner-user-presence.is-online{color:#39d98a}
 .owner-management-privacy{margin:16px 0 0;color:var(--wa-muted);font-size:10px;line-height:1.5}
 @media(max-width:600px){.owner-management-modal-content{width:96vw;padding:13px}.owner-management-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-management-header-actions{gap:4px}.owner-management-header-actions .secondary-btn{padding:0 7px}}
+ 
+
+/* v53: focused owner console — account moderation and report review only. */
+.owner-management-modal-content{width:min(96vw,760px);max-width:760px;max-height:min(92vh,900px);overflow:auto;padding:18px}
+.owner-management-header-actions{display:flex;align-items:center;gap:7px}
+.owner-management-header-actions .secondary-btn{min-height:34px;padding:0 10px;border:1px solid var(--wa-border);border-radius:9px;background:var(--wa-panel-soft);color:var(--wa-text);font-size:11px;font-weight:700}
+.owner-management-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:14px 0}
+.owner-stat-card{display:grid;gap:5px;min-width:0;padding:12px;border:1px solid var(--wa-border);border-radius:12px;background:var(--wa-panel-soft)}
+.owner-stat-card span{color:var(--wa-muted);font-size:10px;line-height:1.3}
+.owner-stat-card strong{font-size:20px;font-variant-numeric:tabular-nums}
+.owner-management-section{display:grid;gap:9px;margin-top:20px}
+.owner-management-section h4{margin:0;font-size:14px}
+.owner-management-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.owner-management-section-heading span{color:var(--wa-muted);font-size:10px}
+.owner-management-search{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-input);color:var(--wa-text);font:inherit;font-size:13px}
+.owner-management-list{display:grid;gap:8px}
+.owner-management-user-card{display:flex;align-items:center;gap:10px;width:100%;padding:12px;border:1px solid var(--wa-border);border-radius:12px;background:var(--wa-panel-soft);color:var(--wa-text);text-align:left;cursor:pointer}
+.owner-management-user-main{display:grid;gap:4px;flex:1;min-width:0}
+.owner-management-user-main strong{font-size:12px}
+.owner-management-user-main small{color:var(--wa-muted);font-size:10px;overflow-wrap:anywhere}
+.owner-management-user-state,.owner-report-status{padding:4px 7px;border-radius:20px;background:rgba(34,197,94,.1);color:#5bd69a;font-size:9px;font-weight:700;white-space:nowrap}
+.owner-management-user-state.is-suspended,.owner-report-status.is-open{background:rgba(239,68,68,.12);color:#ff8989}
+.owner-management-open{font-size:10px;color:var(--wa-muted);white-space:nowrap}
+.owner-management-user-detail,.owner-management-report{display:grid;gap:9px;padding:13px;border:1px solid var(--wa-border);border-radius:13px;background:var(--wa-panel)}
+.owner-management-detail-head,.owner-management-report-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.owner-management-detail-head h5{margin:0 0 4px;font-size:14px}
+.owner-management-detail-head small,.owner-management-report small{color:var(--wa-muted);font-size:10px;overflow-wrap:anywhere}
+.owner-management-detail-head button{border:0;background:transparent;color:var(--wa-muted);font-size:11px}
+.owner-management-user-detail dl{display:grid;gap:8px;margin:0}
+.owner-management-user-detail dl>div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;font-size:11px}
+.owner-management-user-detail dt{color:var(--wa-muted)}
+.owner-management-user-detail dd{margin:0;overflow-wrap:anywhere}
+.owner-management-reason-label{display:grid;gap:6px;color:var(--wa-muted);font-size:11px}
+.owner-management-reason-label textarea{width:100%;padding:9px;border:1px solid var(--wa-border);border-radius:9px;background:var(--wa-input);color:var(--wa-text);font:inherit;font-size:12px;resize:vertical}
+.owner-management-detail-actions button,.owner-management-report-actions button{min-height:34px;padding:0 11px;border:1px solid var(--wa-border);border-radius:9px;background:var(--wa-panel-soft);color:var(--wa-text);font-size:11px;font-weight:700}
+.owner-management-detail-actions button.danger,.owner-management-report-actions button:last-child{border-color:rgba(239,68,68,.3);color:#ff8989}
+.owner-management-report p{margin:0;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.owner-management-report-top strong{font-size:12px}
+.owner-management-report-actions{display:flex;gap:8px;flex-wrap:wrap}
+.owner-management-filter{display:flex;gap:6px}
+.owner-management-filter button{min-height:30px;padding:0 11px;border:1px solid var(--wa-border);border-radius:20px;background:transparent;color:var(--wa-muted);font-size:10px}
+.owner-management-filter button.active{background:var(--wa-panel-soft);border-color:var(--wa-green);color:var(--wa-text)}
+.owner-management-privacy{margin:16px 0 0;color:var(--wa-muted);font-size:10px;line-height:1.5}
+@media(max-width:600px){.owner-management-modal-content{width:96vw;padding:13px}.owner-management-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-management-header-actions{gap:4px}.owner-management-user-card{flex-wrap:wrap}.owner-management-user-main{flex-basis:100%}}
