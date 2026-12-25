@@ -4776,3 +4776,22 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 #snapin-theme-decoration{filter:none!important;box-shadow:none!important}
 #snapin-theme-decoration .theme-deco{opacity:.82!important}
 .snapin-ambient-layer .ambient-gem{opacity:.9!important}
+
+/* v50: compact account-menu avatar and modern profile-picture editor. */
+.my-account-menu-button{display:flex!important;align-items:center!important;gap:11px!important}
+.my-account-menu-avatar{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;overflow:hidden;border:1px solid var(--wa-border);border-radius:50%;background:var(--wa-panel-soft);font-size:17px}
+.my-account-menu-avatar .my-account-avatar-render{display:block;width:100%;height:100%;border-radius:50%;object-fit:cover}
+.my-account-menu-avatar .my-account-avatar-render.avatar-emoji{display:grid;place-items:center;font-size:22px!important;line-height:1}
+.profile-avatar-picker-modern{display:flex;justify-content:center;margin:8px 0 18px;padding:18px 14px;background:transparent;border:0}
+.profile-avatar-editor{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}
+.profile-avatar-edit-trigger{position:relative;display:block;width:112px;height:112px;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
+.profile-avatar-picker-modern .profile-avatar-preview{width:112px;height:112px;flex:0 0 112px;border:2px solid var(--wa-green);background:var(--wa-panel-soft);font-size:48px}
+.profile-avatar-picker-modern .profile-avatar-preview img{display:block;width:100%;height:100%;object-fit:cover}
+.profile-avatar-pencil{position:absolute;right:1px;bottom:1px;display:grid;place-items:center;width:35px;height:35px;border:3px solid var(--wa-panel);border-radius:50%;background:var(--wa-green);color:#07130d;box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.profile-avatar-pencil svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.profile-avatar-options{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:9px;width:min(100%,340px);padding:12px;border:1px solid var(--wa-border);border-radius:14px;background:var(--wa-panel)}
+.profile-avatar-photo-button,.profile-avatar-emoji-label{display:flex;align-items:center;justify-content:center;min-height:42px;padding:0 12px;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-panel-soft);color:var(--wa-text);font-size:12px;font-weight:700;cursor:pointer}
+.profile-avatar-emoji-label{display:none}
+.profile-avatar-options input[type="text"]{grid-column:1/-1;width:100%;height:43px;margin:0;padding:0 12px;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-input);color:var(--wa-text);font:inherit;font-size:16px;text-align:center}
+.profile-avatar-remove-button{grid-column:1/-1;min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--wa-muted);font-size:11px}
+@media(max-width:420px){.profile-avatar-picker-modern{padding:14px 8px}.profile-avatar-options{width:100%}}
