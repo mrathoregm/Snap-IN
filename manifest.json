@@ -7,15 +7,15 @@
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#fffafd",
-  "theme_color": "#fffafd",
+  "background_color": "#03030a",
+  "theme_color": "#03030a",
   "categories": [
     "social",
     "communication"
   ],
   "icons": [
     {
-      "src": "./snapin-logo.png?v=2026122433",
+      "src": "./snapin-logo.png?v=2026122434",
       "sizes": "1024x1024",
       "type": "image/png",
       "purpose": "any"
