@@ -1,7 +1,23 @@
-const CACHE_NAME = "snapin-shell-2026-12-25-36";
+const CACHE_NAME = "snapin-shell-2026-12-25-37";
+const SHELL_FILES = [
+  "./",
+  "./index.html",
+  "./style.css?v=2026.12.24.36",
+  "./app.js?v=2026.12.24.37",
+  "./manifest.json?v=2026122436",
+  "./snapin-logo.png?v=2026122436"
+];
 
 self.addEventListener("install", event => {
-  self.skipWaiting();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    await Promise.allSettled(SHELL_FILES.map(async path => {
+      const request = new Request(new URL(path, self.registration.scope).href, { cache: "reload" });
+      const response = await fetch(request);
+      if (response && response.ok) await cache.put(request, response);
+    }));
+    await self.skipWaiting();
+  })());
 });
 
 self.addEventListener("activate", event => {
@@ -18,37 +34,37 @@ self.addEventListener("fetch", event => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
+  // Explicit version checks and manual update URLs must always reach GitHub Pages.
+  if (url.searchParams.has("snapin-version-check") || url.searchParams.has("snapin-build") || url.searchParams.has("fresh")) {
+    event.respondWith(fetch(request));
+    return;
+  }
+
+  // App shell: serve instantly from Cache Storage, then refresh quietly in background.
   event.respondWith((async () => {
-    try {
-      // Unique query prevents an old installed start_url or browser HTTP cache
-      // from repeatedly serving yesterday's index.html or app assets.
-      const freshUrl = new URL(url.href);
-      freshUrl.searchParams.set("__snapin_network", String(Date.now()));
-      const freshRequest = new Request(freshUrl.href, {
-        method: "GET",
-        headers: request.headers,
-        credentials: "same-origin",
-        redirect: "follow",
-        cache: "no-store"
-      });
-      const response = await fetch(freshRequest);
-      if (response && response.ok) {
-        const cache = await caches.open(CACHE_NAME);
-        await cache.put(request, response.clone());
-      }
+    const cache = await caches.open(CACHE_NAME);
+    const cached = await cache.match(request);
+    const refresh = fetch(request).then(async response => {
+      if (response && response.ok) await cache.put(request, response.clone());
       return response;
+    });
+
+    if (cached) {
+      event.waitUntil(refresh.catch(() => {}));
+      return cached;
+    }
+
+    try {
+      return await refresh;
     } catch (error) {
-      const cached = await caches.match(request);
-      if (cached) return cached;
       if (request.mode === "navigate") {
-        const fallback = await caches.match("./index.html");
+        const fallback = await cache.match("./index.html");
         if (fallback) return fallback;
       }
       throw error;
     }
   })());
 });
-
 
 /* Web Push: notifications can arrive while Snap IN is closed or in background. */
 self.addEventListener("push", event => {
