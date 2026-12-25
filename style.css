@@ -4673,3 +4673,57 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 .chat-avatar-open .avatar.avatar-emoji{width:44px!important;height:44px!important;font-size:34px!important}
 .public-profile-avatar-wrap{width:100%;display:flex;justify-content:center;align-items:center}
 .public-profile-avatar{flex:0 0 88px}
+
+
+/* v47: full-screen profile photo viewer with profile information beneath it. */
+#avatar-lightbox-modal{
+  align-items:stretch!important;
+  justify-content:center!important;
+  padding:0!important;
+  overflow-y:auto!important;
+  background:rgba(0,0,0,.97)!important;
+}
+#avatar-lightbox-modal .avatar-lightbox-sheet{
+  display:flex;
+  flex-direction:column;
+  width:min(100%,760px);
+  min-height:100%;
+  padding:clamp(58px,8vh,84px) 18px max(24px,env(safe-area-inset-bottom));
+  margin:auto;
+  gap:18px;
+}
+#avatar-lightbox-modal .avatar-lightbox-photo-wrap{
+  display:flex;
+  flex:0 0 auto;
+  align-items:center;
+  justify-content:center;
+  min-height:34vh;
+  max-height:58vh;
+  width:100%;
+}
+#avatar-lightbox-modal img{
+  max-width:min(92vw,620px)!important;
+  max-height:56vh!important;
+  width:auto!important;
+  height:auto!important;
+  object-fit:contain!important;
+  border-radius:14px!important;
+}
+#avatar-lightbox-modal .avatar-lightbox-details{
+  width:100%;
+  max-width:620px;
+  margin:0 auto;
+  color:#fff;
+}
+#avatar-lightbox-modal .avatar-lightbox-details:empty{display:none}
+#avatar-lightbox-modal .avatar-lightbox-details .public-profile-name{color:#fff;font-size:21px}
+#avatar-lightbox-modal .avatar-lightbox-details .public-profile-row{border-color:rgba(255,255,255,.16);font-size:13px}
+#avatar-lightbox-modal .avatar-lightbox-details .public-profile-row span{color:#aeb6c5}
+#avatar-lightbox-modal .avatar-lightbox-details .public-profile-row strong{color:#fff}
+#avatar-lightbox-modal .avatar-lightbox-details .remove-friend-profile-btn{width:100%;margin-top:16px}
+#avatar-lightbox-modal .avatar-lightbox-close{position:fixed;z-index:2}
+@media(max-width:560px){
+  #avatar-lightbox-modal .avatar-lightbox-sheet{width:100%;padding:70px 16px max(22px,env(safe-area-inset-bottom))}
+  #avatar-lightbox-modal .avatar-lightbox-photo-wrap{min-height:28vh;max-height:48vh}
+  #avatar-lightbox-modal img{max-width:92vw!important;max-height:46vh!important}
+}
