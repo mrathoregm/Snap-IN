@@ -1,11 +1,11 @@
-const CACHE_NAME = "snapin-shell-2026-12-25-49";
+const CACHE_NAME = "snapin-shell-2026-12-25-50";
 const SHELL_FILES = [
   "./",
   "./index.html",
-  "./style.css?v=2026.12.25.49",
-  "./app.js?v=2026.12.25.49",
-  "./manifest.json?v=2026122549",
-  "./snapin-logo.png?v=2026122549"
+  "./style.css?v=2026.12.25.50",
+  "./app.js?v=2026.12.25.50",
+  "./manifest.json?v=2026122550",
+  "./snapin-logo.png?v=2026122550"
 ];
 
 self.addEventListener("install", event => {
