@@ -4795,3 +4795,37 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 .profile-avatar-options input[type="text"]{grid-column:1/-1;width:100%;height:43px;margin:0;padding:0 12px;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-input);color:var(--wa-text);font:inherit;font-size:16px;text-align:center}
 .profile-avatar-remove-button{grid-column:1/-1;min-height:36px;border:0;border-radius:9px;background:transparent;color:var(--wa-muted);font-size:11px}
 @media(max-width:420px){.profile-avatar-picker-modern{padding:14px 8px}.profile-avatar-options{width:100%}}
+
+
+/* v51: secure Snap-IN API Hub. */
+.api-hub-modal-content{width:min(94vw,560px);max-width:560px;max-height:min(88vh,820px);overflow:auto;padding:20px}
+.api-hub-modal-content .modal-header{align-items:flex-start;gap:12px}
+.api-hub-subtitle{margin:5px 0 0;color:var(--wa-muted);font-size:12px;line-height:1.5}
+.api-hub-security-note{display:flex;align-items:flex-start;gap:10px;margin:14px 0;padding:12px;border:1px solid rgba(34,197,94,.25);border-radius:12px;background:rgba(34,197,94,.07);color:var(--wa-text);font-size:12px;line-height:1.55}
+.api-hub-security-note span:first-child{font-size:18px}
+.api-hub-connect-card{display:grid;gap:12px;padding:15px;border:1px solid var(--wa-border);border-radius:15px;background:var(--wa-panel-soft)}
+.api-hub-section-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.api-hub-section-heading h4{margin:0;font-size:14px}
+.api-hub-section-heading>span{color:var(--wa-muted);font-size:10px;text-align:right}
+.api-hub-connect-card>label{display:grid;gap:6px;color:var(--wa-muted);font-size:11px;font-weight:700}
+.api-hub-connect-card input,.api-hub-connect-card select{width:100%;min-height:42px;padding:0 12px;border:1px solid var(--wa-border);border-radius:10px;background:var(--wa-input);color:var(--wa-text);font:inherit;font-size:14px}
+.api-hub-connect-card input:focus,.api-hub-connect-card select:focus{outline:2px solid var(--wa-green);outline-offset:1px}
+.api-hub-connect-card .primary-btn{margin-top:2px}
+.api-hub-status{margin:0;color:var(--wa-muted);font-size:11px;line-height:1.5}
+.api-hub-status.is-error,.api-hub-error{color:#ff8585}
+.api-hub-connections-section{display:grid;gap:11px;margin-top:20px}
+.api-hub-connections{display:grid;gap:9px}
+.api-hub-empty{margin:0;padding:16px;border:1px dashed var(--wa-border);border-radius:12px;color:var(--wa-muted);font-size:12px;text-align:center;line-height:1.5}
+.api-hub-connection-card{padding:13px;border:1px solid var(--wa-border);border-radius:13px;background:var(--wa-panel)}
+.api-hub-connection-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.api-hub-connection-top>div{display:grid;gap:4px;min-width:0}
+.api-hub-connection-top strong{font-size:13px}
+.api-hub-connection-top small{color:var(--wa-muted);font-size:10px;overflow-wrap:anywhere}
+.api-hub-connection-status{flex:0 0 auto;padding:4px 7px;border-radius:20px;background:rgba(148,163,184,.12);color:var(--wa-muted);font-size:9px;font-weight:700}
+.api-hub-connection-status.status-connected{background:rgba(34,197,94,.12);color:#65d99a}
+.api-hub-connection-status.status-error{background:rgba(239,68,68,.12);color:#ff8585}
+.api-hub-connection-actions{display:flex;align-items:center;gap:8px;margin-top:12px}
+.api-hub-connection-actions button,.api-hub-section-heading .secondary-btn{min-height:32px;padding:0 10px;border:1px solid var(--wa-border);border-radius:8px;background:var(--wa-panel-soft);color:var(--wa-text);font-size:10px;font-weight:700}
+.api-hub-connection-actions .api-hub-delete{color:#ff8585}
+.api-hub-test-note{color:var(--wa-muted);font-size:10px}
+@media(max-width:480px){.api-hub-modal-content{width:96vw;padding:15px}.api-hub-section-heading{align-items:flex-start}.api-hub-connection-actions button{flex:1}}
