@@ -4540,3 +4540,10 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 @media(prefers-reduced-motion:reduce){
   #splash-screen .splash-star-trail{animation:none!important}
 }
+
+
+/* Opening logo motion waits until the logo image has decoded. */
+#splash-screen .app-logo,
+#splash-screen .splash-star-trail{animation-play-state:paused!important;}
+#splash-screen .app-logo.logo-ready,
+#splash-screen .app-logo.logo-ready .splash-star-trail{animation-play-state:running!important;}
