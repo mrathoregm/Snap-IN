@@ -4727,3 +4727,20 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
   #avatar-lightbox-modal .avatar-lightbox-photo-wrap{min-height:28vh;max-height:48vh}
   #avatar-lightbox-modal img{max-width:92vw!important;max-height:46vh!important}
 }
+
+
+/* v48: full-size emoji avatar and profile details from chat list/header. */
+.chat-item-profile.avatar-emoji{
+  display:grid!important;place-items:center!important;padding:0!important;
+  line-height:1!important;text-align:center!important;
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif!important;
+  font-size:34px!important;font-weight:400!important;letter-spacing:0!important;
+}
+#avatar-lightbox-emoji{
+  width:min(58vw,260px);height:min(58vw,260px);display:grid;place-items:center;
+  border-radius:50%;background:rgba(255,255,255,.07);
+  font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
+  font-size:clamp(100px,30vw,190px);line-height:1;text-align:center;
+}
+#avatar-lightbox-emoji[hidden],#avatar-lightbox-image[hidden]{display:none!important}
+#active-chat-name{cursor:pointer}
