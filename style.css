@@ -4620,3 +4620,29 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
   z-index:2!important;
   background:transparent!important;
 }
+
+
+/* v45: AMOLED opening stage; visible motion stays in the central logo-and-emoji field. */
+#splash-screen{
+  background:#000!important;
+  background-color:#000!important;
+  background-image:none!important;
+}
+#splash-screen::before,
+#splash-screen::after{
+  display:none!important;
+  content:none!important;
+  animation:none!important;
+}
+#splash-screen>.snapin-ambient-layer{
+  inset:0!important;
+  background:transparent!important;
+}
+#splash-screen>.snapin-ambient-layer .ambient-gem{
+  opacity:.86!important;
+  filter:drop-shadow(0 0 7px rgba(255,255,255,.34)) drop-shadow(0 0 13px rgba(90,180,255,.18))!important;
+  text-shadow:0 0 9px rgba(255,255,255,.25)!important;
+}
+#splash-screen>.splash-content{
+  background:transparent!important;
+}
