@@ -3,15 +3,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.25.50">
+  <meta name="app-version" content="2026.12.25.51">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#03030a">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
   <style>html,body{background:#03030a!important;color-scheme:dark}#splash-screen{background:#03030a!important}</style>
-  <link rel="stylesheet" href="style.css?v=2026.12.25.50">
-  <link rel="manifest" href="manifest.json?v=2026122550">
+  <link rel="stylesheet" href="style.css?v=2026.12.25.51">
+  <link rel="manifest" href="manifest.json?v=2026122551">
   <link rel="preload" as="image" href="./snapin-logo.png?v=2026122436" fetchpriority="high">
   <link rel="icon" type="image/png" href="./snapin-logo.png?v=2026122436">
   <link rel="apple-touch-icon" sizes="any" href="./snapin-logo.png?v=2026122436">
@@ -138,6 +138,10 @@
                 <span>My Account</span>
               </button>
 
+              <button id="api-hub-btn" type="button">
+                ✦ API Hub &amp; AI Connections
+              </button>
+
               <button id="privacy-settings-btn" type="button">
                 🔒 Privacy Settings
               </button>
@@ -157,7 +161,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.25.50</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.25.51</small>
 
             </div>
           </div>
@@ -623,6 +627,65 @@
     </div>
   </div>
 
+  <!-- SNAP-IN API HUB -->
+  <div id="api-hub-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="api-hub-title">
+    <div class="modal-content api-hub-modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="api-hub-title">Snap-IN API Hub</h3>
+          <p class="api-hub-subtitle">Connect AI providers and external services securely.</p>
+        </div>
+        <button id="api-hub-close" class="icon-btn" type="button" aria-label="Close API Hub">✕</button>
+      </div>
+
+      <div class="api-hub-security-note">
+        <span aria-hidden="true">🔐</span>
+        <span>API keys are stored encrypted in Supabase Vault. They are never displayed again or saved in this device's browser storage.</span>
+      </div>
+
+      <section class="api-hub-connect-card">
+        <div class="api-hub-section-heading">
+          <h4>Add a connection</h4>
+          <span id="api-hub-access-label">Private user connection</span>
+        </div>
+        <label>AI / Service Provider
+          <select id="api-hub-provider">
+            <option value="openai">OpenAI</option>
+            <option value="gemini">Google Gemini</option>
+            <option value="anthropic">Anthropic Claude</option>
+            <option value="groq">Groq</option>
+            <option value="openrouter">OpenRouter</option>
+            <option value="tavily">Tavily Web Search</option>
+          </select>
+        </label>
+        <label>Connection name
+          <input id="api-hub-connection-name" type="text" maxlength="60" value="Default" placeholder="e.g. My Gemini key">
+        </label>
+        <label>API key
+          <input id="api-hub-api-key" type="password" maxlength="12000" autocomplete="off" placeholder="Paste your API key here">
+        </label>
+        <label id="api-hub-scope-wrap" class="api-hub-scope-wrap hidden">Connection access
+          <select id="api-hub-scope">
+            <option value="user">My private connection</option>
+            <option value="admin">Shared app connection (Admin)</option>
+          </select>
+        </label>
+        <button id="api-hub-save" class="primary-btn" type="button">Save securely</button>
+        <p id="api-hub-status" class="api-hub-status" aria-live="polite">Your private connections are visible only to your account.</p>
+      </section>
+
+      <section class="api-hub-connections-section">
+        <div class="api-hub-section-heading">
+          <h4>Connected services</h4>
+          <button id="api-hub-refresh" class="secondary-btn" type="button">↻ Refresh</button>
+        </div>
+        <div id="api-hub-connections" class="api-hub-connections">
+          <p class="api-hub-empty">Loading connections…</p>
+        </div>
+      </section>
+    </div>
+  </div>
+
   <!-- FULL-SCREEN PROFILE PHOTO -->
   <div id="avatar-lightbox-modal" class="avatar-lightbox-modal hidden" role="dialog" aria-modal="true" aria-label="Profile picture">
     <button id="close-avatar-lightbox-btn" class="avatar-lightbox-close" type="button" aria-label="Close full-size profile">✕</button>
@@ -730,7 +793,7 @@
 </div>
 
   <!-- APP SCRIPT -->
-  <script defer src="app.js?v=2026.12.25.50"></script>
+  <script defer src="app.js?v=2026.12.25.51"></script>
 
 
 </body>
