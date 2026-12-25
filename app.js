@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.51";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.52";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.51", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.52", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -997,6 +997,10 @@ async function updateUserInterface(user) {
     currentUser = null;
     currentProfile = null;
     interfaceLoadingUserId = null;
+    snapInIsOwner = false;
+    $("api-hub-btn")?.classList.add("hidden");
+    $("owner-management-btn")?.classList.add("hidden");
+    document.querySelector('.chat-tab[data-tab="ai"]')?.classList.add("hidden");
     showScreen(authScreen);
     return;
   }
@@ -1007,6 +1011,7 @@ async function updateUserInterface(user) {
   currentUser = user;
 
   try {
+    await refreshSnapInOwnerAccess();
     await loadProfile();
     showScreen(mainScreen);
 
@@ -1234,12 +1239,8 @@ async function refreshApiHubConnections() {
   try {
     const result = await callApiHub({ action: "list" });
     apiHubIsAdmin = Boolean(result.is_admin);
-    const scopeWrap = $("api-hub-scope-wrap");
-    const scopeSelect = $("api-hub-scope");
-    if (scopeWrap) scopeWrap.classList.toggle("hidden", !apiHubIsAdmin);
-    if (scopeSelect && !apiHubIsAdmin) scopeSelect.value = "user";
     const accessLabel = $("api-hub-access-label");
-    if (accessLabel) accessLabel.textContent = apiHubIsAdmin ? "Admin and private connections" : "Private user connection";
+    if (accessLabel) accessLabel.textContent = "Owner-only connections";
     renderApiHubConnections(result.connections || []);
   } catch (error) {
     apiHubConnections.innerHTML = '<p class="api-hub-empty api-hub-error">' + escapeHTML(error.message || "Could not load connections.") + '</p>';
@@ -1248,6 +1249,7 @@ async function refreshApiHubConnections() {
 
 async function openApiHub() {
   if (!currentUser || !apiHubModal) return;
+  if (!snapInIsOwner) return showMessage("API Hub is available only to the app owner.");
   apiHubModal.classList.remove("hidden");
   settingsMenu?.classList.add("hidden");
   $("api-hub-api-key").value = "";
@@ -1266,7 +1268,7 @@ apiHubSaveBtn?.addEventListener("click", async () => {
   const apiKey = $("api-hub-api-key")?.value.trim() || "";
   const providerId = $("api-hub-provider")?.value || "";
   const connectionName = $("api-hub-connection-name")?.value.trim() || "Default";
-  const scope = apiHubIsAdmin ? ($("api-hub-scope")?.value || "user") : "user";
+  const scope = "admin";
   if (apiKey.length < 8) {
     setApiHubStatus("Please enter a valid API key.", true);
     return;
@@ -1314,6 +1316,112 @@ apiHubConnections?.addEventListener("click", async event => {
       deleteButton.disabled = false;
     }
   }
+});
+
+
+/* OWNER ACCESS + MANAGEMENT DASHBOARD */
+let snapInIsOwner = false;
+const ownerManagementModal = $("owner-management-modal");
+const ownerManagementStatus = $("owner-management-status");
+
+async function callOwnerManagement(action) {
+  if (!currentUser) throw new Error("Please sign in first.");
+  const { data, error } = await supabaseClient.functions.invoke("snapin-owner-management", { body: { action } });
+  if (error) throw new Error(error.message || "Owner management request failed.");
+  if (!data || data.error) throw new Error(data?.error || "Owner management returned no data.");
+  return data;
+}
+
+async function refreshSnapInOwnerAccess() {
+  if (!currentUser) {
+    snapInIsOwner = false;
+  } else {
+    try {
+      const result = await callOwnerManagement("bootstrap");
+      snapInIsOwner = Boolean(result.is_owner);
+    } catch (error) {
+      console.warn("Snap-IN owner access check failed:", error);
+      snapInIsOwner = false;
+    }
+  }
+  $("api-hub-btn")?.classList.toggle("hidden", !snapInIsOwner);
+  $("owner-management-btn")?.classList.toggle("hidden", !snapInIsOwner);
+  const aiTab = document.querySelector('.chat-tab[data-tab="ai"]');
+  aiTab?.classList.toggle("hidden", !snapInIsOwner);
+  if (!snapInIsOwner && aiTab?.classList.contains("active")) {
+    document.querySelector('.chat-tab[data-tab="chats"]')?.click();
+  }
+  return snapInIsOwner;
+}
+
+function setOwnerManagementStatus(message, isError = false) {
+  if (!ownerManagementStatus) return;
+  ownerManagementStatus.textContent = message;
+  ownerManagementStatus.classList.toggle("is-error", isError);
+}
+
+function formatOwnerDate(value) {
+  if (!value) return "Not available";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not available" : date.toLocaleString();
+}
+
+function renderOwnerManagement(data) {
+  const stats = data.stats || {};
+  const statLabels = [
+    ["users","Total users"],["online_now","Online now"],["active_24h","Active in 24h"],
+    ["posts","Posts"],["stories","Stories"],["friend_requests","Friend requests"],
+    ["messages","Messages sent"],["calls","Calls"],["reports","Reports"],["notifications","Notifications"]
+  ];
+  const statsHost = $("owner-management-stats");
+  if (statsHost) statsHost.innerHTML = statLabels.map(([key,label]) =>
+    '<article class="owner-stat-card"><span>'+escapeHTML(label)+'</span><strong>'+Number(stats[key] || 0).toLocaleString()+'</strong></article>'
+  ).join("");
+
+  const usersHost = $("owner-management-users");
+  const users = data.users || [];
+  if (usersHost) usersHost.innerHTML = users.length ? users.map(user => {
+    const name = user.display_name || user.username || "Snap-IN user";
+    return '<article class="owner-management-item"><div><strong>'+escapeHTML(name)+'</strong><small>@'+escapeHTML(user.username || "user")+'</small></div><span class="owner-user-presence '+(user.is_online ? "is-online" : "")+'">'+(user.is_online ? "Online" : "Offline")+'</span><small>Joined '+escapeHTML(formatOwnerDate(user.created_at))+' · Last seen '+escapeHTML(formatOwnerDate(user.last_seen_at))+'</small></article>';
+  }).join("") : '<p class="api-hub-empty">No user profiles found.</p>';
+
+  const reportsHost = $("owner-management-reports");
+  const reports = data.reports || [];
+  if (reportsHost) reportsHost.innerHTML = reports.length ? reports.map(report =>
+    '<article class="owner-management-item"><div><strong>'+escapeHTML(report.reason || "User report")+'</strong><small>'+escapeHTML(report.reporter_name)+' reported '+escapeHTML(report.reported_name)+'</small></div><p>'+escapeHTML(report.details || "No additional details.")+'</p><small>'+escapeHTML(formatOwnerDate(report.created_at))+'</small></article>'
+  ).join("") : '<p class="api-hub-empty">No reports have been submitted.</p>';
+
+  const activityHost = $("owner-management-activity");
+  const activity = data.activity || [];
+  if (activityHost) activityHost.innerHTML = activity.length ? activity.map(item =>
+    '<article class="owner-management-item"><div><strong>'+escapeHTML(item.actor_name || "Snap-IN user")+'</strong><small>'+escapeHTML(item.summary || item.type || "Activity")+(item.target_name ? " · "+escapeHTML(item.target_name) : "")+'</small></div><small>'+escapeHTML(formatOwnerDate(item.created_at))+'</small></article>'
+  ).join("") : '<p class="api-hub-empty">No recent activity found.</p>';
+}
+
+async function refreshOwnerManagementDashboard() {
+  if (!snapInIsOwner) return;
+  setOwnerManagementStatus("Loading users, reports and activity…");
+  try {
+    const data = await callOwnerManagement("dashboard");
+    renderOwnerManagement(data);
+    setOwnerManagementStatus(data.privacy_note || "Dashboard updated.");
+  } catch (error) {
+    setOwnerManagementStatus(error.message || "Could not load management data.", true);
+  }
+}
+
+async function openOwnerManagement() {
+  if (!snapInIsOwner || !ownerManagementModal) return;
+  settingsMenu?.classList.add("hidden");
+  ownerManagementModal.classList.remove("hidden");
+  await refreshOwnerManagementDashboard();
+}
+
+$("owner-management-btn")?.addEventListener("click", openOwnerManagement);
+$("owner-management-close")?.addEventListener("click", () => ownerManagementModal?.classList.add("hidden"));
+$("owner-management-refresh")?.addEventListener("click", refreshOwnerManagementDashboard);
+ownerManagementModal?.addEventListener("click", event => {
+  if (event.target === ownerManagementModal) ownerManagementModal.classList.add("hidden");
 });
 
 
