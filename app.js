@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.24.26";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.48";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.47", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.48", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1512,7 +1512,7 @@ async function handleFriendSearchResultClick(event) {
   const resendButton = event.target.closest("[data-resend-request]");
   const viewButton = event.target.closest("[data-view-profile]");
   if (viewButton) {
-    await openPublicProfile(viewButton.dataset.viewProfile);
+    await openPublicProfile(viewButton.dataset.viewProfile, Boolean(viewButton.closest("#chat-list")));
     return;
   }
   if ((!sendButton && !acceptButton && !rejectButton && !cancelButton && !resendButton) || !currentUser) return;
@@ -1594,9 +1594,20 @@ $("sent-friend-requests-container")?.addEventListener("click", handleFriendSearc
 /* PROFILE PICTURE FULL-SCREEN VIEW */
 const avatarLightboxModal = $("avatar-lightbox-modal");
 const avatarLightboxImage = $("avatar-lightbox-image");
-function openAvatarLightbox(url, includeProfileDetails = false) {
-  if (!url || !avatarLightboxModal || !avatarLightboxImage) return;
-  avatarLightboxImage.src = url;
+function openAvatarLightbox(url, includeProfileDetails = false, avatarText = "") {
+  if ((!url && !avatarText) || !avatarLightboxModal || !avatarLightboxImage) return;
+  const emoji = $("avatar-lightbox-emoji");
+  if (url) {
+    avatarLightboxImage.src = url;
+    avatarLightboxImage.hidden = false;
+  } else {
+    avatarLightboxImage.removeAttribute("src");
+    avatarLightboxImage.hidden = true;
+  }
+  if (emoji) {
+    emoji.textContent = url ? "" : avatarText;
+    emoji.hidden = Boolean(url);
+  }
   const details = $("avatar-lightbox-details");
   if (details) {
     details.replaceChildren();
@@ -1608,12 +1619,15 @@ function openAvatarLightbox(url, includeProfileDetails = false) {
     }
   }
   avatarLightboxModal.classList.toggle("has-profile-details", Boolean(includeProfileDetails));
+  if (includeProfileDetails) publicProfileModal?.classList.add("hidden");
   avatarLightboxModal.classList.remove("hidden");
 }
 function closeAvatarLightbox() {
   avatarLightboxModal?.classList.add("hidden");
   avatarLightboxModal?.classList.remove("has-profile-details");
-  if (avatarLightboxImage) avatarLightboxImage.removeAttribute("src");
+  if (avatarLightboxImage) { avatarLightboxImage.removeAttribute("src"); avatarLightboxImage.hidden = false; }
+  const emoji = $("avatar-lightbox-emoji");
+  if (emoji) { emoji.textContent = ""; emoji.hidden = true; }
   $("avatar-lightbox-details")?.replaceChildren();
 }
 document.addEventListener("click", event => {
@@ -1640,8 +1654,8 @@ document.addEventListener("keydown", event => {
 const publicProfileModal = $("public-profile-modal");
 const publicProfileDetails = $("public-profile-details");
 $("conversation-view")?.addEventListener("click", event => {
-  if (event.target.closest("#active-chat-avatar") && activeConversationFriendId) {
-    openPublicProfile(activeConversationFriendId);
+  if ((event.target.closest("#active-chat-avatar") || event.target.closest("#active-chat-name")) && activeConversationFriendId) {
+    openPublicProfile(activeConversationFriendId, true);
   }
 });
 $("close-public-profile-btn")?.addEventListener("click", () => publicProfileModal?.classList.add("hidden"));
@@ -1680,7 +1694,7 @@ publicProfileDetails?.addEventListener("click", async event => {
   }
 });
 
-async function openPublicProfile(userId) {
+async function openPublicProfile(userId, fullscreen = false) {
   if (!userId || !currentUser || !publicProfileModal || !publicProfileDetails) return;
   publicProfileDetails.innerHTML = '<p class="empty-message">Loading profile...</p>';
   publicProfileModal.classList.remove("hidden");
@@ -1726,6 +1740,10 @@ async function openPublicProfile(userId) {
       ${visibleDetails.map(detail => `<div class="public-profile-row"><span>${escapeHTML(detail.title)}</span><strong>${escapeHTML(detail.value)}</strong></div>`).join("")}
       ${relationship ? `<button type="button" class="danger-btn remove-friend-profile-btn" data-remove-friend="${escapeHTML(userId)}" data-relationship-id="${escapeHTML(relationship.id)}">Remove Friend</button>` : ""}
     `;
+    if (fullscreen) {
+      const avatarText = getProfileEmoji(profile) || (getDisplayName(profile).charAt(0).toUpperCase() || "U");
+      openAvatarLightbox(photo, true, avatarText);
+    }
   } catch (error) {
     console.error("Public profile loading failed:", error);
     publicProfileDetails.innerHTML = `<p class="empty-message">${escapeHTML(error.message || "Could not load profile.")}</p>`;
