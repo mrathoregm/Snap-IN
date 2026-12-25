@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.45", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.46", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -454,7 +454,7 @@ function renderAvatar(profile, className = "avatar") {
 
   const emoji = getProfileEmoji(profile);
   const name = getDisplayName(profile);
-  return `<div class="${escapeHTML(className)}">${escapeHTML(emoji || name.charAt(0).toUpperCase())}</div>`;
+  return `<div class="${escapeHTML(className)}${emoji ? " avatar-emoji" : ""}">${escapeHTML(emoji || name.charAt(0).toUpperCase())}</div>`;
 }
 
 function renderAvatarLightbox(profile, className = "avatar") {
