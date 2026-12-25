@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.50";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.51";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.50", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.51", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1175,6 +1175,147 @@ settingsBtn?.addEventListener("click", event => {
   event.stopPropagation();
   settingsMenu?.classList.toggle("hidden");
 });
+
+/* 11A. SNAP-IN API HUB */
+const apiHubBtn = $("api-hub-btn");
+const apiHubModal = $("api-hub-modal");
+const apiHubConnections = $("api-hub-connections");
+const apiHubStatus = $("api-hub-status");
+const apiHubSaveBtn = $("api-hub-save");
+let apiHubIsAdmin = false;
+
+async function callApiHub(body) {
+  if (!currentUser) throw new Error("Please sign in first.");
+  const { data, error } = await supabaseClient.functions.invoke("snapin-api-hub", { body });
+  if (error) throw new Error(error.message || "API Hub request failed.");
+  if (!data) throw new Error("API Hub returned an empty response.");
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+
+function setApiHubStatus(message, isError = false) {
+  if (!apiHubStatus) return;
+  apiHubStatus.textContent = message;
+  apiHubStatus.classList.toggle("is-error", isError);
+}
+
+function renderApiHubConnections(items) {
+  if (!apiHubConnections) return;
+  if (!items?.length) {
+    apiHubConnections.innerHTML = '<p class="api-hub-empty">No connections yet. Add an AI provider or service above.</p>';
+    return;
+  }
+  const providerNames = {
+    openai: "OpenAI", gemini: "Google Gemini", anthropic: "Anthropic Claude",
+    groq: "Groq", openrouter: "OpenRouter", tavily: "Tavily Web Search"
+  };
+  apiHubConnections.innerHTML = items.map(item => {
+    const status = item.enabled ? (item.status || "not_tested") : "disabled";
+    const statusLabel = status === "connected" ? "Connected" : status === "error" ? "Needs attention" : status === "disabled" ? "Disabled" : "Not tested";
+    const scopeLabel = item.scope === "admin" ? "Shared by app admin" : "Private to you";
+    const testSupported = ["openai", "gemini", "anthropic", "groq", "openrouter"].includes(item.provider_id);
+    return `
+      <article class="api-hub-connection-card" data-api-hub-connection="${escapeHTML(item.id)}">
+        <div class="api-hub-connection-top">
+          <div><strong>${escapeHTML(providerNames[item.provider_id] || item.provider_id)}</strong><small>${escapeHTML(item.connection_name || "Default")} · ${scopeLabel}</small></div>
+          <span class="api-hub-connection-status status-${escapeHTML(status)}">${statusLabel}</span>
+        </div>
+        <div class="api-hub-connection-actions">
+          ${testSupported ? `<button type="button" data-api-hub-test="${escapeHTML(item.id)}">Test connection</button>` : '<span class="api-hub-test-note">Key saved securely · test support coming soon</span>'}
+          <button type="button" class="api-hub-delete" data-api-hub-delete="${escapeHTML(item.id)}">Remove</button>
+        </div>
+      </article>`;
+  }).join("");
+}
+
+async function refreshApiHubConnections() {
+  if (!apiHubConnections) return;
+  apiHubConnections.innerHTML = '<p class="api-hub-empty">Loading connections…</p>';
+  try {
+    const result = await callApiHub({ action: "list" });
+    apiHubIsAdmin = Boolean(result.is_admin);
+    const scopeWrap = $("api-hub-scope-wrap");
+    const scopeSelect = $("api-hub-scope");
+    if (scopeWrap) scopeWrap.classList.toggle("hidden", !apiHubIsAdmin);
+    if (scopeSelect && !apiHubIsAdmin) scopeSelect.value = "user";
+    const accessLabel = $("api-hub-access-label");
+    if (accessLabel) accessLabel.textContent = apiHubIsAdmin ? "Admin and private connections" : "Private user connection";
+    renderApiHubConnections(result.connections || []);
+  } catch (error) {
+    apiHubConnections.innerHTML = '<p class="api-hub-empty api-hub-error">' + escapeHTML(error.message || "Could not load connections.") + '</p>';
+  }
+}
+
+async function openApiHub() {
+  if (!currentUser || !apiHubModal) return;
+  apiHubModal.classList.remove("hidden");
+  settingsMenu?.classList.add("hidden");
+  $("api-hub-api-key").value = "";
+  setApiHubStatus("API keys are encrypted and are never returned to this screen.");
+  await refreshApiHubConnections();
+}
+
+apiHubBtn?.addEventListener("click", openApiHub);
+$("api-hub-close")?.addEventListener("click", () => apiHubModal?.classList.add("hidden"));
+apiHubModal?.addEventListener("click", event => {
+  if (event.target === apiHubModal) apiHubModal.classList.add("hidden");
+});
+$("api-hub-refresh")?.addEventListener("click", refreshApiHubConnections);
+
+apiHubSaveBtn?.addEventListener("click", async () => {
+  const apiKey = $("api-hub-api-key")?.value.trim() || "";
+  const providerId = $("api-hub-provider")?.value || "";
+  const connectionName = $("api-hub-connection-name")?.value.trim() || "Default";
+  const scope = apiHubIsAdmin ? ($("api-hub-scope")?.value || "user") : "user";
+  if (apiKey.length < 8) {
+    setApiHubStatus("Please enter a valid API key.", true);
+    return;
+  }
+  apiHubSaveBtn.disabled = true;
+  apiHubSaveBtn.textContent = "Saving securely…";
+  try {
+    const result = await callApiHub({ action: "save", provider_id: providerId, connection_name: connectionName, api_key: apiKey, scope });
+    $("api-hub-api-key").value = "";
+    setApiHubStatus(result.message || "Connection saved securely.");
+    await refreshApiHubConnections();
+  } catch (error) {
+    setApiHubStatus(error.message || "Could not save this connection.", true);
+  } finally {
+    apiHubSaveBtn.disabled = false;
+    apiHubSaveBtn.textContent = "Save securely";
+  }
+});
+
+apiHubConnections?.addEventListener("click", async event => {
+  const testButton = event.target.closest("[data-api-hub-test]");
+  const deleteButton = event.target.closest("[data-api-hub-delete]");
+  if (testButton) {
+    const id = testButton.dataset.apiHubTest;
+    testButton.disabled = true;
+    testButton.textContent = "Testing…";
+    try {
+      const result = await callApiHub({ action: "test", connection_id: id });
+      setApiHubStatus(result.message || "Connection test completed.");
+    } catch (error) {
+      setApiHubStatus(error.message || "Connection test failed.", true);
+    } finally {
+      await refreshApiHubConnections();
+    }
+  } else if (deleteButton) {
+    const id = deleteButton.dataset.apiHubDelete;
+    if (!confirm("Remove this connection and permanently delete its stored API key?")) return;
+    deleteButton.disabled = true;
+    try {
+      const result = await callApiHub({ action: "delete", connection_id: id });
+      setApiHubStatus(result.message || "Connection removed.");
+      await refreshApiHubConnections();
+    } catch (error) {
+      setApiHubStatus(error.message || "Could not remove this connection.", true);
+      deleteButton.disabled = false;
+    }
+  }
+});
+
 
 settingsMenu?.addEventListener("click", event => {
   event.stopPropagation();
