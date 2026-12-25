@@ -4829,3 +4829,25 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 .api-hub-connection-actions .api-hub-delete{color:#ff8585}
 .api-hub-test-note{color:var(--wa-muted);font-size:10px}
 @media(max-width:480px){.api-hub-modal-content{width:96vw;padding:15px}.api-hub-section-heading{align-items:flex-start}.api-hub-connection-actions button{flex:1}}
+
+
+/* v52: owner-only API Hub and private owner management dashboard. */
+.owner-management-modal-content{width:min(96vw,760px);max-width:760px;max-height:min(92vh,900px);overflow:auto;padding:18px}
+.owner-management-header-actions{display:flex;align-items:center;gap:7px}
+.owner-management-header-actions .secondary-btn{min-height:34px;padding:0 10px;border:1px solid var(--wa-border);border-radius:9px;background:var(--wa-panel-soft);color:var(--wa-text);font-size:11px;font-weight:700}
+.owner-management-stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;margin:14px 0}
+.owner-stat-card{display:grid;gap:5px;min-width:0;padding:12px;border:1px solid var(--wa-border);border-radius:12px;background:var(--wa-panel-soft)}
+.owner-stat-card span{color:var(--wa-muted);font-size:10px;line-height:1.3}
+.owner-stat-card strong{font-size:20px;font-variant-numeric:tabular-nums}
+.owner-management-section{display:grid;gap:9px;margin-top:18px}
+.owner-management-section h4{margin:0;font-size:14px}
+.owner-management-list{display:grid;gap:8px}
+.owner-management-item{display:grid;gap:5px;padding:11px 12px;border:1px solid var(--wa-border);border-radius:11px;background:var(--wa-panel-soft);min-width:0}
+.owner-management-item>div{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.owner-management-item strong{font-size:12px}
+.owner-management-item small{color:var(--wa-muted);font-size:10px;overflow-wrap:anywhere}
+.owner-management-item p{margin:0;color:var(--wa-text);font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+.owner-user-presence{font-size:10px;color:var(--wa-muted)}
+.owner-user-presence.is-online{color:#39d98a}
+.owner-management-privacy{margin:16px 0 0;color:var(--wa-muted);font-size:10px;line-height:1.5}
+@media(max-width:600px){.owner-management-modal-content{width:96vw;padding:13px}.owner-management-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.owner-management-header-actions{gap:4px}.owner-management-header-actions .secondary-btn{padding:0 7px}}
