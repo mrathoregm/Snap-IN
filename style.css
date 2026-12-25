@@ -4582,3 +4582,57 @@ body[data-theme="christmas"] .snapin-status-create-actions button{border-color:r
 #splash-screen .splash-star-trail{animation-play-state:paused!important;}
 #splash-screen .app-logo.logo-ready,
 #splash-screen .app-logo.logo-ready .splash-star-trail{animation-play-state:running!important;}
+
+
+/* v40: visible twinkling stars on the actual Snap-IN opening screen */
+#splash-screen{
+  position:relative!important;
+  isolation:isolate!important;
+  overflow:hidden!important;
+  background-color:#03030a!important;
+  background-image:
+    radial-gradient(2px 2px at 7% 16%,#fff 48%,transparent 58%),
+    radial-gradient(1.5px 1.5px at 17% 63%,rgba(190,220,255,.95) 48%,transparent 60%),
+    radial-gradient(2px 2px at 29% 31%,#fff 48%,transparent 60%),
+    radial-gradient(1px 1px at 38% 82%,#fff 48%,transparent 60%),
+    radial-gradient(1.5px 1.5px at 49% 12%,rgba(190,220,255,.95) 48%,transparent 60%),
+    radial-gradient(2px 2px at 61% 72%,#fff 48%,transparent 60%),
+    radial-gradient(1px 1px at 73% 24%,#fff 48%,transparent 60%),
+    radial-gradient(2px 2px at 84% 52%,rgba(190,220,255,.95) 48%,transparent 60%),
+    radial-gradient(1.5px 1.5px at 94% 86%,#fff 48%,transparent 60%),
+    radial-gradient(ellipse at 50% 45%,rgba(18,55,100,.20),transparent 58%)!important;
+}
+#splash-screen::before,
+#splash-screen::after{
+  content:""!important;
+  position:absolute!important;
+  inset:0!important;
+  display:block!important;
+  z-index:1!important;
+  pointer-events:none!important;
+  background-image:
+    radial-gradient(1.5px 1.5px at 12% 42%,#fff 48%,transparent 62%),
+    radial-gradient(2px 2px at 23% 91%,rgba(180,220,255,.95) 48%,transparent 62%),
+    radial-gradient(1px 1px at 43% 55%,#fff 48%,transparent 62%),
+    radial-gradient(1.5px 1.5px at 57% 34%,#fff 48%,transparent 62%),
+    radial-gradient(2px 2px at 68% 92%,rgba(180,220,255,.95) 48%,transparent 62%),
+    radial-gradient(1px 1px at 91% 18%,#fff 48%,transparent 62%)!important;
+  animation:snapin-opening-twinkle 2.4s ease-in-out infinite alternate!important;
+}
+#splash-screen::after{
+  opacity:.35!important;
+  transform:scale(1.04)!important;
+  animation-delay:-1.2s!important;
+}
+#splash-screen .splash-content{
+  position:relative!important;
+  z-index:2!important;
+}
+@keyframes snapin-opening-twinkle{
+  0%{opacity:.18;filter:brightness(.75)}
+  45%{opacity:.9;filter:brightness(1.35)}
+  100%{opacity:.38;filter:brightness(1)}
+}
+@media(prefers-reduced-motion:reduce){
+  #splash-screen::before,#splash-screen::after{animation:none!important;opacity:.65!important}
+}
