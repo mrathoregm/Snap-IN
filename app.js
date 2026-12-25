@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.46", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.47", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1594,18 +1594,34 @@ $("sent-friend-requests-container")?.addEventListener("click", handleFriendSearc
 /* PROFILE PICTURE FULL-SCREEN VIEW */
 const avatarLightboxModal = $("avatar-lightbox-modal");
 const avatarLightboxImage = $("avatar-lightbox-image");
-function openAvatarLightbox(url) {
+function openAvatarLightbox(url, includeProfileDetails = false) {
   if (!url || !avatarLightboxModal || !avatarLightboxImage) return;
   avatarLightboxImage.src = url;
+  const details = $("avatar-lightbox-details");
+  if (details) {
+    details.replaceChildren();
+    if (includeProfileDetails && publicProfileDetails) {
+      const profileInfo = publicProfileDetails.cloneNode(true);
+      profileInfo.querySelector(".public-profile-avatar-wrap")?.remove();
+      profileInfo.querySelector(".public-profile-photo-button")?.remove();
+      details.appendChild(profileInfo);
+    }
+  }
+  avatarLightboxModal.classList.toggle("has-profile-details", Boolean(includeProfileDetails));
   avatarLightboxModal.classList.remove("hidden");
 }
 function closeAvatarLightbox() {
   avatarLightboxModal?.classList.add("hidden");
+  avatarLightboxModal?.classList.remove("has-profile-details");
   if (avatarLightboxImage) avatarLightboxImage.removeAttribute("src");
+  $("avatar-lightbox-details")?.replaceChildren();
 }
 document.addEventListener("click", event => {
   const photoButton = event.target.closest("[data-open-avatar]");
-  if (photoButton) openAvatarLightbox(photoButton.dataset.openAvatar);
+  if (photoButton) {
+    const inPublicProfile = Boolean(photoButton.closest("#public-profile-details"));
+    openAvatarLightbox(photoButton.dataset.openAvatar, inPublicProfile);
+  }
 });
 $("close-avatar-lightbox-btn")?.addEventListener("click", closeAvatarLightbox);
 avatarLightboxModal?.addEventListener("click", event => {
