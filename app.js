@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.49";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.50";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.49", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.50", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -762,6 +762,12 @@ function refreshAccountDetails() {
   setText("account-username", currentProfile?.username || getUsername(currentUser));
   setText("account-created", currentUser?.created_at ? new Date(currentUser.created_at).toLocaleDateString() : "");
   setText("account-user-id", currentUser?.id);
+
+  const menuAvatar = $("my-account-menu-avatar");
+  if (menuAvatar) {
+    menuAvatar.innerHTML = renderAvatar(currentProfile, "my-account-avatar-render");
+    menuAvatar.setAttribute("aria-label", "My profile picture");
+  }
 }
 
 function renderCustomProfileDetails() {
@@ -832,6 +838,7 @@ function openProfileEditor() {
   $("profile-bio").value = currentProfile?.bio || "";
   $("profile-picture-input").value = "";
   $("profile-emoji-input").value = getProfileEmoji(currentProfile);
+  $("profile-avatar-options")?.classList.add("hidden");
   clearProfileAvatar = false;
   updateProfileAvatarPreview();
   refreshAccountDetails();
@@ -843,6 +850,10 @@ function openProfileEditor() {
 profileBtn?.addEventListener("click", event => {
   event.stopPropagation();
   openProfileEditor();
+});
+
+$("profile-avatar-edit-trigger")?.addEventListener("click", () => {
+  $("profile-avatar-options")?.classList.toggle("hidden");
 });
 
 $("emoji-avatar-grid")?.addEventListener("click", event => {
