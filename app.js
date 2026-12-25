@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.48";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.49";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.48", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.49", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -694,7 +694,7 @@ async function loadProfile() {
 }
 
 /* PROFILE EDITOR + ACCOUNT DETAILS */
-const profileBtn = $("edit-profile-settings-btn");
+const profileBtn = $("my-account-settings-btn");
 const profileModal = $("profile-modal");
 const closeProfileBtn = $("close-profile-btn");
 const saveProfileBtn = $("save-profile-btn");
@@ -5320,7 +5320,9 @@ async function loadCallHistory() {
       </div>
       <p class="theme-description">Animated full-screen wallpaper • AMOLED-friendly • Your choice is saved on this device.</p>
     `;
-    menu.prepend(themeBox);
+    const accountButton = $("my-account-settings-btn");
+    if (accountButton?.parentElement === menu) accountButton.insertAdjacentElement("afterend", themeBox);
+    else menu.prepend(themeBox);
     themeBox.querySelector("select").addEventListener("change", event => applyTheme(event.target.value));
     themeBox.querySelectorAll("[data-theme-choice]").forEach(button => {
       button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
