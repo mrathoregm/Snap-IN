@@ -3,15 +3,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.25.52">
+  <meta name="app-version" content="2026.12.25.53">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#03030a">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
   <style>html,body{background:#03030a!important;color-scheme:dark}#splash-screen{background:#03030a!important}</style>
-  <link rel="stylesheet" href="style.css?v=2026.12.25.52">
-  <link rel="manifest" href="manifest.json?v=2026122552">
+  <link rel="stylesheet" href="style.css?v=2026.12.25.53">
+  <link rel="manifest" href="manifest.json?v=2026122553">
   <link rel="preload" as="image" href="./snapin-logo.png?v=2026122436" fetchpriority="high">
   <link rel="icon" type="image/png" href="./snapin-logo.png?v=2026122436">
   <link rel="apple-touch-icon" sizes="any" href="./snapin-logo.png?v=2026122436">
@@ -165,7 +165,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.25.52</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.25.53</small>
 
             </div>
           </div>
@@ -690,8 +690,8 @@
     <div class="modal-content owner-management-modal-content">
       <div class="modal-header">
         <div>
-          <h3 id="owner-management-title">Snap-IN Owner Management</h3>
-          <p class="api-hub-subtitle">User accounts, reports and feature activity.</p>
+          <h3 id="owner-management-title">Owner Management</h3>
+          <p class="api-hub-subtitle">Important account and safety controls.</p>
         </div>
         <div class="owner-management-header-actions">
           <button id="owner-management-refresh" class="secondary-btn" type="button">↻ Refresh</button>
@@ -701,18 +701,19 @@
       <p id="owner-management-status" class="api-hub-status" aria-live="polite">Loading owner dashboard…</p>
       <div id="owner-management-stats" class="owner-management-stats"></div>
       <section class="owner-management-section">
-        <h4>Recent users</h4>
-        <div id="owner-management-users" class="owner-management-list"><p class="api-hub-empty">Loading users…</p></div>
+        <div class="owner-management-section-heading"><h4>User accounts</h4><span>Open an account to manage it</span></div>
+        <input id="owner-management-user-search" class="owner-management-search" type="search" placeholder="Search by name, username or email">
+        <div id="owner-management-users" class="owner-management-list"><p class="api-hub-empty">Loading accounts…</p></div>
       </section>
       <section class="owner-management-section">
-        <h4>User reports</h4>
+        <div class="owner-management-section-heading"><h4>Safety reports</h4><span>Review and take action</span></div>
+        <div id="owner-management-report-filter" class="owner-management-filter">
+          <button type="button" class="active" data-report-filter="open">Open</button>
+          <button type="button" data-report-filter="all">All reports</button>
+        </div>
         <div id="owner-management-reports" class="owner-management-list"><p class="api-hub-empty">Loading reports…</p></div>
       </section>
-      <section class="owner-management-section">
-        <h4>Recent app activity</h4>
-        <div id="owner-management-activity" class="owner-management-list"><p class="api-hub-empty">Loading activity…</p></div>
-      </section>
-      <p class="owner-management-privacy">Privacy: this dashboard shows account and feature events. It does not expose private message contents or private location coordinates.</p>
+      <p class="owner-management-privacy">Private message contents and private location coordinates are not exposed in Owner Management.</p>
     </div>
   </div>
 
@@ -823,7 +824,7 @@
 </div>
 
   <!-- APP SCRIPT -->
-  <script defer src="app.js?v=2026.12.25.52"></script>
+  <script defer src="app.js?v=2026.12.25.53"></script>
 
 
 </body>
