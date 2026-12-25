@@ -313,6 +313,21 @@ function showMessage(message) {
 }
 
 const SNAPIN_SPLASH_STARTED_AT = performance.now();
+
+// Start the opening-only logo motion only after the exact logo image is decoded.
+(() => {
+  const logo = document.querySelector("#splash-screen .app-logo");
+  const image = logo?.querySelector("img");
+  if (!logo || !image) return;
+  const revealMotion = () => logo.classList.add("logo-ready");
+  if (image.complete && image.naturalWidth > 0) {
+    if (typeof image.decode === "function") image.decode().then(revealMotion).catch(revealMotion);
+    else revealMotion();
+  } else {
+    image.addEventListener("load", revealMotion, { once: true });
+    image.addEventListener("error", revealMotion, { once: true });
+  }
+})();
 let snapInPendingScreenTimer = null;
 let snapInPendingScreen = null;
 
