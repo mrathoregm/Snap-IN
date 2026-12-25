@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.44", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.25.45", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -5358,19 +5358,26 @@ async function loadCallHistory() {
     document.head.appendChild(style);
   }
 
+  const splashExtraDecorations = ["✨","💫","🌟","💎","🦋","🪐","🌙","🫧","🔮","💠","🪽","🌸","🪄","🎀","⚡","🌈","💖","🌺","⭐","🩵"];
+  function ambientSymbols(themeKey, isSplash = false) {
+    const base = themeDecorations[themeKey] || themeDecorations.amoled;
+    return isSplash ? [...base, ...splashExtraDecorations] : base;
+  }
+
   function createAmbientLayer(host, themeKey, count = 34) {
     if (!host || host.querySelector(":scope > .snapin-ambient-layer")) return;
     host.classList.add("snapin-ambient-host");
     const layer = document.createElement("div");
     layer.className = "snapin-ambient-layer";
     layer.setAttribute("aria-hidden", "true");
-    const symbols = themeDecorations[themeKey] || themeDecorations.amoled;
+    const isSplash = host.id === "splash-screen";
+    const symbols = ambientSymbols(themeKey, isSplash);
     layer.innerHTML = Array.from({length:count}, (_,i) => {
-      const left = 2 + Math.random() * 95;
-      const top = 2 + Math.random() * 95;
+      const left = isSplash ? 12 + Math.random() * 76 : 2 + Math.random() * 95;
+      const top = isSplash ? 18 + Math.random() * 64 : 2 + Math.random() * 95;
       const delay = -Math.random() * 18;
       const duration = 9 + Math.random() * 14;
-      const size = 14 + Math.random() * 25;
+      const size = isSplash ? 17 + Math.random() * 24 : 14 + Math.random() * 25;
       const motion = ["drift-a","drift-b","drift-c","drift-d","drift-e"][i % 5];
       return `<span class="ambient-gem ${motion}" style="left:${left}%;top:${top}%;font-size:${size}px;animation-delay:${delay}s;animation-duration:${duration}s">${symbols[Math.floor(Math.random() * symbols.length)]}</span>`;
     }).join("");
@@ -5381,11 +5388,16 @@ async function loadCallHistory() {
     ["splash-screen","auth-screen","welcome-panel"].forEach(id => {
       const host=$(id), layer=host?.querySelector(":scope > .snapin-ambient-layer");
       if(!layer) return;
-      const symbols=themeDecorations[theme]||themeDecorations.amoled;
+      const isSplash = id === "splash-screen";
+      const symbols=ambientSymbols(theme,isSplash);
       layer.querySelectorAll(".ambient-gem").forEach(node=>{
         node.textContent=symbols[Math.floor(Math.random()*symbols.length)];
-        node.style.fontSize=snapinRand(14,38)+"px";
-        node.style.opacity=snapinRand(.2,.5);
+        node.style.fontSize=(isSplash?snapinRand(17,41):snapinRand(14,38))+"px";
+        node.style.opacity=isSplash?snapinRand(.72,.96):snapinRand(.2,.5);
+        if(isSplash){
+          node.style.left=(12+Math.random()*76)+"%";
+          node.style.top=(18+Math.random()*64)+"%";
+        }
       });
       snapinScatterLayer(layer,theme);
     });
