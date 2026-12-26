@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.54";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.55";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.26.54", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.26.55", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -250,6 +250,7 @@ let currentUser = null;
 let currentProfile = null;
 let pendingQrUsername = null;
 let activeQrScanner = null;
+let pendingSuggestedUsername = null;
 let currentStream = null;
 let currentCamera = "environment";
 let currentFriends = [];
@@ -508,6 +509,22 @@ function getCustomDetails(profile) {
 
 /* 6. AUTHENTICATION */
 
+/* Name-based username suggestions. Never invent random digits or unrelated words. */
+function usernameNameParts(first,last=""){const clean=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");return {first:clean(first),last:clean(last)};}
+function makeUsernameSuggestions(first,last=""){const p=usernameNameParts(first,last);if(!p.first&&!p.last)return [];const f=p.first,l=p.last;const candidates=[f+l,f+"."+l,f+"_"+l,l+f,f+(l?l[0]:"")];const seen=new Set();return candidates.filter(x=>x.length>=3&&x.length<=24&&/^[a-z0-9_.]+$/.test(x)&&!seen.has(x)&&seen.add(x)).slice(0,5);}
+function renderUsernameSuggestions(containerId,first,last,targetId){const box=$(containerId);if(!box)return;const suggestions=makeUsernameSuggestions(first,last);if(!first?.trim()&&!last?.trim()){box.innerHTML="";return;}if(suggestions.length<5){box.innerHTML='<p class="username-suggestion-hint">Add your full name to get 5 clean username suggestions.</p>';return;}box.innerHTML='<p class="username-suggestion-hint">Username suggestions based on your name</p><div class="username-suggestion-list">'+suggestions.map(value=>'<button type="button" class="username-suggestion-chip" data-suggest-username="'+escapeHTML(value)+'" data-target-input="'+escapeHTML(targetId)+'">@'+escapeHTML(value)+'</button>').join("")+'</div>';}
+function requestSuggestedUsername(value,targetId){pendingSuggestedUsername={value,targetId};const label=$("username-confirm-value");if(label)label.textContent="@"+value;$("username-confirm-modal")?.classList.remove("hidden");}
+function closeUsernameConfirm(){pendingSuggestedUsername=null;$("username-confirm-modal")?.classList.add("hidden");}
+document.addEventListener("click",event=>{const button=event.target.closest("[data-suggest-username]");if(!button)return;requestSuggestedUsername(button.dataset.suggestUsername,button.dataset.targetInput);});
+$("cancel-username-confirm-btn")?.addEventListener("click",closeUsernameConfirm);
+$("cancel-username-confirm-btn-bottom")?.addEventListener("click",closeUsernameConfirm);
+$("accept-username-confirm-btn")?.addEventListener("click",()=>{if(!pendingSuggestedUsername)return;const target=$(pendingSuggestedUsername.targetId);if(target){target.value=pendingSuggestedUsername.value;target.dispatchEvent(new Event("input",{bubbles:true}));}closeUsernameConfirm();});
+$("signup-name")?.addEventListener("input",()=>renderUsernameSuggestions("signup-username-suggestions",$("signup-name").value,"","signup-username"));
+$("profile-first-name")?.addEventListener("input",()=>renderUsernameSuggestions("profile-username-suggestions",$("profile-first-name").value,$("profile-last-name")?.value,"profile-username"));
+$("profile-last-name")?.addEventListener("input",()=>renderUsernameSuggestions("profile-username-suggestions",$("profile-first-name")?.value,$("profile-last-name").value,"profile-username"));
+
+
+
 function setAuthView(view) {
   const views = { login: $("auth-login-view"), signup: $("auth-signup-view"), forgot: $("auth-forgot-view"), reset: $("auth-reset-view") };
   Object.entries(views).forEach(([name, element]) => element?.classList.toggle("hidden", name !== view));
@@ -572,6 +589,7 @@ passwordInput?.addEventListener("keydown", event => { if (event.key === "Enter")
 
 $("create-account-btn")?.addEventListener("click", async () => {
   const username = $("signup-username")?.value.trim() || "";
+  const signupName = $("signup-name")?.value.trim() || "";
   const email = $("signup-email")?.value.trim().toLowerCase() || "";
   const password = $("signup-password")?.value || "";
   const button = $("create-account-btn");
@@ -585,7 +603,7 @@ $("create-account-btn")?.addEventListener("click", async () => {
     });
     if (usernameCheckError) throw usernameCheckError;
     if (usernameCheck?.available !== true) throw new Error("This username is already taken. Choose another one.");
-    const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { username } } });
+    const { data, error } = await supabaseClient.auth.signUp({ email, password, options: { data: { username, full_name: signupName || null, first_name: signupName.split(/\s+/)[0] || null, last_name: signupName.split(/\s+/).slice(1).join(" ") || null } } });
     if (error) throw error;
     if (data.session && data.user) {
       await updateUserInterface(data.user);
@@ -835,6 +853,7 @@ function openProfileEditor() {
   $("profile-username").value = currentProfile?.username || "";
   $("profile-first-name").value = currentProfile?.first_name || "";
   $("profile-last-name").value = currentProfile?.last_name || "";
+  renderUsernameSuggestions("profile-username-suggestions",currentProfile?.first_name||" ",currentProfile?.last_name||"","profile-username");
   $("profile-dob").value = currentProfile?.date_of_birth || "";
   $("profile-status").value = currentProfile?.status || "";
   $("profile-location").value = currentProfile?.location || "";
@@ -1768,14 +1787,15 @@ async function searchFriends() {
     const directoryQuery = supabaseClient.from("user_directory")
       .select("id, username, display_name, first_name, last_name, location, created_at");
     const { data, error } = await (pendingQrUsername
-      ? directoryQuery.eq("username", term)
+      ? directoryQuery.ilike("username", term)
       : directoryQuery.ilike("username", `%${term}%`))
       .neq("id", currentUser.id).order("username", { ascending: true }).limit(25);
+    const wasQrSearch = Boolean(pendingQrUsername);
     pendingQrUsername = null;
 
     if (error) throw error;
     if (!data?.length) {
-      showEmpty(resultsContainer, "No users found. Check the username and try again.");
+      showEmpty(resultsContainer, wasQrSearch ? "No Snap IN account matches this QR username. Ask the person to refresh their My QR code and try again." : "No matching users found. Check the spelling and try again.");
       return;
     }
 
