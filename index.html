@@ -3,15 +3,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.25.53">
+  <meta name="app-version" content="2026.12.26.54">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#03030a">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
   <style>html,body{background:#03030a!important;color-scheme:dark}#splash-screen{background:#03030a!important}</style>
-  <link rel="stylesheet" href="style.css?v=2026.12.25.53">
-  <link rel="manifest" href="manifest.json?v=2026122553">
+  <link rel="stylesheet" href="style.css?v=2026.12.26.54">
+  <link rel="manifest" href="manifest.json?v=2026122654">
   <link rel="preload" as="image" href="./snapin-logo.png?v=2026122436" fetchpriority="high">
   <link rel="icon" type="image/png" href="./snapin-logo.png?v=2026122436">
   <link rel="apple-touch-icon" sizes="any" href="./snapin-logo.png?v=2026122436">
@@ -21,6 +21,8 @@
   <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" onload="this.onload=null;this.rel='stylesheet'">
 
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script defer src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 </head>
 
 <body>
@@ -165,7 +167,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.25.53</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.26.54</small>
 
             </div>
           </div>
@@ -596,14 +598,19 @@
           <p class="empty-message">Loading requests...</p>
         </div>
       </section>
-      <div class="profile-search-form">
+      <div class="profile-search-form profile-search-form-qr">
         <input id="friend-search-input-modal" type="search" placeholder="Search by username" autocomplete="off">
         <button id="friend-search-submit-btn" class="primary-btn" type="button">Search</button>
+        <button id="show-my-qr-btn" class="qr-icon-btn" type="button" aria-label="Show my QR code" title="My QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14h2v2h-2zM19 19h2v2h-2zM14 19h2v2h-2z"/></svg></button>
+        <button id="scan-user-qr-btn" class="qr-icon-btn" type="button" aria-label="Scan a QR code" title="Scan QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></button>
       </div>
+      <section id="my-qr-panel" class="my-qr-panel hidden"><div class="my-qr-heading"><div><strong>My QR</strong><span id="my-qr-username">@username</span></div><button id="close-my-qr-btn" class="qr-close-btn" type="button" aria-label="Close my QR">✕</button></div><div id="my-qr-code" class="my-qr-code" aria-label="Your Snap IN QR code"></div><p>Let someone scan this code to find your Snap IN profile.</p><button id="copy-my-profile-link-btn" class="secondary-btn" type="button">Copy profile link</button></section>
       <div id="friend-search-modal-results" class="profile-list"></div>
     </div>
   </div>
 
+
+  <div id="qr-scanner-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="qr-scanner-title"><div class="modal-content qr-scanner-content"><div class="modal-header"><h3 id="qr-scanner-title">Scan Snap IN QR</h3><button id="close-qr-scanner-btn" class="icon-btn" type="button" aria-label="Close QR scanner">✕</button></div><p class="qr-scanner-help">Point your camera at another user's Snap IN QR code.</p><div id="qr-reader" class="qr-reader"></div><p id="qr-scanner-status" class="qr-scanner-status" aria-live="polite">Camera will start when you open the scanner.</p></div></div>
 
   <!-- PUBLIC PROFILE DETAILS MODAL -->
   <div id="public-profile-modal" class="modal hidden">
@@ -754,10 +761,13 @@
 
       <section class="account-details-card" aria-label="Account details">
         <h4>My Account Details</h4>
-        <div><span>Linked email</span><strong id="account-email">Loading...</strong></div>
+        <div class="account-detail-edit-row"><span>Linked email</span><strong id="account-email">Loading...</strong><button class="account-pencil-btn" data-account-edit-email type="button" aria-label="Change email"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></div>
         <div><span>Username</span><strong id="account-username">Loading...</strong></div>
+        <div class="account-detail-edit-row"><span>Mobile number</span><strong id="account-phone">Not added</strong><button class="account-pencil-btn" data-account-edit-phone type="button" aria-label="Add or change mobile number"><svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></div>
         <div><span>Account created</span><strong id="account-created">Loading...</strong></div>
         <div><span>Account ID</span><small id="account-user-id">Loading...</small></div>
+        <div class="account-security-actions"><strong>Login &amp; security</strong><label>New password<input id="account-new-password" type="password" minlength="8" autocomplete="new-password" placeholder="At least 8 characters"></label><label>Confirm new password<input id="account-confirm-password" type="password" minlength="8" autocomplete="new-password" placeholder="Enter password again"></label><button id="account-change-password-btn" class="secondary-btn" type="button">Change password</button><p id="account-security-status" aria-live="polite"></p></div>
+        <button id="delete-my-account-btn" class="danger-btn account-delete-btn" type="button">Delete my account</button>
       </section>
 
       <div class="profile-edit-grid">
@@ -824,7 +834,7 @@
 </div>
 
   <!-- APP SCRIPT -->
-  <script defer src="app.js?v=2026.12.25.53"></script>
+  <script defer src="app.js?v=2026.12.26.54"></script>
 
 
 </body>
