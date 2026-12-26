@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.25.53";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.54";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.25.53", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.26.54", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -248,6 +248,8 @@ const friendRequestsModalContainer = $("friend-requests-modal-container");
 
 let currentUser = null;
 let currentProfile = null;
+let pendingQrUsername = null;
+let activeQrScanner = null;
 let currentStream = null;
 let currentCamera = "environment";
 let currentFriends = [];
@@ -691,6 +693,7 @@ async function loadProfile() {
     visibility: detail.visibility === "public" ? "public" : "private"
   }));
   refreshAccountDetails();
+  if (!$('my-qr-panel')?.classList.contains('hidden')) renderMyQrCode();
 }
 
 /* PROFILE EDITOR + ACCOUNT DETAILS */
@@ -759,6 +762,7 @@ savePrivacySettingsBtn?.addEventListener("click", async () => {
 function refreshAccountDetails() {
   const setText = (id, value) => { const el = $(id); if (el) el.textContent = value || "Not available"; };
   setText("account-email", currentUser?.email);
+  setText("account-phone", currentProfile?.phone_number || "Not added");
   setText("account-username", currentProfile?.username || getUsername(currentUser));
   setText("account-created", currentUser?.created_at ? new Date(currentUser.created_at).toLocaleDateString() : "");
   setText("account-user-id", currentUser?.id);
@@ -990,6 +994,27 @@ saveProfileBtn?.addEventListener("click", async () => {
   }
 });
 
+/* Username QR generator and camera scanner. */
+function buildMyQrLink(){const username=String(currentProfile?.username||getUsername(currentUser)||"").trim();if(!username)throw new Error("Your username is not available.");const url=new URL(location.pathname,location.origin);url.searchParams.set("sn-user",username);return url.toString();}
+function renderMyQrCode(){const box=$("my-qr-code");if(!box||!currentUser)return;const username=currentProfile?.username||getUsername(currentUser);if($("my-qr-username"))$("my-qr-username").textContent="@"+username;box.replaceChildren();if(typeof QRCode!=="function"){box.textContent="QR generator unavailable. Check your internet connection.";return;}new QRCode(box,{text:buildMyQrLink(),width:220,height:220,colorDark:"#10131d",colorLight:"#ffffff",correctLevel:QRCode.CorrectLevel.M});}
+$("show-my-qr-btn")?.addEventListener("click",()=>{$("my-qr-panel")?.classList.remove("hidden");renderMyQrCode();});
+$("close-my-qr-btn")?.addEventListener("click",()=>$("my-qr-panel")?.classList.add("hidden"));
+$("copy-my-profile-link-btn")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(buildMyQrLink());showMessage("Your profile QR link has been copied.");}catch(_){showMessage("Could not copy the link. Scan the QR code instead.");}});
+async function stopUserQrScanner(){if(!activeQrScanner)return;try{if(activeQrScanner.isScanning)await activeQrScanner.stop();}catch(e){console.warn("QR scanner stop:",e);}try{await activeQrScanner.clear();}catch(_){}activeQrScanner=null;}
+function resolveScannedSnapInQr(raw){try{const u=new URL(String(raw).trim());const name=u.searchParams.get("sn-user")||u.searchParams.get("username");if(name)return name.replace(/^@/,"").trim();}catch(_){}return String(raw||"").trim().replace(/^@/,"");}
+async function startUserQrScanner(){const modal=$("qr-scanner-modal"),status=$("qr-scanner-status");if(!modal||!currentUser)return;modal.classList.remove("hidden");if(typeof Html5Qrcode!=="function"){if(status)status.textContent="QR scanner did not load. Check your internet connection.";return;}await stopUserQrScanner();activeQrScanner=new Html5Qrcode("qr-reader");if(status)status.textContent="Requesting camera permission...";try{await activeQrScanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230},aspectRatio:1},async decoded=>{const username=resolveScannedSnapInQr(decoded);if(!/^[a-zA-Z0-9_.]{3,24}$/.test(username)){if(status)status.textContent="This is not a valid Snap IN username QR.";return;}await stopUserQrScanner();modal.classList.add("hidden");friendSearchModal?.classList.remove("hidden");if(friendSearchModalInput)friendSearchModalInput.value=username;pendingQrUsername=username;await searchFriends();});if(status)status.textContent="Camera active. Hold the Snap IN QR inside the frame.";}catch(e){if(status)status.textContent=e?.message||"Camera could not start. Allow camera permission and retry.";}}
+$("scan-user-qr-btn")?.addEventListener("click",startUserQrScanner);
+$("close-qr-scanner-btn")?.addEventListener("click",async()=>{await stopUserQrScanner();$("qr-scanner-modal")?.classList.add("hidden");});
+$("qr-scanner-modal")?.addEventListener("click",async e=>{if(e.target===$("qr-scanner-modal")){await stopUserQrScanner();$("qr-scanner-modal").classList.add("hidden");}});
+
+
+/* Account security actions. Mobile is stored as a private profile contact field. */
+document.querySelector("[data-account-edit-email]")?.addEventListener("click",async()=>{if(!currentUser)return;const raw=prompt("Enter your new email address:",currentUser.email||"");if(raw===null)return;const email=raw.trim().toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return showMessage("Enter a valid email address.");try{const {error}=await supabaseClient.auth.updateUser({email});if(error)throw error;showMessage("Email change requested. Confirm the verification link sent to your current and new email addresses.");}catch(e){showMessage(e.message||"Could not request email change.");}});
+document.querySelector("[data-account-edit-phone]")?.addEventListener("click",async()=>{if(!currentUser)return;const raw=prompt("Add or change your private mobile number (include country code, e.g. +91):",currentProfile?.phone_number||"");if(raw===null)return;const phone=raw.trim();if(phone&&!/^\+?[0-9\s()-]{7,20}$/.test(phone))return showMessage("Enter a valid mobile number.");try{const {error}=await supabaseClient.from("profiles").update({phone_number:phone||null,updated_at:new Date().toISOString()}).eq("id",currentUser.id);if(error)throw error;currentProfile={...currentProfile,phone_number:phone||null};refreshAccountDetails();if($("profile-phone-number"))$("profile-phone-number").value=phone;showMessage(phone?"Private mobile number saved.":"Mobile number removed.");}catch(e){showMessage(e.message||"Could not save mobile number.");}});
+$("account-change-password-btn")?.addEventListener("click",async()=>{if(!currentUser)return;const password=$("account-new-password")?.value||"",confirm=$("account-confirm-password")?.value||"",status=$("account-security-status");if(password.length<8){if(status)status.textContent="Use at least 8 characters.";return;}if(password!==confirm){if(status)status.textContent="Passwords do not match.";return;}const button=$("account-change-password-btn");button.disabled=true;button.textContent="Updating...";try{const {error}=await supabaseClient.auth.updateUser({password});if(error)throw error;$("account-new-password").value="";$("account-confirm-password").value="";if(status)status.textContent="Password changed successfully.";}catch(e){if(status)status.textContent=e.message||"Could not change password.";}finally{button.disabled=false;button.textContent="Change password";}});
+$("delete-my-account-btn")?.addEventListener("click",async()=>{if(!currentUser)return;const confirmation=prompt("This permanently deletes your Snap IN account and profile. Type DELETE to confirm:");if(confirmation!=="DELETE"){if(confirmation!==null)showMessage("Deletion cancelled. Type DELETE exactly to confirm.");return;}const button=$("delete-my-account-btn");button.disabled=true;button.textContent="Deleting account...";try{const {data,error}=await supabaseClient.functions.invoke("delete-my-account",{body:{confirmation:"DELETE"}});if(error)throw error;if(!data?.success)throw new Error(data?.error||"Account deletion was not confirmed.");await supabaseClient.auth.signOut();currentUser=null;currentProfile=null;profileModal?.classList.add("hidden");showScreen(authScreen);showMessage("Your Snap IN account has been permanently deleted.");}catch(e){console.error("Account deletion failed:",e);showMessage(e.message||"Could not delete account.");}finally{button.disabled=false;button.textContent="Delete my account";}});
+
+
 /* 8. MAIN INTERFACE */
 
 async function updateUserInterface(user) {
@@ -1044,9 +1069,15 @@ async function updateUserInterface(user) {
 
 async function applySnapInNotificationRoute() {
   const params = new URLSearchParams(location.search), destination = params.get("open");
-  if (!destination) return;
+  const qrUsername = params.get("sn-user");
+  if (!destination && !qrUsername) return;
   try {
-    if (destination === "chat") {
+    if (qrUsername) {
+      friendSearchModal?.classList.remove("hidden");
+      if (friendSearchModalInput) friendSearchModalInput.value = qrUsername;
+      pendingQrUsername = qrUsername;
+      await searchFriends();
+    } else if (destination === "chat") {
       const friendId = params.get("friend");
       document.querySelector('.chat-tab[data-tab="chats"]')?.click();
       if (friendId && currentFriends.some(friend => friend.id === friendId)) await openConversation(friendId);
@@ -1075,7 +1106,7 @@ async function applySnapInNotificationRoute() {
       }, 100);
     }
   } finally {
-    ["open","friend","call","request","post"].forEach(key => params.delete(key));
+    ["open","friend","call","request","post","sn-user"].forEach(key => params.delete(key));
     history.replaceState(history.state, "", location.pathname + (params.toString() ? "?" + params.toString() : "") + location.hash);
   }
 }
@@ -1734,13 +1765,13 @@ async function searchFriends() {
   try {
     // Directory contains only user ID, username and display name.
     // It is available to signed-in users, including accounts set to private.
-    const { data, error } = await supabaseClient
-      .from("user_directory")
-      .select("id, username, display_name, first_name, last_name, location, created_at")
-      .ilike("username", `%${term}%`)
-      .neq("id", currentUser.id)
-      .order("username", { ascending: true })
-      .limit(25);
+    const directoryQuery = supabaseClient.from("user_directory")
+      .select("id, username, display_name, first_name, last_name, location, created_at");
+    const { data, error } = await (pendingQrUsername
+      ? directoryQuery.eq("username", term)
+      : directoryQuery.ilike("username", `%${term}%`))
+      .neq("id", currentUser.id).order("username", { ascending: true }).limit(25);
+    pendingQrUsername = null;
 
     if (error) throw error;
     if (!data?.length) {
