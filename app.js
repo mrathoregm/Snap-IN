@@ -511,7 +511,8 @@ function getCustomDetails(profile) {
 
 /* Name-based username suggestions. Never invent random digits or unrelated words. */
 function usernameNameParts(first,last=""){const clean=value=>String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");return {first:clean(first),last:clean(last)};}
-function makeUsernameSuggestions(first,last=""){const p=usernameNameParts(first,last);if(!p.first&&!p.last)return [];const f=p.first,l=p.last;const candidates=[f+l,f+"."+l,f+"_"+l,l+f,f+(l?l[0]:"")];const seen=new Set();return candidates.filter(x=>x.length>=3&&x.length<=24&&/^[a-z0-9_.]+$/.test(x)&&!seen.has(x)&&seen.add(x)).slice(0,5);}
+function makeUsernameSuggestions(first,last=""){const p=usernameNameParts(first,last);if(!p.first&&!p.last)return [];const f=p.first,l=p.last;const candidates=[f+l,f+"."+l,f+"_"+l,l+f,f+(l?l[0]:""),(f?f[0]:"")+l,l+(f?f[0]:"")];const seen=new Set();return candidates.filter(x=>x.length>=3&&x.length<=24&&/^[a-z0-9_.]+$/.test(x)&&!seen.has(x)&&seen.add(x)).slice(0,5);}
+function escapeUsernameForIlike(value){return String(value||"").replace(/[\\%_]/g,"\\function renderUsernameSuggestions(containerId,first,last,targetId){");}
 function renderUsernameSuggestions(containerId,first,last,targetId){const box=$(containerId);if(!box)return;const suggestions=makeUsernameSuggestions(first,last);if(!first?.trim()&&!last?.trim()){box.innerHTML="";return;}if(suggestions.length<5){box.innerHTML='<p class="username-suggestion-hint">Add your full name to get 5 clean username suggestions.</p>';return;}box.innerHTML='<p class="username-suggestion-hint">Username suggestions based on your name</p><div class="username-suggestion-list">'+suggestions.map(value=>'<button type="button" class="username-suggestion-chip" data-suggest-username="'+escapeHTML(value)+'" data-target-input="'+escapeHTML(targetId)+'">@'+escapeHTML(value)+'</button>').join("")+'</div>';}
 function requestSuggestedUsername(value,targetId){pendingSuggestedUsername={value,targetId};const label=$("username-confirm-value");if(label)label.textContent="@"+value;$("username-confirm-modal")?.classList.remove("hidden");}
 function closeUsernameConfirm(){pendingSuggestedUsername=null;$("username-confirm-modal")?.classList.add("hidden");}
@@ -1787,8 +1788,8 @@ async function searchFriends() {
     const directoryQuery = supabaseClient.from("user_directory")
       .select("id, username, display_name, first_name, last_name, location, created_at");
     const { data, error } = await (pendingQrUsername
-      ? directoryQuery.ilike("username", term)
-      : directoryQuery.ilike("username", `%${term}%`))
+      ? directoryQuery.ilike("username", escapeUsernameForIlike(term))
+      : directoryQuery.ilike("username", `%${escapeUsernameForIlike(term)}%`))
       .neq("id", currentUser.id).order("username", { ascending: true }).limit(25);
     const wasQrSearch = Boolean(pendingQrUsername);
     pendingQrUsername = null;
