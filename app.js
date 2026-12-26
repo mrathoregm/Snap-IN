@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.56";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.57";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.26.56", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.26.57", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1787,7 +1787,7 @@ async function searchFriends() {
     // It is available to signed-in users, including accounts set to private.
     const directoryQuery = supabaseClient.from("user_directory")
       .select("id, username, display_name, first_name, last_name, location, created_at");
-    const { data, error } = await (pendingQrUsername
+    const { data: directoryProfiles, error } = await (pendingQrUsername
       ? directoryQuery.ilike("username", escapeUsernameForIlike(term))
       : directoryQuery.ilike("username", `%${escapeUsernameForIlike(term)}%`))
       .neq("id", currentUser.id).order("username", { ascending: true }).limit(25);
@@ -1795,7 +1795,28 @@ async function searchFriends() {
     pendingQrUsername = null;
 
     if (error) throw error;
-    if (!data?.length) {
+
+    // Accepted friends are sourced from the live friend list as a fallback.
+    // This keeps an existing friend discoverable even if user_directory omits them.
+    const matchingFriends = (currentFriends || []).filter(friend => {
+      const username = String(friend.username || "").toLowerCase();
+      const displayName = String(getDisplayName(friend) || "").toLowerCase();
+      const needle = term.replace(/^@/, "").toLowerCase();
+      return wasQrSearch
+        ? username === needle
+        : username.includes(needle) || displayName.includes(needle);
+    });
+    const profilesById = new Map();
+    (directoryProfiles || []).forEach(profile => profilesById.set(profile.id, profile));
+    matchingFriends.forEach(friend => {
+      const existing = profilesById.get(friend.id) || {};
+      profilesById.set(friend.id, { ...friend, ...existing, id: friend.id });
+    });
+    const data = [...profilesById.values()].sort((left, right) =>
+      String(left.username || "").localeCompare(String(right.username || ""))
+    ).slice(0, 25);
+
+    if (!data.length) {
       showEmpty(resultsContainer, wasQrSearch ? "No Snap IN account matches this QR username. Ask the person to refresh their My QR code and try again." : "No matching users found. Check the spelling and try again.");
       return;
     }
@@ -1817,10 +1838,12 @@ async function searchFriends() {
 
     resultsContainer.innerHTML = data.map(profile => {
       const relationship = relationshipMap.get(profile.id);
+      const alreadyFriend = relationship?.status === "accepted" ||
+        (currentFriends || []).some(friend => friend.id === profile.id);
       let actionMarkup = '<button type="button" data-send-request="' + escapeHTML(profile.id) + '">Add Friend</button>';
 
-      if (relationship?.status === "accepted") {
-        actionMarkup = '<button type="button" disabled>Friends</button>';
+      if (alreadyFriend) {
+        actionMarkup = '<span class="friend-status-badge" aria-label="Already friends"><span aria-hidden="true">✓</span> Friends</span>';
       } else if (relationship?.status === "pending" && relationship.sender_id === currentUser.id) {
         actionMarkup = `<button type="button" class="danger-btn" data-cancel-request="${escapeHTML(relationship.id)}">Cancel Request</button>`;
       } else if (relationship?.status === "pending" && relationship.receiver_id === currentUser.id) {
