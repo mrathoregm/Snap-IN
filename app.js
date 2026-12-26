@@ -9,7 +9,7 @@
 /* 1. SUPABASE CONFIGURATION */
 
 // Keep this value aligned with the app-version meta tag in index.html.
-const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.55";
+const APP_BUILD_VERSION = document.querySelector('meta[name="app-version"]')?.getAttribute("content") || "2026.12.26.56";
 
 const SUPABASE_URL = "https://qxmrjwugyoqxnvtruznd.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_c6So9hrRFHCO-sKU0_4dqQ_aDYP3bq1";
@@ -147,7 +147,7 @@ window.setTimeout(() => checkSnapInAppUpdate(false), 2500);
 // Network-first PWA shell: every launch asks GitHub Pages for the current files.
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js?v=2026.12.26.55", {
+    navigator.serviceWorker.register("./sw.js?v=2026.12.26.56", {
       scope: "./",
       updateViaCache: "none"
     }).then(registration => registration.update()).catch(error => {
@@ -1022,7 +1022,7 @@ $("close-my-qr-btn")?.addEventListener("click",()=>$("my-qr-panel")?.classList.a
 $("copy-my-profile-link-btn")?.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(buildMyQrLink());showMessage("Your profile QR link has been copied.");}catch(_){showMessage("Could not copy the link. Scan the QR code instead.");}});
 async function stopUserQrScanner(){if(!activeQrScanner)return;try{if(activeQrScanner.isScanning)await activeQrScanner.stop();}catch(e){console.warn("QR scanner stop:",e);}try{await activeQrScanner.clear();}catch(_){}activeQrScanner=null;}
 function resolveScannedSnapInQr(raw){try{const u=new URL(String(raw).trim());const name=u.searchParams.get("sn-user")||u.searchParams.get("username");if(name)return name.replace(/^@/,"").trim();}catch(_){}return String(raw||"").trim().replace(/^@/,"");}
-async function startUserQrScanner(){const modal=$("qr-scanner-modal"),status=$("qr-scanner-status");if(!modal||!currentUser)return;modal.classList.remove("hidden");if(typeof Html5Qrcode!=="function"){if(status)status.textContent="QR scanner did not load. Check your internet connection.";return;}await stopUserQrScanner();activeQrScanner=new Html5Qrcode("qr-reader");if(status)status.textContent="Requesting camera permission...";try{await activeQrScanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230},aspectRatio:1},async decoded=>{const username=resolveScannedSnapInQr(decoded);if(!/^[a-zA-Z0-9_.]{3,24}$/.test(username)){if(status)status.textContent="This is not a valid Snap IN username QR.";return;}await stopUserQrScanner();modal.classList.add("hidden");friendSearchModal?.classList.remove("hidden");if(friendSearchModalInput)friendSearchModalInput.value=username;pendingQrUsername=username;await searchFriends();});if(status)status.textContent="Camera active. Hold the Snap IN QR inside the frame.";}catch(e){if(status)status.textContent=e?.message||"Camera could not start. Allow camera permission and retry.";}}
+async function startUserQrScanner(){const modal=$("qr-scanner-modal"),status=$("qr-scanner-status");if(!modal||!currentUser)return;modal.classList.remove("hidden");if(typeof Html5Qrcode!=="function"){if(status)status.textContent="QR scanner did not load. Check your internet connection.";return;}await stopUserQrScanner();activeQrScanner=new Html5Qrcode("qr-reader");if(status)status.textContent="Requesting camera permission...";try{await activeQrScanner.start({facingMode:"environment"},{fps:10,qrbox:{width:230,height:230},aspectRatio:1},async decoded=>{const username=resolveScannedSnapInQr(decoded);if(!/^[a-zA-Z0-9_.]{3,24}$/.test(username)){if(status)status.textContent="This is not a valid Snap IN username QR.";return;}await stopUserQrScanner();modal.classList.add("hidden");friendSearchModal?.classList.remove("hidden");if(friendSearchModalInput)friendSearchModalInput.value=username;pendingQrUsername=username;const searchNow=()=>searchFriends();requestAnimationFrame(()=>searchNow());});if(status)status.textContent="Camera active. Hold the Snap IN QR inside the frame.";}catch(e){if(status)status.textContent=e?.message||"Camera could not start. Allow camera permission and retry.";}}
 $("scan-user-qr-btn")?.addEventListener("click",startUserQrScanner);
 $("close-qr-scanner-btn")?.addEventListener("click",async()=>{await stopUserQrScanner();$("qr-scanner-modal")?.classList.add("hidden");});
 $("qr-scanner-modal")?.addEventListener("click",async e=>{if(e.target===$("qr-scanner-modal")){await stopUserQrScanner();$("qr-scanner-modal").classList.add("hidden");}});
