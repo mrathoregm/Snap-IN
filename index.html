@@ -3,14 +3,14 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="app-version" content="2026.12.26.55">
+  <meta name="app-version" content="2026.12.26.56">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#03030a">
   <meta name="description" content="Snap IN - Your private messaging space.">
   <title>Snap IN</title>
 
   <style>html,body{background:#03030a!important;color-scheme:dark}#splash-screen{background:#03030a!important}</style>
-  <link rel="stylesheet" href="style.css?v=2026.12.26.55">
+  <link rel="stylesheet" href="style.css?v=2026.12.26.56">
   <link rel="manifest" href="manifest.json?v=2026122655">
   <link rel="preload" as="image" href="./snapin-logo.png?v=2026122436" fetchpriority="high">
   <link rel="icon" type="image/png" href="./snapin-logo.png?v=2026122436">
@@ -170,7 +170,7 @@
               <button id="app-update-btn" type="button">
                 ↻ Check App Update
               </button>
-              <small id="app-update-status" class="app-update-status">App version 2026.12.26.55</small>
+              <small id="app-update-status" class="app-update-status">App version 2026.12.26.56</small>
 
             </div>
           </div>
@@ -601,12 +601,20 @@
           <p class="empty-message">Loading requests...</p>
         </div>
       </section>
-      <div class="profile-search-form profile-search-form-qr">
-        <input id="friend-search-input-modal" type="search" placeholder="Search by username" autocomplete="off">
-        <button id="friend-search-submit-btn" class="primary-btn" type="button">Search</button>
-        <button id="show-my-qr-btn" class="qr-icon-btn" type="button" aria-label="Show my QR code" title="My QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14h2v2h-2zM19 19h2v2h-2zM14 19h2v2h-2z"/></svg></button>
-        <button id="scan-user-qr-btn" class="qr-icon-btn" type="button" aria-label="Scan a QR code" title="Scan QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></button>
-      </div>
+      <section class="find-friends-search-card" aria-label="Search for people">
+        <div class="find-friends-search-heading">
+          <div><span class="find-friends-eyebrow">DISCOVER YOUR CIRCLE</span><h4>Find someone on Snap IN</h4><p>Search by username or scan their personal QR.</p></div>
+          <span class="find-friends-search-mark" aria-hidden="true">⌕</span>
+        </div>
+        <div class="profile-search-form profile-search-form-qr">
+          <div class="find-friends-input-row">
+            <label class="find-friends-search-input-wrap" for="friend-search-input-modal"><span aria-hidden="true">@</span><input id="friend-search-input-modal" type="search" placeholder="Enter username" autocomplete="off"></label>
+            <button id="scan-user-qr-btn" class="qr-icon-btn find-friends-scan-btn" type="button" aria-label="Scan a QR code" title="Scan QR"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4M7 7h3v3H7zM14 7h3v3h-3zM7 14h3v3H7zM14 14h3v3h-3z"/></svg></button>
+          </div>
+          <button id="friend-search-submit-btn" class="primary-btn find-friends-search-submit" type="button"><span>Search users</span><span aria-hidden="true">→</span></button>
+        </div>
+        <div class="find-friends-my-qr-row"><span>Want someone to find you?</span><button id="show-my-qr-btn" class="find-friends-my-qr-btn" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h3v3h-3zM19 14h2v2h-2zM19 19h2v2h-2zM14 19h2v2h-2z"/></svg><span>My QR code</span><span aria-hidden="true">↗</span></button></div>
+      </section>
       <section id="my-qr-panel" class="my-qr-panel hidden"><div class="my-qr-heading"><div><strong>My QR</strong><span id="my-qr-username">@username</span></div><button id="close-my-qr-btn" class="qr-close-btn" type="button" aria-label="Close my QR">✕</button></div><div id="my-qr-code" class="my-qr-code" aria-label="Your Snap IN QR code"></div><p>Let someone scan this code to find your Snap IN profile.</p><button id="copy-my-profile-link-btn" class="secondary-btn" type="button">Copy profile link</button></section>
       <div id="friend-search-modal-results" class="profile-list"></div>
     </div>
@@ -840,7 +848,7 @@
 </div>
 
   <!-- APP SCRIPT -->
-  <script defer src="app.js?v=2026.12.26.55"></script>
+  <script defer src="app.js?v=2026.12.26.56"></script>
 
 
 </body>
