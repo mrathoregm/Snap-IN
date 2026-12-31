@@ -5843,7 +5843,7 @@ async function loadCallHistory() {
 
   // Keep the original Snap-IN logo intro, then reveal a short New Year greeting.
   if (newYearActive) {
-    window.snapinSplashMinimumMs = 4850;
+    window.snapinSplashMinimumMs = 6500;
     const splashContent = $("splash-screen")?.querySelector(".splash-content");
     if (splashContent && !$("snapin-splash-newyear")) {
       const greeting = document.createElement("div");
@@ -5855,7 +5855,7 @@ async function loadCallHistory() {
         const splashStyle = document.createElement("style");
         splashStyle.id = "snapin-splash-newyear-style";
         splashStyle.textContent = `
-          #snapin-splash-newyear{position:absolute;left:50%;top:calc(100% + 12px);width:min(94vw,520px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;opacity:0;pointer-events:none;animation:snapin-splash-newyear-in 2.65s cubic-bezier(.2,.75,.25,1) 1.75s both}
+          #snapin-splash-newyear{position:absolute;left:50%;top:calc(100% + 12px);width:min(94vw,520px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;opacity:0;pointer-events:none;animation:snapin-splash-newyear-in 2.65s cubic-bezier(.2,.75,.25,1) 3.7s both}
           #snapin-splash-newyear .snapin-splash-newyear-kicker{font-size:9px;font-weight:800;letter-spacing:.32em;color:#9deaff;text-shadow:0 0 12px rgba(80,210,255,.8)}
           #snapin-splash-newyear strong{font-size:clamp(23px,6.6vw,39px);font-weight:1000;line-height:1.1;letter-spacing:.035em;background:linear-gradient(100deg,#ff5da2,#ffd166,#6ef3d6,#77a7ff,#c78bff,#ff5da2);background-size:300% 300%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 13px rgba(139,116,255,.42));animation:snapin-splash-newyear-colors 3s ease-in-out infinite}
           #snapin-splash-newyear strong span{white-space:nowrap}
