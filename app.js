@@ -5970,8 +5970,12 @@ checkLoginSession();
     .snapin-newyear-title[data-style="2"]{font-family:Georgia,serif;font-style:italic;letter-spacing:.015em;filter:drop-shadow(0 0 16px rgba(255,194,91,.65))}
     .snapin-newyear-title[data-style="3"]{font-family:system-ui,sans-serif;font-weight:950;letter-spacing:.12em;-webkit-text-stroke:1px rgba(255,255,255,.45);filter:drop-shadow(0 0 16px rgba(94,218,255,.7))}
     .snapin-newyear-title[data-style="4"]{font-family:Georgia,serif;font-weight:900;letter-spacing:.08em;filter:drop-shadow(0 0 15px rgba(255,100,181,.7))}
-    .snapin-ny-flake{position:absolute;top:-8%;left:var(--x);color:rgba(235,247,255,var(--alpha));font-size:var(--size);text-shadow:0 0 9px rgba(195,226,255,.65);animation:snapin-ny-fall var(--duration) linear var(--delay) infinite;will-change:transform}
-    .snapin-ny-emoji{position:absolute;left:var(--x);top:var(--y);font-size:var(--size);opacity:.25;filter:drop-shadow(0 0 10px rgba(255,190,110,.42));animation:snapin-ny-float var(--duration) ease-in-out var(--delay) infinite alternate;will-change:transform}
+    .snapin-ny-flake{position:absolute;top:-8%;left:var(--x);z-index:1;color:rgba(242,250,255,var(--alpha));font-size:var(--size);line-height:1;text-shadow:0 0 5px rgba(210,237,255,.75),0 0 12px rgba(190,225,255,.35);animation:snapin-ny-fall var(--duration) linear var(--delay) infinite;will-change:transform;pointer-events:none}
+    .snapin-ny-flake.is-soft{filter:blur(1.15px);opacity:.62}
+    .snapin-ny-flake.is-near{ text-shadow:0 0 7px rgba(255,255,255,.9),0 0 16px rgba(190,225,255,.7)}
+    .snapin-newyear-layer::before{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;background:radial-gradient(ellipse 46% 17% at 0% 0%,rgba(226,246,255,.25),transparent 78%),radial-gradient(ellipse 46% 17% at 100% 0%,rgba(226,246,255,.23),transparent 78%),radial-gradient(ellipse 38% 12% at 0% 100%,rgba(220,243,255,.18),transparent 80%),radial-gradient(ellipse 38% 12% at 100% 100%,rgba(220,243,255,.18),transparent 80%),linear-gradient(180deg,rgba(224,244,255,.10),transparent 13%,transparent 86%,rgba(224,244,255,.07));}
+    .snapin-newyear-layer::after{content:"";position:absolute;inset:0;z-index:2;pointer-events:none;opacity:.48;background:repeating-linear-gradient(128deg,transparent 0 31px,rgba(225,245,255,.055) 32px,transparent 34px 59px),repeating-linear-gradient(42deg,transparent 0 47px,rgba(225,245,255,.045) 48px,transparent 50px 83px);mask-image:linear-gradient(180deg,#000 0%,transparent 23%,transparent 77%,#000 100%);-webkit-mask-image:linear-gradient(180deg,#000 0%,transparent 23%,transparent 77%,#000 100%)}
+    .snapin-ny-emoji{position:absolute;left:var(--x);top:var(--y);z-index:1;font-size:var(--size);opacity:.25;filter:drop-shadow(0 0 10px rgba(255,190,110,.42));animation:snapin-ny-float var(--duration) ease-in-out var(--delay) infinite alternate;will-change:transform}
     body[data-theme="newyear"] .snapin-ambient-layer .ambient-gem{opacity:.48;filter:drop-shadow(0 0 12px rgba(255,190,110,.55)) drop-shadow(0 0 20px rgba(90,180,255,.45))}
     body[data-theme="newyear"] #snapin-theme-decoration .theme-deco{opacity:.58!important;filter:drop-shadow(0 0 12px rgba(255,190,110,.62)) drop-shadow(0 0 22px rgba(120,160,255,.5))}
     .message-area>.snapin-newyear-layer{z-index:0}
@@ -5998,9 +6002,12 @@ checkLoginSession();
     const layer = document.createElement("div");
     layer.className = "snapin-newyear-layer";
     layer.setAttribute("aria-hidden","true");
-    const snow = Array.from({length:30},() => {
+    const snow = Array.from({length:58},(_,index) => {
       const symbol = flakes[Math.floor(Math.random()*flakes.length)];
-      return '<span class="snapin-ny-flake" style="--x:'+random(0,100)+'%;--size:'+random(7,17)+'px;--alpha:'+random(.35,.9)+';--duration:'+random(11,23)+'s;--delay:-'+random(0,23)+'s;--drift:'+random(-55,55)+'px">'+symbol+'</span>';
+      const depth = index % 5;
+      const size = depth === 0 ? random(3,5) : depth === 1 ? random(5,8) : depth === 2 ? random(8,11) : random(10,16);
+      const className = depth === 0 || depth === 1 ? "snapin-ny-flake is-soft" : depth === 4 ? "snapin-ny-flake is-near" : "snapin-ny-flake";
+      return '<span class="'+className+'" style="--x:'+random(0,100)+'%;--size:'+size+'px;--alpha:'+random(.28,.78)+';--duration:'+random(13,27)+'s;--delay:-'+random(0,27)+'s;--drift:'+random(-72,72)+'px">'+symbol+'</span>';
     }).join("");
     const emojis = Array.from({length:13},() => {
       const symbol = celebration[Math.floor(Math.random()*celebration.length)];
