@@ -338,7 +338,8 @@ function showScreen(screen) {
   if (screen && screen !== splashScreen && splashScreen?.classList.contains("active")) {
     snapInPendingScreen = screen;
     const elapsed = performance.now() - SNAPIN_SPLASH_STARTED_AT;
-    const wait = Math.max(0, 1550 - elapsed);
+    const splashMinimum = Number(window.snapinSplashMinimumMs) || 1550;
+    const wait = Math.max(0, splashMinimum - elapsed);
     if (wait > 0) {
       if (!snapInPendingScreenTimer) {
         snapInPendingScreenTimer = setTimeout(() => {
