@@ -5896,3 +5896,78 @@ window.addEventListener("beforeunload", () => {
 /* 29. START APPLICATION */
 
 checkLoginSession();
+
+/* 30. NEW YEAR CHAT ATMOSPHERE · 2027 */
+(() => {
+  const now = new Date();
+  const month = now.getMonth();
+  const day = now.getDate();
+  // Seasonal chat-only effect: Dec 31 through Jan 7 (local device date).
+  const isNewYearWindow = (month === 11 && day === 31) || (month === 0 && day <= 7);
+  if (!isNewYearWindow) return;
+
+  const nextYear = month === 11 ? now.getFullYear() + 1 : now.getFullYear();
+  const css = `
+    .message-area{position:relative;isolation:isolate}
+    .snapin-newyear-layer{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:paint}
+    .snapin-newyear-title{position:absolute;left:50%;top:44%;width:min(94%,560px);transform:translate(-50%,-50%);text-align:center;font-weight:1000;line-height:1.12;letter-spacing:.045em;text-transform:uppercase;font-size:clamp(24px,6vw,48px);opacity:.19;filter:drop-shadow(0 0 13px rgba(111,137,255,.65));background:linear-gradient(100deg,#ff5da2,#ffd166,#6ef3d6,#77a7ff,#c78bff,#ff5da2);background-size:300% 300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:snapin-ny-gradient 7s ease-in-out infinite,snapin-ny-breathe 4.5s ease-in-out infinite}
+    .snapin-newyear-title[data-style="2"]{font-family:Georgia,serif;font-style:italic;letter-spacing:.015em;filter:drop-shadow(0 0 16px rgba(255,194,91,.65))}
+    .snapin-newyear-title[data-style="3"]{font-family:system-ui,sans-serif;font-weight:950;letter-spacing:.12em;-webkit-text-stroke:1px rgba(255,255,255,.45);filter:drop-shadow(0 0 16px rgba(94,218,255,.7))}
+    .snapin-newyear-title[data-style="4"]{font-family:Georgia,serif;font-weight:900;letter-spacing:.08em;filter:drop-shadow(0 0 15px rgba(255,100,181,.7))}
+    .snapin-ny-flake{position:absolute;top:-8%;left:var(--x);color:rgba(235,247,255,var(--alpha));font-size:var(--size);text-shadow:0 0 9px rgba(195,226,255,.65);animation:snapin-ny-fall var(--duration) linear var(--delay) infinite;will-change:transform}
+    .snapin-ny-emoji{position:absolute;left:var(--x);top:var(--y);font-size:var(--size);opacity:.25;filter:drop-shadow(0 0 10px rgba(255,190,110,.42));animation:snapin-ny-float var(--duration) ease-in-out var(--delay) infinite alternate;will-change:transform}
+    .message-area>.snapin-newyear-layer{z-index:0}
+    .message-area>.empty-conversation,.message-area>.date-divider,.message-area>.message-row{z-index:1}
+    @keyframes snapin-ny-fall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}12%{opacity:1}88%{opacity:.8}100%{transform:translate3d(var(--drift),112vh,0) rotate(260deg);opacity:0}}
+    @keyframes snapin-ny-float{0%{transform:translate3d(-8px,8px,0) rotate(-12deg) scale(.85)}100%{transform:translate3d(10px,-14px,0) rotate(14deg) scale(1.12)}}
+    @keyframes snapin-ny-gradient{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+    @keyframes snapin-ny-breathe{0%,100%{opacity:.12;letter-spacing:.04em}50%{opacity:.27;letter-spacing:.09em}}
+    @media(max-width:600px){.snapin-newyear-title{top:43%;font-size:clamp(22px,7vw,34px);opacity:.16}.snapin-ny-emoji{opacity:.19}}
+    @media(prefers-reduced-motion:reduce){.snapin-newyear-title,.snapin-ny-flake,.snapin-ny-emoji{animation:none!important}}
+  `;
+  if (!document.getElementById("snapin-newyear-style")) {
+    const style = document.createElement("style");
+    style.id = "snapin-newyear-style";
+    style.textContent = css;
+    document.head.appendChild(style);
+  }
+
+  const flakes = ["❄","❅","❆","✧","·"];
+  const celebration = ["🎉","🎊","🥂","🍾","🎆","🎇","✨","🪩","🎈","⭐","💫","🌟"];
+  const random = (min,max) => min + Math.random() * (max-min);
+  function mountNewYearLayer(area) {
+    if (!area || area.querySelector(":scope > .snapin-newyear-layer")) return;
+    const layer = document.createElement("div");
+    layer.className = "snapin-newyear-layer";
+    layer.setAttribute("aria-hidden","true");
+    const snow = Array.from({length:30},() => {
+      const symbol = flakes[Math.floor(Math.random()*flakes.length)];
+      return '<span class="snapin-ny-flake" style="--x:'+random(0,100)+'%;--size:'+random(7,17)+'px;--alpha:'+random(.35,.9)+';--duration:'+random(11,23)+'s;--delay:-'+random(0,23)+'s;--drift:'+random(-55,55)+'px">'+symbol+'</span>';
+    }).join("");
+    const emojis = Array.from({length:13},() => {
+      const symbol = celebration[Math.floor(Math.random()*celebration.length)];
+      return '<span class="snapin-ny-emoji" style="--x:'+random(4,94)+'%;--y:'+random(8,88)+'%;--size:'+random(16,29)+'px;--duration:'+random(5,11)+'s;--delay:-'+random(0,11)+'s">'+symbol+'</span>';
+    }).join("");
+    const title = document.createElement("div");
+    title.className = "snapin-newyear-title";
+    title.dataset.style = "1";
+    title.textContent = "HAPPY NEW YEAR " + nextYear;
+    layer.appendChild(title);
+    layer.insertAdjacentHTML("beforeend",snow+emojis);
+    area.prepend(layer);
+    let styleIndex = 1;
+    const styleTimer = window.setInterval(() => {
+      if (!layer.isConnected) { window.clearInterval(styleTimer); return; }
+      styleIndex = styleIndex % 4 + 1;
+      title.dataset.style = String(styleIndex);
+    },3900);
+  }
+
+  function scanChatAreas() {
+    document.querySelectorAll(".message-area").forEach(mountNewYearLayer);
+  }
+  scanChatAreas();
+  const observer = new MutationObserver(() => scanChatAreas());
+  observer.observe(document.body,{childList:true,subtree:true});
+  window.addEventListener("beforeunload",() => observer.disconnect(),{once:true});
+})();
