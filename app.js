@@ -5604,8 +5604,11 @@ async function loadCallHistory() {
   if (!messenger) return;
 
   const christmasEndsAt = Date.parse("2026-12-26T12:00:00+05:30");
-  let themes = ["christmas","male","kids","amoled","sapphire","amethyst","rainbow"]
-    .filter(theme => theme !== "christmas" || Date.now() < christmasEndsAt);
+  const newYearEndsAt = Date.parse("2027-01-02T12:00:00+05:30");
+  const newYearActive = Date.now() < newYearEndsAt;
+  let themes = ["christmas","male","kids","amoled","sapphire","amethyst","rainbow","newyear"]
+    .filter(theme => (theme !== "christmas" || Date.now() < christmasEndsAt) &&
+                     (theme !== "newyear" || newYearActive));
   const themeDecorations = {
     christmas: ["❄️","🎄","🎁","⭐","✨","🔔","🕯️","🧦","🍬","🦌","☃️","🌟","🎀","🧤","🌨️","🍪","🧣","🛷","❤️","🤍","🌲","❄️","🎅","🧊"],
     male: ["🔥","⚡","🏎️","🚘","🏁","🏆","⚽","🏀","🎮","🕹️","🎧","🎤","💻","⌨️","🛸","🚀","🦾","🥷","🐺","🦅","🦂","🐉","💎","♠️","🖤","🔱","🏋️","🥊","🏍️","🚁","🎯","🧿","💥","🌌"],
@@ -5613,13 +5616,15 @@ async function loadCallHistory() {
     amoled: ["💎","✦","✧","◈","◇","🔮","✨","🪩","💠","🌌","🫧","⭐","🌟","🧿","💫","🔷","🔹","🪐"],
     sapphire: ["💎","🔷","🔹","🧊","🌊","🪼","🦋","✨","💠","🌌","🫧","❄️","🪬","🔮","⭐","🩵"],
     amethyst: ["💜","🔮","💎","🪻","🌙","🦄","✨","🪩","🫧","💠","☂️","🌌","🦋","⭐","🪬","💫"],
-    rainbow: ["🌈","🦄","🎨","🪩","✨","💖","💛","💚","🩵","💜","🧡","🎈","⭐","🌟","🫧","🍭","🎉","🦋"]
+    rainbow: ["🌈","🦄","🎨","🪩","✨","💖","💛","💚","🩵","💜","🧡","🎈","⭐","🌟","🫧","🍭","🎉","🦋"],
+    newyear: ["🎉","🎊","🥂","🍾","🎆","🎇","✨","🪩","🎈","⭐","💫","🌟","❄️","❅","🧊","🩵","💜","💖"]
   };
 
   const themeLabels = {
     christmas:"Christmas • Snow & Glow", male:"Men • Beast Mode", kids:"Kids • Play World",
     amoled:"AMOLED • Pure Black", sapphire:"Sapphire • Ice Blue",
-    amethyst:"Amethyst • Purple Gem", rainbow:"Rainbow • Prism"
+    amethyst:"Amethyst • Purple Gem", rainbow:"Rainbow • Prism",
+    newyear:"New Year • Snow & Celebration"
   };
 
   const snapinRand = (min,max) => min + Math.random() * (max-min);
@@ -5665,10 +5670,13 @@ async function loadCallHistory() {
     snapinScatterLayer(layer,theme);
   }
 
-  function applyTheme(theme) {
+  function applyTheme(theme, userInitiated = false) {
     if (!themes.includes(theme)) return;
     body.dataset.theme = theme;
-    try { localStorage.setItem("snapin-theme", theme); }
+    try {
+      localStorage.setItem("snapin-theme", theme);
+      if (userInitiated) localStorage.setItem("snapin-theme-user-choice", "1");
+    }
     catch (error) { console.warn("Theme preference could not be saved.", error); }
     const selector = $("snapin-theme-select");
     if (selector) selector.value = theme;
@@ -5684,7 +5692,10 @@ async function loadCallHistory() {
     const rolloutKey = "snapin-christmas-rollout-v1";
     const hasSeenChristmas = localStorage.getItem(rolloutKey) === "1";
     const storedTheme = localStorage.getItem("snapin-theme");
-    if (hasSeenChristmas && themes.includes(storedTheme)) savedTheme = storedTheme;
+    const userChoseTheme = localStorage.getItem("snapin-theme-user-choice") === "1";
+    if (newYearActive && !userChoseTheme) savedTheme = "newyear";
+    else if (hasSeenChristmas && themes.includes(storedTheme)) savedTheme = storedTheme;
+    if (!themes.includes(savedTheme)) savedTheme = "sapphire";
     localStorage.setItem(rolloutKey, "1");
     localStorage.setItem("snapin-theme", savedTheme);
   } catch (error) { console.warn("Could not read saved theme.", error); }
@@ -5707,9 +5718,9 @@ async function loadCallHistory() {
     const accountButton = $("my-account-settings-btn");
     if (accountButton?.parentElement === menu) accountButton.insertAdjacentElement("afterend", themeBox);
     else menu.prepend(themeBox);
-    themeBox.querySelector("select").addEventListener("change", event => applyTheme(event.target.value));
+    themeBox.querySelector("select").addEventListener("change", event => applyTheme(event.target.value, true));
     themeBox.querySelectorAll("[data-theme-choice]").forEach(button => {
-      button.addEventListener("click", () => applyTheme(button.dataset.themeChoice));
+      button.addEventListener("click", () => applyTheme(button.dataset.themeChoice, true));
     });
   }
 
@@ -5829,6 +5840,35 @@ async function loadCallHistory() {
   createAmbientLayer(welcome, savedTheme, 48);
   applyTheme(savedTheme);
 
+  // Keep the original Snap-IN logo intro, then reveal a short New Year greeting.
+  if (newYearActive) {
+    window.snapinSplashMinimumMs = 4850;
+    const splashContent = $("splash-screen")?.querySelector(".splash-content");
+    if (splashContent && !$("snapin-splash-newyear")) {
+      const greeting = document.createElement("div");
+      greeting.id = "snapin-splash-newyear";
+      greeting.setAttribute("aria-hidden", "true");
+      greeting.innerHTML = '<span class="snapin-splash-newyear-kicker">✦ A NEW BEGINNING ✦</span><strong>HAPPY NEW YEAR <span>2027</span></strong><span class="snapin-splash-newyear-sparkles">🎆 ✨ 🥂 🎊 ✨ 🎇</span>';
+      splashContent.appendChild(greeting);
+      if (! $("snapin-splash-newyear-style")) {
+        const splashStyle = document.createElement("style");
+        splashStyle.id = "snapin-splash-newyear-style";
+        splashStyle.textContent = `
+          #snapin-splash-newyear{position:absolute;left:50%;top:calc(100% + 12px);width:min(94vw,520px);transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;opacity:0;pointer-events:none;animation:snapin-splash-newyear-in 2.65s cubic-bezier(.2,.75,.25,1) 1.75s both}
+          #snapin-splash-newyear .snapin-splash-newyear-kicker{font-size:9px;font-weight:800;letter-spacing:.32em;color:#9deaff;text-shadow:0 0 12px rgba(80,210,255,.8)}
+          #snapin-splash-newyear strong{font-size:clamp(23px,6.6vw,39px);font-weight:1000;line-height:1.1;letter-spacing:.035em;background:linear-gradient(100deg,#ff5da2,#ffd166,#6ef3d6,#77a7ff,#c78bff,#ff5da2);background-size:300% 300%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 13px rgba(139,116,255,.42));animation:snapin-splash-newyear-colors 3s ease-in-out infinite}
+          #snapin-splash-newyear strong span{white-space:nowrap}
+          #snapin-splash-newyear .snapin-splash-newyear-sparkles{font-size:clamp(15px,4vw,21px);letter-spacing:.25em;filter:drop-shadow(0 0 9px rgba(255,210,125,.7))}
+          @keyframes snapin-splash-newyear-in{0%{opacity:0;transform:translate(-50%,14px) scale(.82);filter:blur(8px)}18%{opacity:1;transform:translate(-50%,0) scale(1.04);filter:blur(0)}78%{opacity:1;transform:translate(-50%,0) scale(1);filter:blur(0)}100%{opacity:0;transform:translate(-50%,-8px) scale(1.03);filter:blur(2px)}}
+          @keyframes snapin-splash-newyear-colors{0%,100%{background-position:0% 50%}50%{background-position:100% 50%}}
+          @media(max-width:600px){#snapin-splash-newyear{top:calc(100% + 8px)}}
+          @media(prefers-reduced-motion:reduce){#snapin-splash-newyear{animation:none;opacity:1}#snapin-splash-newyear strong{animation:none}}
+        `;
+        document.head.appendChild(splashStyle);
+      }
+    }
+  }
+
   // Christmas theme is a temporary in-app event and expires automatically at noon IST on Dec 26, 2026.
   const christmasExpiryDelay = christmasEndsAt - Date.now();
   if (christmasExpiryDelay > 0) {
@@ -5843,6 +5883,23 @@ async function loadCallHistory() {
   } else {
     $("christmas-chat-effects")?.remove();
     try { if (localStorage.getItem("snapin-theme") === "christmas") localStorage.setItem("snapin-theme", "sapphire"); } catch (_) {}
+  }
+
+  const newYearExpiryDelay = newYearEndsAt - Date.now();
+  if (newYearExpiryDelay > 0) {
+    setTimeout(() => {
+      themes = themes.filter(theme => theme !== "newyear");
+      document.querySelectorAll('[data-snapin-theme="newyear"],[data-theme-choice="newyear"]').forEach(node => node.remove());
+      $("snapin-theme-select")?.querySelector('option[value="newyear"]')?.remove();
+      $("snapin-splash-newyear")?.remove();
+      $("snapin-splash-newyear-style")?.remove();
+      $("snapin-newyear-style")?.remove();
+      document.querySelectorAll(".snapin-newyear-layer").forEach(node => node.remove());
+      if (body.dataset.theme === "newyear") {
+        applyTheme("sapphire");
+        try { localStorage.removeItem("snapin-theme-user-choice"); } catch (_) {}
+      }
+    }, newYearExpiryDelay);
   }
 
   document.querySelectorAll('[data-chat^="demo"], .demo-chat, .demo-message').forEach(element => element.remove());
@@ -5900,13 +5957,11 @@ checkLoginSession();
 /* 30. NEW YEAR CHAT ATMOSPHERE · 2027 */
 (() => {
   const now = new Date();
-  const month = now.getMonth();
-  const day = now.getDate();
-  // Seasonal chat-only effect: Dec 31 through Jan 7 (local device date).
-  const isNewYearWindow = (month === 11 && day === 31) || (month === 0 && day <= 7);
-  if (!isNewYearWindow) return;
+  const newYearEndsAt = Date.parse("2027-01-02T12:00:00+05:30");
+  // One fixed IST cutoff, shared by chat and opening effects.
+  if (now.getTime() >= newYearEndsAt) return;
 
-  const nextYear = month === 11 ? now.getFullYear() + 1 : now.getFullYear();
+  const nextYear = 2027;
   const css = `
     .message-area{position:relative;isolation:isolate}
     .snapin-newyear-layer{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;contain:paint}
@@ -5916,6 +5971,8 @@ checkLoginSession();
     .snapin-newyear-title[data-style="4"]{font-family:Georgia,serif;font-weight:900;letter-spacing:.08em;filter:drop-shadow(0 0 15px rgba(255,100,181,.7))}
     .snapin-ny-flake{position:absolute;top:-8%;left:var(--x);color:rgba(235,247,255,var(--alpha));font-size:var(--size);text-shadow:0 0 9px rgba(195,226,255,.65);animation:snapin-ny-fall var(--duration) linear var(--delay) infinite;will-change:transform}
     .snapin-ny-emoji{position:absolute;left:var(--x);top:var(--y);font-size:var(--size);opacity:.25;filter:drop-shadow(0 0 10px rgba(255,190,110,.42));animation:snapin-ny-float var(--duration) ease-in-out var(--delay) infinite alternate;will-change:transform}
+    body[data-theme="newyear"] .snapin-ambient-layer .ambient-gem{opacity:.48;filter:drop-shadow(0 0 12px rgba(255,190,110,.55)) drop-shadow(0 0 20px rgba(90,180,255,.45))}
+    body[data-theme="newyear"] #snapin-theme-decoration .theme-deco{opacity:.58!important;filter:drop-shadow(0 0 12px rgba(255,190,110,.62)) drop-shadow(0 0 22px rgba(120,160,255,.5))}
     .message-area>.snapin-newyear-layer{z-index:0}
     .message-area>.empty-conversation,.message-area>.date-divider,.message-area>.message-row{z-index:1}
     @keyframes snapin-ny-fall{0%{transform:translate3d(0,-5vh,0) rotate(0);opacity:0}12%{opacity:1}88%{opacity:.8}100%{transform:translate3d(var(--drift),112vh,0) rotate(260deg);opacity:0}}
