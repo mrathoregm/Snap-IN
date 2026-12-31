@@ -5963,11 +5963,7 @@ checkLoginSession();
     },3900);
   }
 
-  function scanChatAreas() {
-    document.querySelectorAll(".message-area").forEach(mountNewYearLayer);
-  }
-  scanChatAreas();
-  const observer = new MutationObserver(() => scanChatAreas());
-  observer.observe(document.body,{childList:true,subtree:true});
-  window.addEventListener("beforeunload",() => observer.disconnect(),{once:true});
+  // The conversation area is part of the static app shell; mount once without a
+  // document-wide observer so message updates never trigger unnecessary rescans.
+  document.querySelectorAll(".message-area").forEach(mountNewYearLayer);
 })();
